@@ -1,0 +1,13 @@
+// Public API of the world generator. Import from here, not from the files inside.
+//   import { World, W, CL } from './world/index.js';
+// `SeedWorld` bundles the same names as one object (the shape the app has always used).
+import { W, FOREST_T, FARM_T, ART, STR } from './config.js';
+import { CL, CL_NAME, TREE_CL } from './catalog/landcover.js';
+import { FAC, GEN, USE_GRP, GROUP_COLOR, USES, U, BUSINESS } from './catalog/buildings.js';
+import { strHash, hash3, rnd3, rng } from './util/hash.js';
+import { noise2, fbm } from './util/noise.js';
+import { indexDist } from './util/polyline-index.js';
+import { World } from './World.js';
+
+export { World, W, FOREST_T, FARM_T, ART, STR, CL, CL_NAME, TREE_CL, FAC, GEN, USE_GRP, GROUP_COLOR, USES, U, BUSINESS, strHash, hash3, rnd3, rng, noise2, fbm, indexDist };
+export const SeedWorld = { FAC, GEN, USE_GRP, GROUP_COLOR, World, W, noise2, fbm, hash3, rnd3, rng, strHash, CL, CL_NAME, TREE_CL, USES, U, BUSINESS, FOREST_T, FARM_T, ART, STR, indexDist };

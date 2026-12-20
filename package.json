@@ -1,1 +1,11 @@
-{ "name": "seed-atlas", "version": "1.0.0", "private": true, "scripts": { "start": "node server.js 5000" } }
+{
+  "name": "seed-atlas",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js 5000",
+    "test": "node --test --test-timeout=600000 test/golden.test.mjs",
+    "golden:update": "UPDATE_GOLDEN=1 node --test --test-timeout=600000 test/golden.test.mjs"
+  }
+}

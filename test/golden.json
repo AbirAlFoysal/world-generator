@@ -1,0 +1,39 @@
+{
+  "_note": "Recorded from the original single-file code (commit 9abc5ea). Update only for intentional generation changes: npm run golden:update",
+  "worlds": {
+    "atlas": {
+      "api": "7c35f656c2662f1a",
+      "constants": "1d0d7885391e7158",
+      "helpers": "b2043ecd3387ca71",
+      "world": "21017fc7113dfcf0",
+      "net": "5e39cbed955947c6",
+      "netRoundtrip": "8f6c1b17b50b1fe7",
+      "terrain": "2511e79c67860e24",
+      "rects": "6f11ab55fe9d5b41",
+      "cities": "a20031c8856ca7a1",
+      "countryside": "b36b3711dbaa7d8b",
+      "route": "f846fbddcdf9624a",
+      "showcase": "e4bde5c33e45b1db"
+    },
+    "gondwana-7": {
+      "api": "7c35f656c2662f1a",
+      "constants": "1d0d7885391e7158",
+      "helpers": "b2043ecd3387ca71",
+      "world": "275fa44c488c4454",
+      "net": "e9dba91b47e37628",
+      "netRoundtrip": "fee71184d02d5dbb",
+      "terrain": "b338517d2af751fa",
+      "rects": "44fb45e7a02c7dc8",
+      "cities": "4e64823a65529321",
+      "countryside": "48f3ad49ea9d0fa7",
+      "route": "ca51ceb6aaf2c7af",
+      "showcase": "7ef5ec03deb15d83"
+    }
+  },
+  "plans": {
+    "atlas": {
+      "count": 12210,
+      "hash": "650277cee28d07d3"
+    }
+  }
+}

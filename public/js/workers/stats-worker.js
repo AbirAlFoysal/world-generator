@@ -1,6 +1,6 @@
-// stats-worker.js — the "Bureau of Statistics": rebuilds the same world from the seed in a background
+// Statistics worker — the "Bureau of Statistics": rebuilds the same world from the seed in a background
 // thread and counts everything in it, so the map stays responsive while it works.
-importScripts('world.js');
+import { SeedWorld } from '../world/index.js';
 
 // the same checked road & rail network the map stored for this seed (see app.js), if there is one
 const readNet = key => new Promise(res => {
@@ -12,7 +12,7 @@ const readNet = key => new Promise(res => {
   } catch (er) { res(null); }
 });
 onmessage = async e => {
-  const { World, W, CL, CL_NAME, USES, FAC } = self.SeedWorld;
+  const { World, W, CL, CL_NAME, USES, FAC } = SeedWorld;
   const seed = e.data.seed;
   const post = (p, msg) => postMessage({ type: 'progress', p, msg });
   post(0, 'Generating world');
@@ -99,7 +99,7 @@ onmessage = async e => {
   const pc = {}; for (const p of w.places) pc[p.type] = (pc[p.type] || 0) + 1;
   // farmsteads: sample 3 km regions on land and scale up
   let fs = 0, kindsF = {}, smp = 0;
-  const RG = Math.floor(W / 3000), rnd = self.SeedWorld.rng(12345);
+  const RG = Math.floor(W / 3000), rnd = SeedWorld.rng(12345);
   for (let q = 0; q < 6000; q++) {
     const ri = Math.floor(rnd() * RG), rj = Math.floor(rnd() * RG);
     smp++;
