@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Seed Atlas — procedural world map</title>
+<style>
+  :root { --ink:#2b2933; --mut:#6d6878; --line:#e3e0e8; --acc:#4b6bfb; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; overflow:hidden; font:14px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:#86bbea; }
+  #map { position:fixed; inset:0; cursor:grab; touch-action:none; display:block; }
+  #map.grabbing { cursor:grabbing; }
+  .card { position:fixed; background:rgba(255,255,255,.96); border-radius:12px; box-shadow:0 2px 10px rgba(30,25,60,.18), 0 0 0 1px rgba(30,25,60,.05); }
+  #panel { top:14px; left:14px; width:300px; padding:12px; }
+  #panel h1 { margin:0 0 2px; font-size:16px; letter-spacing:.2px; }
+  #panel .sub { color:var(--mut); font-size:12px; margin-bottom:10px; }
+  .row { display:flex; gap:6px; margin-bottom:8px; }
+  input { flex:1; min-width:0; border:1px solid var(--line); border-radius:8px; padding:7px 9px; font:inherit; outline:none; }
+  input:focus { border-color:var(--acc); box-shadow:0 0 0 3px rgba(75,107,251,.15); }
+  button { border:1px solid var(--line); background:#fff; border-radius:8px; padding:6px 10px; font:inherit; cursor:pointer; color:var(--ink); }
+  button:hover { background:#f4f3f8; }
+  button.primary { background:var(--acc); border-color:var(--acc); color:#fff; }
+  button.primary:hover { background:#3d5ae6; }
+  #worldInfo { color:var(--mut); font-size:12px; }
+  #results { list-style:none; margin:0; padding:0; max-height:280px; overflow:auto; }
+  #results li { display:flex; justify-content:space-between; gap:8px; padding:6px 8px; border-radius:6px; cursor:pointer; }
+  #results li:hover { background:#f1f0f6; }
+  #results small { color:var(--mut); white-space:nowrap; }
+  #lod { top:14px; right:14px; padding:6px; display:flex; flex-direction:column; gap:2px; }
+  #lod button { border:0; text-align:left; padding:5px 12px 5px 22px; position:relative; color:var(--mut); font-size:13px; }
+  #lod button::before { content:''; position:absolute; left:9px; top:50%; width:6px; height:6px; margin-top:-3px; border-radius:50%; background:#cfcbd8; }
+  #lod button.on { color:var(--ink); font-weight:600; background:#eef1ff; }
+  #lod button.on::before { background:var(--acc); }
+  #zoom { right:14px; bottom:56px; display:flex; flex-direction:column; overflow:hidden; }
+  #zoom button { border:0; border-radius:0; width:38px; height:38px; font-size:20px; }
+  #zoom button + button { border-top:1px solid var(--line); }
+  #hud { left:14px; bottom:14px; padding:7px 12px; font-size:12.5px; color:#45414f; max-width:calc(100vw - 200px); }
+  #hud .busy { color:var(--acc); }
+  #tip { display:none; padding:9px 12px; font-size:12.5px; pointer-events:none; min-width:200px; max-width:360px; z-index:5; }
+  #tip .t { font-weight:650; font-size:13.5px; }
+  #tip .s { color:var(--mut); margin-bottom:6px; }
+  #tip .r { display:flex; justify-content:space-between; gap:12px; padding:2px 0; border-top:1px solid #f0eef4; }
+  #tip .r span { color:var(--mut); white-space:nowrap; } #tip .r b { font-weight:550; text-align:right; }
+  #tip .dir { margin-top:6px; } #tip .dh { font-size:11px; font-weight:650; color:#8a5a22; text-transform:uppercase; letter-spacing:.04em; margin-bottom:2px; }
+  #tip .f { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; } #tip .f i { font-style:normal; font-size:11.5px; background:#eef1ff; color:#3b4fb8; border-radius:10px; padding:1px 7px; }
+  #disc { margin-top:8px; border-top:1px solid var(--line); padding-top:8px; } #disc summary { cursor:pointer; font-weight:600; font-size:13px; }
+  #discover { display:flex; flex-wrap:wrap; gap:5px; margin-top:8px; max-height:240px; overflow:auto; }
+  #panel { max-height:calc(100vh - 52px); overflow:auto; }
+  #dirs { margin-top:8px; border-top:1px solid var(--line); padding-top:8px; } #dirs summary { cursor:pointer; font-weight:600; font-size:13px; }
+  .dform { display:flex; flex-direction:column; gap:6px; margin-top:8px; } .dform input { width:100%; box-sizing:border-box; }
+  .drow { display:flex; gap:5px; } .drow button { flex:1; padding:5px 4px; font-size:12px; } .drow #dSwap { flex:0 0 32px; }
+  .dm.on { background:#e6e9ff; border-color:#4b6bfb; color:#2d47c9; font-weight:600; }
+  #dOut { margin-top:8px; font-size:12.5px; }
+  #dOut .dsum { font-weight:700; font-size:14px; margin-bottom:2px; } #dOut .dvia { color:var(--mut); font-size:11.5px; margin-bottom:6px; }
+  #dOut .dst { display:flex; gap:7px; padding:5px 4px; border-top:1px solid #f0eff4; cursor:pointer; border-radius:5px; }
+  #dOut .dst:hover { background:#f4f5ff; } #dOut .dst i { font-style:normal; flex:none; width:20px; text-align:center; }
+  #dOut .dst small { display:block; color:var(--mut); font-size:11.5px; }
+  #dOut .dnote { color:#a33; } #dOut .dclear { margin-top:6px; font-size:11.5px; color:#4b6bfb; cursor:pointer; }
+  .dirbtns { display:flex; gap:6px; margin:8px 0 2px; } .dirbtns button { flex:1; font-size:12px; padding:5px; }
+  body.busy #map { cursor:progress; opacity:.85; }
+  .chip { font-size:12px; padding:3px 8px; border-radius:12px; background:#f1f0f6; border:1px solid #e2e0ea; cursor:pointer; }
+  .chip:hover { background:#e6e9ff; }
+  #stats { display:none; position:fixed; inset:0; background:rgba(30,30,40,.35); z-index:20; }
+  #stats .sbox { position:absolute; inset:28px max(28px, calc(50% - 520px)); overflow:auto; padding:22px 26px; font-size:13px; }
+  #statsClose { position:sticky; top:0; float:right; border:none; background:#f1f0f6; border-radius:50%; width:30px; height:30px; cursor:pointer; }
+  #statsBody h2 { margin:0 0 2px; font-size:20px; } #statsBody h3 { margin:20px 0 8px; font-size:14px; border-bottom:1px solid #e6e3ee; padding-bottom:4px; }
+  #statsBody .tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; margin-top:12px; }
+  #statsBody .tile { background:#f6f5fa; border-radius:10px; padding:9px 12px; } #statsBody .tile b { display:block; font-size:18px; } #statsBody .tile span { color:#777; font-size:11.5px; }
+  #statsBody .cols { columns:3 260px; column-gap:24px; } #statsBody .grp { break-inside:avoid; margin-bottom:12px; }
+  #statsBody .grp h4 { margin:0 0 4px; font-size:12px; color:#6b5b95; text-transform:uppercase; letter-spacing:.04em; }
+  #statsBody .kv { display:flex; justify-content:space-between; gap:12px; padding:2px 0; border-bottom:1px dotted #eee; } #statsBody .kv b { font-variant-numeric:tabular-nums; }
+  #statsBody table { border-collapse:collapse; width:100%; } #statsBody td, #statsBody th { text-align:left; padding:3px 8px 3px 0; border-bottom:1px solid #f0eef4; font-variant-numeric:tabular-nums; }
+  #statsBody .bar { height:8px; background:#b8a9e0; border-radius:4px; display:inline-block; vertical-align:middle; margin-right:6px; }
+  #statsBody .prog { height:10px; background:#eee; border-radius:5px; overflow:hidden; margin:14px 0 6px; } #statsBody .prog i { display:block; height:100%; background:#5b6cf0; width:0; transition:width .2s; }
+  #statsBody .note { color:#888; font-size:11.5px; margin-top:4px; }
+  #tips { color:var(--mut); font-size:11.5px; margin-top:8px; border-top:1px solid var(--line); padding-top:8px; }
+  kbd { font:11px ui-monospace, monospace; background:#f2f1f6; border:1px solid var(--line); border-radius:4px; padding:0 4px; }
+  @media (max-width:640px) { #panel { width:calc(100vw - 28px); } #lod { display:none; } }
+#detail{display:none;position:fixed;right:12px;top:12px;width:380px;max-width:calc(100vw - 24px);max-height:calc(100vh - 110px);overflow:auto;background:#fff;border-radius:12px;box-shadow:0 6px 28px rgba(0,0,0,.22);padding:14px 16px 12px;z-index:40;font-size:13px}
+#detailClose{position:sticky;top:0;float:right;border:0;background:#f1f1f1;border-radius:50%;width:26px;height:26px;font-size:18px;line-height:24px;cursor:pointer;color:#555}
+#detail .t{font-size:16px;font-weight:700;margin-right:30px}#detail .s{color:#777;margin:2px 0 8px}
+#detail .r{display:flex;gap:10px;justify-content:space-between;padding:4px 0;border-bottom:1px solid #f2f2f2}#detail .r span{color:#777;white-space:nowrap;min-width:34px;flex:none}#detail .r b{font-weight:500;text-align:right;flex:1;min-width:0}
+#detail .f{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}#detail .f i{font-style:normal;background:#f1f3f6;border-radius:10px;padding:2px 8px;font-size:11.5px;color:#456}
+#detail .r small{display:block;color:#888;font-weight:400;font-size:11.5px}
+#detail .dir{margin-top:10px}#detail .dh{font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#456;margin:6px 0 2px}
+#detail .fl{cursor:pointer;align-items:flex-start}#detail .fl:hover{background:#f6f8fc}#detail .fl.on{background:#eef3ff}#detail .fl em{display:block;font-style:normal;font-size:10.5px;color:#999;text-align:center;margin-top:2px}
+#detail .fl .pv{font-style:normal;font-size:11px;color:#4a6fd8;white-space:nowrap;margin-left:4px;align-self:center}#detail .fl.on .pv{color:#999}
+.planbox{margin:4px 0 10px;border:1px solid #dde3ee;border-radius:8px;background:#fbfcfe;padding:6px}.planbox .ph{font-size:11.5px;color:#456;line-height:1.35}
+.planbox .pt{display:flex;gap:8px;align-items:center;margin:4px 0;font-size:10.5px;color:#888}.planbox .pt button{border:1px solid #cdd6e6;background:#fff;border-radius:6px;padding:1px 7px;font-size:11px;cursor:pointer;color:#345;white-space:nowrap}
+.planbox .pc svg{width:100%;height:auto;max-height:420px;display:block;background:#fff;border-radius:6px;cursor:grab;touch-action:none}
+.planbox .rl{fill:#333;font-weight:600;pointer-events:none}.planbox .ra{fill:#777;pointer-events:none}.planbox .flb{fill:#b03030;font-weight:700;pointer-events:none}.planbox text{font-family:system-ui,sans-serif}
+.planbox [data-h]:hover{filter:brightness(.9)}.planbox rect.rm:hover{filter:brightness(.96)}
+#planTip{display:none;position:fixed;z-index:60;max-width:280px;background:rgba(30,34,40,.94);color:#eee;font-size:12px;line-height:1.4;padding:6px 9px;border-radius:7px;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.25)}#planTip b{color:#fff}
+#planFull{display:none;position:fixed;inset:0;z-index:55;background:rgba(20,24,30,.55);align-items:center;justify-content:center}
+#planFull .planbox.full{width:min(1400px,94vw);height:90vh;display:flex;flex-direction:column;margin:0;background:#fff}#planFull .planbox.full .pc{flex:1;min-height:0}#planFull .planbox.full .pc svg{max-height:none;height:100%}
+#detail .lvl{display:inline-block;min-width:30px;text-align:center;background:#eef1f5;border-radius:4px;color:#345;font-size:11px;padding:1px 4px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid rgba(0,0,0,.2);vertical-align:-2px;margin-right:6px}
+  /* 3D Street View */
+  #zoom button#svBtn { font-size:18px; }
+  #zoom button#svBtn.on { background:#3d5afe; color:#fff; }
+  body.svdrop #map { cursor:crosshair; }
+  #svTip { position:fixed; left:50%; top:14px; transform:translateX(-50%); padding:8px 14px; font-size:13px; display:none; z-index:30; }
+  body.svdrop #svTip, #svTip.show { display:block; }
+  #sv3d { position:fixed; inset:0; z-index:1000; background:#bcd3ec; overflow:hidden; font:13px/1.35 system-ui, sans-serif; color:#1f2430; user-select:none; }
+  #sv3d canvas#sv3dCanvas { position:absolute; inset:0; width:100%; height:100%; display:block; outline:none; cursor:grab; touch-action:none; }
+  #sv3d .sv-ret { position:absolute; left:50%; top:50%; width:18px; height:18px; margin:-9px 0 0 -9px; pointer-events:none;
+    background:linear-gradient(#fff,#fff) center/2px 18px no-repeat, linear-gradient(#fff,#fff) center/18px 2px no-repeat; filter:drop-shadow(0 0 1.5px rgba(0,0,0,.8)); }
+  #sv3d .sv-read { position:absolute; left:50%; top:calc(50% + 18px); transform:translateX(-50%); padding:3px 9px; border-radius:6px; background:rgba(20,24,32,.62); color:#fff;
+    font-size:12px; white-space:nowrap; pointer-events:none; }
+  #sv3d .sv-read:empty { display:none; }
+  #sv3d .sv-hud { position:absolute; left:12px; top:12px; display:flex; flex-direction:column; gap:2px; padding:8px 12px; border-radius:10px; background:rgba(255,255,255,.88);
+    box-shadow:0 2px 10px rgba(0,0,0,.18); max-width:min(560px, 70vw); }
+  #sv3d .sv-hud b { font-size:15px; }
+  #sv3d .sv-hud span { color:#4b5363; font-size:12px; }
+  #sv3d .sv-hud span:empty { display:none; }
+  #sv3d .sv-bar { position:absolute; left:50%; bottom:40px; transform:translateX(-50%); display:flex; gap:4px; padding:5px; border-radius:12px; background:rgba(255,255,255,.9);
+    box-shadow:0 2px 10px rgba(0,0,0,.2); align-items:center; }
+  #sv3d .sv-bar button { border:0; background:transparent; padding:7px 11px; border-radius:8px; font:inherit; cursor:pointer; color:#1f2430; }
+  #sv3d .sv-bar button:hover { background:#eef0f6; }
+  #sv3d .sv-bar button.on { background:#3d5afe; color:#fff; }
+  #sv3d .sv-sep { width:1px; height:22px; background:#d6d9e2; margin:0 4px; }
+  #sv3d .sv-help { position:absolute; left:50%; bottom:12px; transform:translateX(-50%); color:#fff; font-size:12px; text-shadow:0 1px 2px rgba(0,0,0,.8); white-space:nowrap; }
+  #sv3d #svMap { position:absolute; right:12px; bottom:12px; width:200px; height:200px; border-radius:10px; border:2px solid #fff; box-shadow:0 2px 10px rgba(0,0,0,.25); }
+  #sv3d .sv-msg { position:absolute; left:50%; top:22%; transform:translateX(-50%); padding:7px 14px; border-radius:8px; background:rgba(20,24,32,.72); color:#fff;
+    transition:opacity .4s; opacity:0; pointer-events:none; }
+</style>
+</head>
+<body>
+<canvas id="map"></canvas>
+
+<div id="panel" class="card">
+  <h1>Seed Atlas</h1>
+  <div class="sub">A whole procedural world from one seed — zoom from continents to buildings.</div>
+  <div class="row">
+    <input id="seed" placeholder="seed" spellcheck="false" autocomplete="off">
+    <button id="go" class="primary">Generate</button>
+    <button id="dice" title="Random seed">🎲</button>
+  </div>
+  <div id="worldInfo"></div>
+  <button id="statsBtn" style="width:100%;margin-top:8px">📊 Bureau of Statistics</button>
+  <div class="row" style="margin-top:8px">
+    <input id="search" placeholder="Search cities…" autocomplete="off" spellcheck="false">
+  </div>
+  <ul id="results"></ul>
+  <div class="row" style="margin:0">
+    <button id="randCity" style="flex:1">✈ Fly to a random city</button>
+    <button id="home" title="Whole world">🌍</button>
+  </div>
+  <details id="disc"><summary>✨ Discover this world</summary><div id="discover"></div></details>
+  <details id="dirs"><summary>🧭 Directions</summary>
+    <div class="dform">
+      <input id="dFrom" list="dCities" placeholder="From (city or town)…" autocomplete="off" spellcheck="false">
+      <input id="dTo" list="dCities" placeholder="To…" autocomplete="off" spellcheck="false">
+      <div class="drow"><button class="dm on" data-m="car">🚗 Car</button><button class="dm" data-m="train">🚆 Train</button><button id="dSwap" title="Swap">⇅</button><button id="dGo" class="primary">Route</button></div>
+    </div>
+    <datalist id="dCities"></datalist>
+    <div id="dOut"></div>
+  </details>
+  <div id="tips">Scroll / pinch to zoom · drag to pan · double-click to zoom in · <kbd>+</kbd> <kbd>−</kbd> <kbd>R</kbd></div>
+</div>
+
+<div id="lod" class="card"></div>
+<div id="zoom" class="card"><button id="zin" title="Zoom in">+</button><button id="zout" title="Zoom out">−</button><button id="svBtn" title="Street View (3D): click, then click a spot on the map">🚶</button></div>
+<div id="svTip" class="card"></div>
+<div id="hud" class="card"></div>
+<div id="tip" class="card"></div>
+<div id="stats"><div class="sbox card"><button id="statsClose" title="Close">✕</button><div id="statsBody"></div></div></div>
+
+<div id="detail"><button id="detailClose" title="Close (Esc)">×</button><div id="detailBody"></div></div>
+<script src="world.js"></script>
+<script src="render.js"></script>
+<script src="plan.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
