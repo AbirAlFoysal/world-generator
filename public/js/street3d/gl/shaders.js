@@ -19,6 +19,186 @@ varying vec3 vN; varying vec3 vC; varying vec4 vM; varying vec2 vUV; varying vec
 uniform vec3 uSun; uniform vec3 uFog; uniform float uFogD;
 const float TAU = 6.2831853;
 float hash(vec2 c) { return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453); }
+// ---- walls, fences, hedges and gates (kind 5): the pattern is drawn here, gaps are cut out.
+// vUV = (metres along the boundary, metres above the layer's foot); vM.x = spacing code ((x/100)^2 m), vM.y = layer height x 20, vM.w = pattern
+float px;
+float cov(float d, float hw) { return clamp((hw - d) / px + 0.5, 0.0, 1.0); }
+float lines(float x, float per, float w) { return cov(abs(fract(x / per) - 0.5) * per, w * 0.5); }   // bands centred at per*(k+0.5)
+float joints(float x, float per, float w) { float f = fract(x / per); return cov(min(f, 1.0 - f) * per, w * 0.5); }  // lines at per*k
+float h1(float a) { return fract(sin(a * 127.1) * 43758.5453); }
+vec4 fence(float p, float u, float v, float H, float sp, vec3 c) {
+  float a = 1.0, top = H - v, x, k, d;
+  if (p < 0.5) { c *= 0.95 + 0.06 * hash(floor(vec2(u, v) * 3.0)); }
+  else if (p < 1.5) {                                                // brick, stretcher bond
+    float row = floor(v / 0.075); x = u + mod(row, 2.0) * 0.1125;
+    c *= 0.86 + 0.2 * hash(vec2(floor(x / 0.225), row));
+    c = mix(c, vec3(0.78, 0.76, 0.72), max(joints(v, 0.075, 0.01), joints(x, 0.225, 0.01)) * 0.8);
+  } else if (p < 2.5) {                                              // coursed rubble
+    float row = floor(v / 0.2); x = u + h1(row) * 3.0; k = floor(x / (0.3 + 0.25 * h1(row + 7.0)));
+    c *= 0.72 + 0.4 * hash(vec2(k, row));
+    c = mix(c, c * 0.45, max(joints(v, 0.2, 0.025), joints(x, 0.3 + 0.25 * h1(row + 7.0), 0.025)));
+  } else if (p < 3.5) {                                              // ashlar
+    float row = floor(v / 0.3); x = u + mod(row, 2.0) * 0.3;
+    c *= 0.93 + 0.1 * hash(vec2(floor(x / 0.6), row));
+    c = mix(c, c * 0.7, max(joints(v, 0.3, 0.008), joints(x, 0.6, 0.008)));
+  } else if (p < 4.5) {                                              // knapped flint in lime mortar
+    vec2 g = vec2(u, v) / 0.09, f = fract(g) - 0.5; float r = 0.32 + 0.12 * hash(floor(g));
+    c = mix(vec3(0.86, 0.84, 0.78), vec3(0.22, 0.24, 0.28) + 0.1 * hash(floor(g) + 3.0), cov(length(f) * 0.09, r * 0.09));
+  } else if (p < 5.5) {                                              // concrete block
+    float row = floor(v / 0.2); x = u + mod(row, 2.0) * 0.2;
+    c *= 0.92 + 0.12 * hash(vec2(floor(x / 0.4), row));
+    c = mix(c, c * 0.72, max(joints(v, 0.2, 0.01), joints(x, 0.4, 0.01)));
+  } else if (p < 6.5) { c *= (0.86 + 0.14 * smoothstep(-0.2, 0.5, v)) * (0.97 + 0.05 * hash(floor(vec2(u, v) * 2.0))); }   // render, grimy foot
+  else if (p < 7.5) {                                                // board-marked concrete, tie holes
+    c *= 0.94 + 0.08 * hash(vec2(0.0, floor(v / 0.15)));
+    c = mix(c, c * 0.8, joints(v, 0.15, 0.006) * 0.6 + joints(u, 2.4, 0.012));
+    c = mix(c, c * 0.45, cov(length(fract(vec2(u / 0.6, v / 0.6)) - 0.5) * 0.6, 0.015));
+  } else if (p < 8.5) {                                              // precast panels between H posts
+    c *= 0.95 + 0.06 * hash(vec2(floor(u / sp), floor(v / 0.5)));
+    c = mix(c, c * 0.68, joints(v, 0.5, 0.012));
+    c = mix(c, c * 0.8, joints(u, sp, 0.16));
+  } else if (p < 9.5) {                                              // screen blocks with round holes
+    vec2 g = vec2(u, v) / sp, f = fract(g) - 0.5;
+    a = 1.0 - cov(length(f) * sp, sp * 0.32) * step(0.12, v) * step(0.12, top);
+    c = mix(c, c * 0.8, max(joints(u, sp, 0.012), joints(v, sp, 0.012)));
+  } else if (p < 10.5) { c *= 0.84 + 0.2 * hash(floor(vec2(u * 3.0, v * 9.0))) * (0.6 + 0.4 * sin(v * 23.0)); }   // adobe
+  else if (p < 11.5) { c *= 0.8 + 0.28 * hash(vec2(0.0, floor(v / 0.07))) + 0.04 * sin(u * 3.0); }              // rammed earth layers
+  else if (p < 12.5) {                                               // gabion: stones in a wire cage
+    vec2 g = vec2(u, v) / 0.14; c *= 0.6 + 0.5 * hash(floor(g)) * cov(length(fract(g) - 0.5) * 0.14, 0.06);
+    c = mix(c, vec3(0.6, 0.62, 0.63), max(joints(u, 0.1, 0.006), joints(v, 0.1, 0.006)) * 0.7);
+  } else if (p < 13.5) {                                             // dry stone, ragged top
+    float row = floor(v / 0.12); x = u + h1(row) * 2.0; float L = 0.25 + 0.3 * h1(row + 3.0);
+    c *= 0.68 + 0.45 * hash(vec2(floor(x / L), row));
+    c = mix(c, c * 0.3, max(joints(v, 0.12, 0.03), joints(x, L, 0.035)));
+    if (top < 0.1 * hash(vec2(floor(u / 0.18), 1.0))) a = 0.0;
+  } else if (p < 14.5) {                                             // bars between top and bottom rails
+    a = max(lines(u, sp, 0.022), max(cov(abs(v - 0.1), 0.02), cov(abs(top - 0.08), 0.02)));
+  } else if (p < 15.5) {                                             // spear-top railings
+    x = abs(fract(u / sp) - 0.5) * sp;
+    a = top > 0.14 ? cov(x, 0.011) : cov(x, 0.03 * clamp(top / 0.14, 0.0, 1.0) * (1.0 - smoothstep(0.08, 0.14, top)) + 0.011 * step(0.08, top));
+    a = max(a, max(cov(abs(v - 0.12), 0.02), cov(abs(top - 0.25), 0.02)));
+  } else if (p < 16.5) {                                             // ornamental: bars, scroll rings, collars
+    x = fract(u / sp + 0.5) - 0.5; vec2 q = vec2(x * sp, v - H * 0.78);
+    a = max(lines(u, sp, 0.02), cov(abs(length(q) - sp * 0.34), 0.008));
+    vec2 q2 = vec2(x * sp, v - H * 0.22); a = max(a, cov(abs(length(q2) - sp * 0.3), 0.008));
+    a = max(a, max(cov(abs(v - 0.1), 0.02), max(cov(abs(top - 0.06), 0.02), cov(abs(v - H * 0.5), 0.015))));
+    if (top < 0.06) a *= cov(abs(fract(u / sp) - 0.5) * sp, 0.012 + 0.03 * top / 0.06);
+  } else if (p < 17.5) { x = fract(u / sp); a = cov(abs(v - H * sin(3.14159 * x)), 0.012); }                   // low hoops
+  else if (p < 18.5) {                                               // W-pale palisade with triple-point tips
+    x = fract(u / sp) * sp;
+    float inP = step(x, 0.07), xp = x / 0.07, tip = 0.1 * (1.0 - abs(2.0 * fract(xp * 3.0) - 1.0));
+    a = inP * step(0.0, top - (0.1 - tip));
+    c *= 0.85 + 0.25 * abs(xp - 0.5);
+    a = max(a, max(cov(abs(v - 0.35), 0.03), cov(abs(top - 0.4), 0.03)));
+  } else if (p < 19.5) {                                             // chain-link diamonds, top rail
+    float d1 = fract((u + v) / sp), d2 = fract((u - v) / sp);
+    a = max(cov(min(d1, 1.0 - d1) * sp * 0.707, 0.002), cov(min(d2, 1.0 - d2) * sp * 0.707, 0.002));
+    a = max(a * 0.9, cov(abs(top - 0.02), 0.022)); c *= 0.95;
+  } else if (p < 20.5) {                                             // welded mesh
+    a = max(lines(u, sp, 0.005), lines(v, sp * 4.0, 0.005));
+    a = max(a, cov(abs(top - 0.02), 0.012));
+  } else if (p < 21.5) { a = max(lines(u, 0.0127, 0.004), lines(v, 0.076, 0.004)); }                             // 358 anti-climb
+  else if (p < 22.5) {                                               // expanded metal
+    float d1 = fract((u * 2.0 + v) / sp), d2 = fract((u * 2.0 - v) / sp);
+    a = max(cov(min(d1, 1.0 - d1) * sp * 0.45, 0.005), cov(min(d2, 1.0 - d2) * sp * 0.45, 0.005));
+    a = max(a, cov(abs(top - 0.03), 0.03));
+  } else if (p < 23.5) { c *= 0.78 + 0.26 * (0.5 + 0.5 * sin(u * 6.2832 / sp)); c *= 0.9 + 0.12 * hash(vec2(floor(u / 0.8), 0.0)); }   // corrugated
+  else if (p < 24.5) {                                               // sheet steel: frame and panel joints
+    c *= 0.95 + 0.06 * hash(vec2(floor(u / sp), 0.0));
+    c = mix(c, c * 0.72, max(max(cov(v, 0.04), cov(top, 0.04)), max(joints(u, sp, 0.03), cov(abs(v - H * 0.5), 0.015))));
+  } else if (p < 25.5) {                                             // perforated / laser cut
+    vec2 g = vec2(u, v) / sp, f = fract(g) - 0.5;
+    a = 1.0 - cov(length(f) * sp, sp * 0.3) * step(0.08, v) * step(0.08, top);
+  } else if (p < 26.5) { a = max(cov(abs(fract(v / sp) - 0.6) * sp, sp * 0.36), max(cov(top, 0.03), 0.0)); c *= 0.9 + 0.14 * fract(v / sp); }    // slats
+  else if (p < 28.5) {                                               // pickets (pointed or square) on two rails
+    x = abs(fract(u / sp) - 0.5) * sp; float w = 0.04;
+    if (p < 27.5 && top < 0.07) w *= top / 0.07;
+    a = cov(x, w) * step(0.05, v);
+    a = max(a, max(cov(abs(v - 0.25), 0.04), cov(abs(top - 0.25), 0.04)) * 0.95);
+  } else if (p < 29.5) { c *= 0.88 + 0.16 * hash(vec2(floor(u / sp), 0.0)); c = mix(c, c * 0.6, joints(u, sp, 0.006)); c *= 1.0 - 0.15 * cov(abs(top - 0.04), 0.03); }  // close boards
+  else if (p < 30.5) { c *= 0.78 + 0.26 * fract(v / sp); c = mix(c, c * 0.75, joints(u, 1.83, 0.02)); }         // lap panels
+  else if (p < 31.5) {                                               // post and rail
+    float n = max(2.0, floor(sp + 0.5)); a = 0.0;
+    for (int i = 0; i < 4; i++) { if (float(i) < n) a = max(a, cov(abs(v - (0.3 + float(i) * (H - 0.38) / (n - 1.0))), 0.055)); }
+    c *= 0.88 + 0.2 * hash(vec2(floor(u / 2.4), 0.0));
+  } else if (p < 32.5) {                                             // diagonal lattice in a frame
+    a = max(lines(u + v, sp, 0.025), lines(u - v, sp, 0.025)); a = max(a, max(cov(v, 0.04), cov(top, 0.04)));
+  } else if (p < 33.5) {                                             // pointed log palisade
+    x = fract(u / sp); float ht = 0.25 * abs(2.0 * x - 1.0);
+    a = step(ht, top) * step(0.004, min(x, 1.0 - x) * sp); c *= 0.62 + 0.45 * sin(3.14159 * x) * (0.85 + 0.2 * h1(floor(u / sp)));
+  } else if (p < 34.5) {                                             // woven wattle / bamboo mat
+    float row = floor(v / 0.04); x = u / sp + mod(row, 2.0) * 0.5;
+    c *= 0.7 + 0.36 * (0.5 + 0.5 * sin(6.2832 * x)) * (0.85 + 0.15 * hash(vec2(row, floor(x))));
+    if (top < 0.06 * hash(vec2(floor(u / 0.3), 2.0))) a = 0.0;
+  } else if (p < 35.5) {                                             // chestnut paling
+    x = abs(fract(u / sp) - 0.5) * sp; float ht = 0.1 * h1(floor(u / sp));
+    a = cov(x, 0.017) * step(ht, top); a = max(a, max(cov(abs(v - 0.2), 0.006), cov(abs(top - 0.25), 0.006)));
+    c *= 0.8 + 0.3 * h1(floor(u / sp) + 4.0);
+  } else if (p < 36.5) {                                             // bamboo poles, touching
+    x = fract(u / sp); c *= 0.7 + 0.4 * sin(3.14159 * x) * (0.9 + 0.15 * h1(floor(u / sp)));
+    c = mix(c, c * 0.55, joints(v + h1(floor(u / sp)) * 0.3, 0.32, 0.012));
+  } else if (p < 37.5) {                                             // bamboo poles with gaps, two ties
+    x = abs(fract(u / sp) - 0.5) * sp; a = cov(x, 0.025); c *= 0.75 + 0.35 * (1.0 - x / 0.025);
+    a = max(a, max(cov(abs(v - 0.3), 0.02), cov(abs(top - 0.2), 0.02)));
+  } else if (p < 38.5) {                                             // yotsume-gaki: open bamboo grid
+    a = max(lines(u, sp, 0.03), 0.0); float hs = (H - 0.1) / 4.0;
+    a = max(a, cov(abs(fract((v - 0.1) / hs + 0.5) - 0.5) * hs, 0.013) * step(0.05, v));
+    if (top < 0.0) a = 0.0;
+  } else if (p < 39.5) {                                             // kenninji-gaki: split bamboo with battens
+    x = fract(u / sp); c *= 0.78 + 0.3 * sin(3.14159 * x);
+    float bt = max(cov(abs(v - 0.25), 0.03), max(cov(abs(v - H * 0.55), 0.03), cov(abs(top - 0.12), 0.03)));
+    c = mix(c, c * 0.7, bt);
+  } else if (p < 40.5) {                                             // takeho-gaki: bundles of branches
+    float row = floor(v / sp); c *= 0.6 + 0.5 * hash(vec2(floor(u * 40.0), floor(v * 50.0))) * (0.8 + 0.3 * sin(fract(v / sp) * 3.14159));
+    c = mix(c, c * 0.5, joints(v, sp, 0.012));
+  } else if (p < 41.5) { c *= 0.75 + 0.35 * hash(vec2(floor(u / sp), 0.0)); c = mix(c, c * 0.6, max(cov(abs(v - 0.3), 0.012), cov(abs(top - 0.3), 0.012))); if (top < 0.05 * h1(floor(u / sp))) a = 0.0; }  // reeds
+  else if (p < 42.5) { c *= 0.68 + 0.4 * fract((u * 2.0 + v) / 0.08) * (0.8 + 0.3 * hash(vec2(floor(u / 0.2), 0.0))); if (top < 0.15 * h1(floor(u / 0.12))) a = 0.0; }  // palm fronds
+  else if (p < 44.5) {                                               // hedges (plain or flowering)
+    float n1 = hash(floor(vec2(u, v) * 9.0)), n2 = hash(floor(vec2(u, v) * 3.0) + 9.0);
+    c *= 0.66 + 0.34 * n1 + 0.16 * n2;
+    if (top < 0.12 * hash(vec2(floor(u * 4.0), 5.0)) + 0.04 * n1) a = 0.0;
+    if (p > 43.5 && hash(floor(vec2(u, v) * 14.0) + 2.0) > 0.86 && px < 0.05) c = mix(vec3(0.86, 0.24, 0.52), vec3(0.95, 0.55, 0.2), hash(floor(vec2(u, v) * 4.0)));
+  } else if (p < 45.5) {                                             // barbed wire strands
+    float s = fract((v - 0.1) / sp + 0.5) - 0.5; a = cov(abs(s) * sp, 0.003) * step(0.0, v - 0.05);
+    float b = fract(u / 0.12); a = max(a, cov(abs(s) * sp, 0.012) * cov(abs(b - 0.5) * 0.12, 0.008) * step(0.0, v - 0.05));
+    c = vec3(0.45, 0.47, 0.48);
+  } else if (p < 46.5) { float s = fract((v - 0.1) / sp + 0.5) - 0.5; a = cov(abs(s) * sp, 0.008) * step(0.0, v - 0.05); }   // plain strands / tape
+  else if (p < 47.5) {                                               // woven field fence, finer near the ground
+    float yy = pow(max(v, 0.0) / max(H, 0.1), 0.75) * H; a = max(lines(yy, sp, 0.004), lines(u, 0.3, 0.004));
+    a = max(a, cov(abs(top - 0.02), 0.005));
+  } else if (p < 49.5) {                                             // rope or chain swags between posts
+    x = fract(u / sp); float y = H - 0.04 - 0.2 * 4.0 * x * (1.0 - x);
+    a = cov(abs(v - y), p < 48.5 ? 0.017 : 0.013);
+    c *= p < 48.5 ? 0.85 + 0.25 * fract(u * 25.0) : (fract(u * 16.0) < 0.5 ? 0.7 : 1.15);
+  } else if (p < 50.5) {                                             // razor-wire concertina
+    float R = H * 0.5; a = 0.0;
+    for (int i = -2; i <= 2; i++) { float cx = (floor(u / 0.22) + float(i)) * 0.22; a = max(a, cov(abs(length(vec2(u - cx, v - R)) - R * 0.95), 0.003)); }
+    c = vec3(0.7, 0.72, 0.74);
+  } else if (p < 51.5) { x = fract(u / 0.045); float ht = H * (0.4 + 0.6 * h1(floor(u / 0.045))); a = step(v, ht * (1.0 - abs(2.0 * x - 1.0))); c = mix(vec3(0.5, 0.75, 0.6), vec3(0.85, 0.9, 0.95), h1(floor(u / 0.045) + 2.0)); }  // glass shards
+  else if (p < 52.5) {                                               // glass panels: see-through (screen door), clamped edges
+    a = 0.3; c = mix(c, vec3(0.75, 0.85, 0.9), 0.3);
+    a = max(a, max(joints(u, 1.2, 0.03), max(cov(v, 0.02), cov(top, 0.02))));
+  } else if (p < 53.5) { c *= 0.92 + 0.1 * hash(vec2(floor(u / sp), floor(v / 1.22))); c = mix(c, c * 0.7, max(joints(u, sp, 0.012), joints(v, 1.22, 0.012))); }  // hoarding
+  else if (p < 54.5) {                                               // plastic barrier blocks
+    x = fract(u / sp); if (mod(floor(u / sp), 2.0) > 0.5) c = vec3(0.93);
+    a = step(abs(x - 0.5) * sp, 0.48) * step(length(max(vec2(abs(x - 0.5) * sp - 0.35, v - H + 0.12), 0.0)), 0.12);
+  } else if (p < 55.5) { c *= 0.7 + 0.4 * fract(v / sp); }                                                    // louvres
+  else if (p < 56.5) { k = floor(u / (sp * 0.5)); c *= mod(k, 2.0) < 0.5 ? 1.0 : 0.78; c = mix(c, c * 0.6, joints(u, sp * 0.5, 0.008)); }  // shadow box
+  else if (p < 58.5) {                                               // roll-top mesh
+    a = max(lines(u, sp, 0.006), lines(v, sp * 4.0, 0.006)); a = max(a, cov(abs(top - 0.08), 0.06) * 0.9);
+  } else if (p < 59.5) {                                             // five-bar field gate
+    a = 0.0; for (int i = 0; i < 5; i++) a = max(a, cov(abs(v - 0.15 - float(i) * (H - 0.25) / 4.0), 0.045));
+    float L = max(sp, 0.5); a = max(a, cov(abs(v - 0.15 - (u / L) * (H - 0.25)) * 0.8, 0.04));
+    a = max(a, max(cov(u, 0.06), cov(abs(u - L), 0.06)));
+  } else if (p < 60.5) { c = fract(u / 0.5) < 0.5 ? vec3(0.85, 0.12, 0.1) : vec3(0.95); }                     // boom stripes
+  else if (p < 61.5) { c *= 0.75 + 0.3 * fract(v / sp); }                                                       // roller shutter ribs
+  else if (p < 62.5) {                                               // tubular farm gate
+    a = 0.0; for (int i = 0; i < 6; i++) a = max(a, cov(abs(v - 0.12 - float(i) * (H - 0.2) / 5.0), 0.022));
+    a = max(a, lines(u, 0.6, 0.02) * step(v, H * 0.5));
+  } else if (p < 63.5) { if (joints(v, 0.13, 0.07) > 0.5) c = vec3(0.07); }                                    // cattle grid (lies flat)
+  else if (p < 64.5) { x = fract(u / sp); a = step(v, H * (1.0 - abs(2.0 * x - 1.0))); }                      // spikes
+  return vec4(c, a);
+}
 void main() {
 vec3 n = normalize(vN);
 vec3 c = vC;
@@ -76,6 +256,14 @@ if (kind > 2.5 && kind < 3.5) {   // road markings: dashed centre line, solid ed
 }
 if (kind > 3.5 && kind < 4.5) {   // rail track: alternating black and white bands along its length
   c = fract(vUV.x / 3.0) < 0.5 ? vec3(0.07) : vec3(0.93);
+}
+if (kind > 4.5 && kind < 5.5) {   // walls, fences, hedges, gates
+  px = max(dist * 0.0013, 0.0008);
+  float spc = vM.x / 100.0;
+  vec4 fc = fence(vM.w, vUV.x, vUV.y, vM.y / 20.0, spc * spc, c);
+  if (fc.a < 0.999 && fc.a <= hash(gl_FragCoord.xy * 0.731 + 0.17)) discard;   // gaps; thin wires fade by screen-door
+  c = fc.rgb;
+  if (!gl_FrontFacing) n = -n;
 }
 float dif = max(dot(n, uSun), 0.0);
 float hemi = 0.5 + 0.5 * n.y;

@@ -39,14 +39,37 @@ World.js            the World class: constructor (generation order), network cac
 parts/              one file per feature, each a mixin of World methods (`this` is the world)
   terrain  countries  rivers  cities  farmland  sites  roads  road-guard  countryside
   railways  directions  transit  ports  discover  nature
-  city-grid  city-blocks  city-buildings  interiors  city-people
-catalog/            building uses & facility types (buildings.js), land-cover classes (landcover.js)
+  city-grid  city-blocks  city-buildings  interiors  city-people  boundaries
+catalog/            building uses & facility types (buildings.js), land-cover classes (landcover.js),
+                    walls, fences, hedges, toppings & gates (boundaries.js)
 util/               hash & seeded random, noise, heaps, polyline geometry, spatial index
 names.js            procedural languages and place names
 config.js           world size and tuning constants
 ```
 
 To add a feature, create `parts/<feature>.js` exporting a `class XxxMixin { ... }`, and add it to the list at the bottom of `World.js`. If a method name is defined twice, loading fails with an error saying so. If the feature generates data up front, call its `genXxx()` from the constructor, at the right point in the generation order.
+
+### Plot boundaries (walls, fences, gates)
+
+Every plot (a house lot, a factory compound, a school, a park, a farmyard) can have a boundary. `catalog/boundaries.js` lists them:
+
+- **Patterns.** 65 surface patterns, from brick and flint to chain-link, razor wire, bamboo and hedges.
+- **Variants.** About 90 variants in 10 families: masonry, composite (a low wall with railings or rods on top), metal, timber, bamboo and reed, hedges, wire, rope and markers, modern, temporary.
+- **Toppings.** Coping, spikes, a grill extension, barbed or razor wire, glass shards, an electric fence, trellis.
+- **Gates.** 23 gate types and 17 leaf materials.
+
+Each variant carries colour palettes, height ranges, a climate range, cost and security levels, and a weight for each plot class.
+
+`parts/boundaries.js` makes the choice through a chain of child seeds:
+
+1. **Country culture**, from the world seed and tilted by climate: how many plots are walled, how high and how secure they are, and a taste for each tradition.
+2. **City drift** of those tastes.
+3. **Estate**: one developer's style for a row of plots, which most plots keep.
+4. **Plot**: `hash3(block seed, plot index)` picks the rest. That covers whether there is a boundary at all, the variant, height, colours, toppings, and the gates the plot needs. A car gate is only added where there is room for a driveway.
+
+A plot therefore always gets the same boundary, whatever order things are generated in. Shared lines between neighbours are built once, by the plot with the stronger boundary. Pieces that would cut through a building are left out. `boundaryMap()` places the geometry so it follows the buildings inside a block and the curved kerb along streets.
+
+The 3D view draws the patterns procedurally in the shader (kind 5). Gaps are cut out, and thin wire fades with distance.
 
 ### app/
 

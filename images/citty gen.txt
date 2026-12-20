@@ -1,0 +1,140 @@
+3. What exists inside a city?
+Now let's zoom into Royal City.
+
+A city should not be generated as one generic collection of buildings. It should have multiple districts, and every district should have its own identity.
+participate.melbourne.vic.gov.au
+
+
+City internal structure
+City district	What you can generate inside it
+Downtown	Skyscrapers, offices, banks, shopping malls, hotels
+Old Town	Historic buildings, narrow streets, monuments, traditional markets
+Financial District	Corporate headquarters, stock exchange, banks, business towers
+Residential District	Apartment complexes, houses, parks, schools
+Suburban District	Detached houses, gardens, shopping centres, quieter roads
+Industrial District	Factories, warehouses, power plants, logistics centres
+Commercial District	Shops, restaurants, supermarkets, entertainment
+University District	Universities, libraries, student housing, research centres
+Government District	Parliament, ministries, courts, administrative buildings
+Cultural District	Museums, theatres, galleries, heritage sites
+Waterfront District	Harbours, marinas, promenades, waterfront restaurants
+Transport District	Railway stations, bus terminals, airports
+Entertainment District	Cinemas, stadiums, clubs, amusement parks
+Healthcare District	Hospitals, medical centres, laboratories
+Agricultural Fringe	Farms, greenhouses, livestock facilities
+A city can have multiple instances of the same type. For example, five residential districts, two industrial districts and three commercial centres.
+4. What exists inside a district?
+Let's take a residential district.
+loopnet.com
+
+
+It can contain:
+Component	Possible generated elements
+Neighbourhoods	Northside, Riverside, Green Park, Hillview
+Housing	Apartments, villas, townhouses, detached houses
+Education	Primary schools, high schools, colleges
+Healthcare	Clinics, pharmacies, small hospitals
+Commerce	Grocery stores, restaurants, bakeries, shopping streets
+Recreation	Parks, playgrounds, sports fields
+Religion	Mosques, churches, temples, other religious buildings
+Infrastructure	Roads, streetlights, water supply, electricity
+Public facilities	Police stations, fire stations, community centres
+Open spaces	Gardens, empty plots, ponds, green spaces
+Each neighbourhood can have a different socioeconomic character, population density, architectural style and age.
+5. What exists inside a neighbourhood?
+schoolsinsight.co.uk
+
+
+A neighbourhood could have:
+- 150 residential buildings.
+- 12 apartment complexes.
+- 2 grocery stores.
+- 1 pharmacy.
+- 3 restaurants.
+- 1 primary school.
+- 1 mosque.
+- 1 playground.
+- 1 community centre.
+- 1 small pond.
+- 8 connecting streets.
+- 1 main road.
+- 2 public parking areas.
+You can randomly generate these numbers based on population, wealth, density and land availability.
+6. The complete generation hierarchy
+This is the structure I'd use as the backbone of your procedural generation engine.
+WORLD
+Geography · Climate · Continents · Oceans
+
+COUNTRY
+
+Borders · Population · Government · Economy
+
+PROVINCE / REGION
+
+Terrain · Climate · Resources · Regional identity
+
+DISTRICT / COUNTY
+
+Multiple settlements · Natural features · Roads
+
+CITY
+- Downtown
+- Old town
+- Residential
+- Industrial
+- Commercial
+- Suburbs
+
+
+TOWN
+- Town centre
+- Housing
+- Market
+- Local industry
+- Neighbourhoods
+
+
+VILLAGE
+- Village centre
+- Farms
+- Homes
+- Local shops
+
+
+HAMLET
+- Houses
+- Homesteads
+- Fields
+
+
+
+LOCAL DISTRICTS / NEIGHBOURHOODS
+
+Housing · Businesses · Roads · Parks · Public facilities
+
+STREETS / BLOCKS
+
+Buildings · Shops · Properties · Public spaces
+
+INDIVIDUAL STRUCTURES
+
+Houses · Apartments · Offices · Factories · Schools
+
+
+7. Make the generated world feel realistic
+This is where procedural generation becomes interesting. You shouldn't generate every settlement independently. Their characteristics should influence one another.
+
+Here are some generation rules:
+Condition	Possible consequence
+Large river passes through a region	Bridges, river ports, waterfront settlements
+City has a large university	Student neighbourhoods, libraries, hostels, cafes
+City has a seaport	Warehouses, shipping companies, industrial districts
+Village is far from a city	More self-sufficient local facilities
+Town is close to a metropolis	Commuters, suburban expansion, increased housing
+Mountainous terrain	Smaller settlements, winding roads, isolated villages
+Fertile plains	Agricultural villages and food-processing towns
+Major highway crosses a town	Gas stations, roadside businesses, logistics centres
+City has a historic centre	Heritage buildings, tourism, old markets
+Population grows rapidly	New residential districts, urban sprawl
+City becomes economically important	More employment, migration and infrastructure
+For example, if your generator creates a coastal city, it should be more likely to produce fishing communities, ports, beaches, shipping industries and coastal tourism.

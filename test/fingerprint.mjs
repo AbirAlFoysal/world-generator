@@ -70,5 +70,20 @@ export function fingerprint(SW, seed) {
     Array.from({ length: 40 }, (_, k) => w.farmsteads(300 + k * 17, 500 + k * 11))]);
   out.route = H(cities.length > 1 ? [w.route(cities[0], cities[1]), w.route(cities[1], cities[3], 'train')] : null);
   out.showcase = H(w.showcase());
+  // plot boundaries (walls, fences, hedges, gates) of the same cities' central blocks, and of farmsteads
+  const bnd = [];
+  for (const c of pick) {
+    const R = Math.min(2, w.cellRange(c));
+    for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) {
+      const cl = w.cell(c, i, j); if (!cl) continue;
+      for (const blk of w.blocks(c, cl)) {
+        const B = w.boundaries(c, blk);
+        bnd.push(B.plots.map(p => [p.cls, p.bi, p.enclosed, p.frontSt && p.frontSt.name, p.sideSt && p.sideSt.name, p.gates.map(g => g.name + ' ' + g.w)]),
+          B.segs.map(s => [s.a, s.b, s.st.id, s.st.layers, s.gates.map(g => [g.s0, g.s1, g.g.id, g.g.leaf])]));
+      }
+    }
+  }
+  bnd.push(Array.from({ length: 40 }, (_, k) => w.farmsteads(300 + k * 17, 500 + k * 11).map(f => { const F = w.farmBoundary(f); return F.st ? [F.st.name, F.segs.map(s => s.gates.map(g => [g.s0, g.g.id]))] : null; })));
+  out.boundaries = H(bnd);
   return out;
 }

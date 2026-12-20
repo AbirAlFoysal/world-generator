@@ -139,13 +139,18 @@ export class CityBuildingsMixin {
       case 'industrial': {
         const n = 1 + Math.floor(r() * 3), horiz = w > h;
         const len = horiz ? w : h; let pos = 0;
+        const lots = this.plotLots(blk, []);
         for (let k = 0; k < n; k++) {
           const seg = len / n, m = 8 + r() * 10;
           const a = pos + m, b = pos + seg - m; pos += seg;
+          // each works is its own plot (compound), the full depth of the block
+          const lot = { rect: horiz ? [x0 + pos - seg, y0, x0 + pos, y1] : [x0, y0 + pos - seg, x1, y0 + pos], front: horiz ? 0 : 3, row: 0, bi: -1 };
+          lots.push(lot);
           if (b - a < 10) continue;
-          const dm = 10 + r() * 14, use = r() < 0.5 ? U.WAREHOUSE : U.FACTORY;
+          const dm = 10 + r() * 14, use = r() < 0.5 ? U.WAREHOUSE : U.FACTORY, n0 = out.length;
           if (horiz) push(x0 + a, y0 + dm, x0 + b, y1 - dm * (0.6 + r()), 1 + Math.floor(r() * 3), use, 0);
           else push(x0 + dm, y0 + a, x1 - dm * (0.6 + r()), y0 + b, 1 + Math.floor(r() * 3), use, 3);
+          if (out.length > n0) lot.bi = n0;
         }
         return out;
       }
@@ -172,11 +177,17 @@ export class CityBuildingsMixin {
     const rowD = V / rows;
     const builtP = down ? 0.95 : sub ? (dens < 0.25 ? 0.55 : 0.8) : 0.9;
     const lotMin = down ? 20 : sub ? 18 : 16, lotMax = down ? 42 : sub ? 32 : 28;
+    const lots = this.plotLots(blk, []);
     for (let row = 0; row < rows; row++) {
       let u = 0;
       while (u < Ul - 8) {
         let lw = lotMin + r() * (lotMax - lotMin);
         if (Ul - (u + lw) < lotMin * 0.7) lw = Ul - u;
+        // the plot itself (for boundaries): along the row, the row's depth across the block
+        const lot = { rect: horiz ? [x0 + u, y0 + row * rowD, x0 + u + lw, y0 + (row + 1) * rowD] : [x0 + row * rowD, y0 + u, x0 + (row + 1) * rowD, y0 + u + lw],
+          front: horiz ? (row === 0 ? 0 : 2) : (row === 0 ? 3 : 1), row, bi: -1 };
+        lots.push(lot);
+        const n0 = out.length;
         const front = down ? 1 + r() * 3 : sub ? 6 + r() * 4 : 3 + r() * 3;
         const side = down ? 1 + r() * 2 : sub ? 3 + r() * 3 : 2 + r() * 2;
         let bw = lw - 2 * side;
@@ -195,6 +206,7 @@ export class CityBuildingsMixin {
           if (horiz) push(x0 + ua, y0 + va, x0 + ub, y0 + vb, fl, use, fr, biz);
           else push(x0 + va, y0 + ua, x0 + vb, y0 + ub, fl, use, fr, biz);
         }
+        if (out.length > n0) lot.bi = n0;
         u += lw;
       }
     }

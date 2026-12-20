@@ -89,6 +89,14 @@ function cityCard(c) {
     `<div class="f">${fac.map(f => `<i>${f}</i>`).join('')}</div>`,
   ]);
 }
+// the plot's walls, fences and gates (world/parts/boundaries.js)
+function boundaryRows(c, b, bi) {
+  let pb = null;
+  try { pb = world.plotBoundary(c, b, bi); } catch (e) { pb = null; }
+  if (!pb) return [];
+  if (!pb.enclosed) return [row('Boundary', pb.sides.length ? `open front; ${pb.sides.join('; ')} at the sides and back` : 'none (an open plot)')];
+  return [row('Boundary', pb.front), ...(pb.sides.length ? [row('Sides & back', pb.sides.join('; '))] : []), row('Gates', pb.gates.length ? pb.gates.join('; ') : 'none')];
+}
 export function inspect(mx, my) {
   if (!world) return '';
   const mpp = mppAt(view.z), left = view.x - cw / 2 * mpp, top = view.y - ch / 2 * mpp;
@@ -124,6 +132,7 @@ export function inspect(mx, my) {
       row('Floors', bl[6] + (bl[6] >= 40 ? ' (skyscraper)' : '')), row('Height', Math.round(bl[4]) + ' m'),
       row('Footprint', `${Math.round(bl[2] - bl[0])} × ${Math.round(bl[3] - bl[1])} m`),
       row(POI[b.type] ? 'Main gate' : 'Entrance', `faces ${compass(vx, vy)}, onto ${world.postal(c, b, bl).street}`),
+      ...boundaryRows(c, b, bi),
       row('Area', `${d ? d.name + ', ' : ''}${c.name}`), dir,
     ]);
   }

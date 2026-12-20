@@ -19,5 +19,5 @@ export const ROAD = [   // half width (m), colour, shoulder colour, markings
   { hw: 12, col: hex('#4a4d52'), sh: hex('#8b8578'), mark: true }, { hw: 5.5, col: hex('#54575c'), sh: hex('#958e80'), mark: true },
   { hw: 3.5, col: hex('#5e6166'), sh: hex('#9c9585'), mark: true }, { hw: 2, col: hex('#a48e6a'), sh: null, mark: false }, { hw: 0.8, col: hex('#b39c76'), sh: null, mark: false },
 ];
-export const KIND = { NONE: 0, FACADE: 1, WATER: 2, ROAD: 3, RAIL: 4 };
+export const KIND = { NONE: 0, FACADE: 1, WATER: 2, ROAD: 3, RAIL: 4, FENCE: 5 };
 

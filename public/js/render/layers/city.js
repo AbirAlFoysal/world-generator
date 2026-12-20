@@ -5,6 +5,7 @@ import { BIGK, BLD_LINE, FAC, S, SHAPE_COL, SHAPE_ORDER, USE_COL, USE_WALL } fro
 import { ART, hash3 } from '../../world/index.js';
 
 // ------------------------------------------------------------ cities: ground layer
+const shadeCol = (h, k) => '#' + [1, 3, 5].map(i => Math.max(0, Math.min(255, Math.round(parseInt(h.slice(i, i + 2), 16) * (1 + k)))).toString(16).padStart(2, '0')).join('');
 export function cityGround(ctx, world, z, X0, Y0, TW, res, info) {
   if (z < 4) return [];
   const mpp = TW / res, X1 = X0 + TW, Y1 = Y0 + TW;
@@ -135,6 +136,7 @@ export function cityTop(ctx, world, z, X0, Y0, TW, res, info, entries) {
   const platforms = new Path2D(), tracks = new Path2D();
   const stallPaths = S.stalls.map(() => new Path2D());
   const shapeP = {}, fences = new Path2D(), walls = new Path2D();
+  const bnd = [];      // blocks whose plot boundaries are drawn (z >= 16)
   for (const k in SHAPE_COL) shapeP[k] = new Path2D();
   const rectPath = (P, f, x0, y0, x1, y1) => {
     const cs = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
@@ -171,6 +173,7 @@ export function cityTop(ctx, world, z, X0, Y0, TW, res, info, entries) {
       const X = (f.ox - X0) / mpp, Y = (f.oy - Y0) / mpp;
       const rad = (Math.hypot(b.L[2] - b.L[0], b.L[3] - b.L[1]) / 2 + 70) / mpp;
       if (X < -rad || Y < -rad || X > res + rad || Y > res + rad) continue;
+      if (z >= 16) bnd.push([c, b]);
       const [x0, y0, x1, y1] = b.B, w = x1 - x0, h = y1 - y0, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
       if (b.type === 'stadium') {
         const rx = Math.min(140, w * 0.38), ry = Math.min(rx * 0.8, h * 0.38);
@@ -260,6 +263,35 @@ export function cityTop(ctx, world, z, X0, Y0, TW, res, info, entries) {
   ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = Math.max(0.6, 1.2 / mpp); ctx.stroke(featLines);
   ctx.fillStyle = '#b9c4b5'; ctx.fill(graves);
   stallPaths.forEach((P, i) => { ctx.fillStyle = S.stalls[i]; ctx.fill(P); });
+  // plot boundaries: walls as thick lines in their own colour, hedges green, fences thin, wire dashed; gates as gaps with a leaf line
+  for (const [c, b] of bnd) {
+    let B; try { B = world.boundaries(c, b); } catch (e) { continue; }
+    if (!B.segs.length) continue;
+    const map = world.boundaryMap(c, b);
+    for (const sg of B.segs) {
+      const st = sg.st, L = Math.hypot(sg.b[0] - sg.a[0], sg.b[1] - sg.a[1]); if (L < 0.3) continue;
+      const du = (sg.b[0] - sg.a[0]) / L, dv = (sg.b[1] - sg.a[1]) / L;
+      const line = (d0, d1) => {
+        const n = Math.max(1, Math.ceil((d1 - d0) / 4));
+        for (let q = 0; q <= n; q++) { const d = d0 + (d1 - d0) * q / n; map(sg.a[0] + du * d, sg.a[1] + dv * d, p); const X = (p[0] - X0) / mpp, Y = (p[1] - Y0) / mpp; if (q) ctx.lineTo(X, Y); else ctx.moveTo(X, Y); }
+      };
+      const fam = st.fam, solid = st.t > 0, hedge = fam === 'hedge', wire = fam === 'wire' || fam === 'rope' || fam === 'temporary';
+      ctx.beginPath();
+      let from = 0;
+      for (const G of [...sg.gates].sort((a, b2) => a.s0 - b2.s0)) { if (G.s0 > from) line(from, G.s0); from = G.s1; }
+      if (from < L) line(from, L);
+      ctx.strokeStyle = hedge ? st.col : solid ? shadeCol(st.col, -0.25) : shadeCol(st.col, -0.35);
+      ctx.lineWidth = hedge ? Math.max(2, st.t / mpp) : solid ? Math.max(1.4, st.t / mpp) : Math.max(0.7, 0.08 / mpp);
+      ctx.setLineDash(wire ? [Math.max(2, 0.6 / mpp), Math.max(2, 0.6 / mpp)] : []);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      for (const G of sg.gates) {       // the gate leaf, or a dotted line across an open entrance
+        ctx.beginPath(); line(G.s0, G.s1);
+        ctx.strokeStyle = G.g.leaf ? G.g.leaf.col : '#9a958c'; ctx.lineWidth = Math.max(0.8, 0.12 / mpp);
+        ctx.setLineDash(G.g.leaf ? [] : [1.5, 2.5]); ctx.stroke(); ctx.setLineDash([]);
+      }
+    }
+  }
   if (z < 14) return;
 
   info.buildings += blds.length;

@@ -462,6 +462,8 @@ export function createChunkBuilder(world, R2D) {
           const base = makeBase((u, v, o) => world.rigid(f, u, v, o), (x, y, o) => world.unrigid(f, x, y, o), [ext[0] - 2, ext[1] - 2, ext[2] + 2, ext[3] + 2], null);
           drawBase(out, X0, Y0, base, () => hex('#c4b896'), hex('#9c8f74'));
           const onBase = (x, y) => { const q = world.unrigid(f, x, y, [0, 0]), r = base.rect; return q[0] >= r[0] && q[0] <= r[2] && q[1] >= r[1] && q[1] <= r[3]; };
+          const FB = world.farmBoundary(fm);
+          if (FB.segs.length) drawBoundaries(out, X0, Y0, FB.segs, (u, v, o) => world.rigid(f, u, v, o), (x, y) => base.top(x, y), () => [(FB.rect[0] + FB.rect[2]) / 2, (FB.rect[1] + FB.rect[3]) / 2]);
           const houseW = hex(['#efe6d2', '#e8d9bf', '#f3efe6', '#d9c4a3'][R() * 4 | 0]), houseR = hex(['#8e3b2a', '#6b4a3a', '#5a5f66'][R() * 3 | 0]);
           const barnW = hex(['#9b3a2e', '#7d5a3c', '#a8a39a', '#6f7d6a'][R() * 4 | 0]), barnR = hex(['#5a5f66', '#7a3a2e', '#8c8f94'][R() * 3 | 0]);
           for (const B of L.B) {
@@ -504,7 +506,7 @@ export function createChunkBuilder(world, R2D) {
         if (p[0] < X0 || p[0] >= X0 + CS || p[1] < Y0 || p[1] >= Y0 + CS) continue;
         const sg = streetGrid(c, cl), blocks = world.blocks(c, cl), bases = blocks.map(b => blockBase(c, b, sg));
         cellSurface(out, X0, Y0, sg, bases);
-        blocks.forEach((b, k) => blockGeometry(out, X0, Y0, c, b, bases[k]));
+        blocks.forEach((b, k) => { blockGeometry(out, X0, Y0, c, b, bases[k]); blockBoundaries(out, X0, Y0, c, b, bases[k]); });
         yield;
       }
     }
@@ -701,6 +703,151 @@ export function createChunkBuilder(world, R2D) {
     if (/^(park|cemetery|vacant|suburb|plaza)$/.test(b.type)) {
       for (const t of world.trees(c, b)) { world.rigid(f, t[0], t[1], p); const sd = SW.hash3(Math.round(p[0]), Math.round(p[1]), 5); tree(out.obj, p[0] - X0, p[1] - Y0, base.top(p[0], p[1]), pickSp(SPECIES.park, (sd >>> 8) / 16777216), sd, clamp(t[2] / 3.2, 0.6, 1.3)); }
     }
+  }
+  // ------------------------------------------------------------ plot boundaries: walls, fences, hedges, gates (see world/parts/boundaries.js)
+  // segs are in the plot's own coordinates; map(u, v, out) gives the world point, gAt(x, y) the ground (base top) there.
+  const SOLID_P = new Set([0, 23, 24, 26, 29, 30, 36, 53, 55, 56, 61]);
+  const hexC = new Map(), HX = h => { let c = hexC.get(h); if (!c) { c = hex(h); hexC.set(h, c); } return c; };
+  const enc = sp => clamp(Math.round(Math.sqrt(Math.max(sp, 0)) * 100), 0, 255);
+  // one patterned vertical quad from A to B (world x, y), bottoms ya0/yb0, tops ya1/yb1; v measured from the layer foot
+  function fq(O, X0, Y0, A, B, ya0, ya1, yb0, yb1, fa, fb, ua, ub, col, p, sp, H) {
+    let nx = B[1] - A[1], nz = -(B[0] - A[0]); const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l;
+    const m0 = enc(sp), m1 = clamp(Math.round(H * 20), 0, 255);
+    const P = [[A[0] - X0, ya0, A[1] - Y0, ua, ya0 - fa], [B[0] - X0, yb0, B[1] - Y0, ub, yb0 - fb], [B[0] - X0, yb1, B[1] - Y0, ub, yb1 - fb], [A[0] - X0, ya1, A[1] - Y0, ua, ya1 - fa]];
+    for (const k of [0, 1, 2, 0, 2, 3]) { const q = P[k]; O.v(q[0], q[1], q[2], nx, 0, nz, col, m0, m1, KIND.FENCE, p, q[3], q[4]); }
+  }
+  function drawBoundaries(out, X0, Y0, segs, map, gAt, inward) {
+    const O = out.obj, p = [0, 0];
+    for (const s of segs) {
+      const st = s.st, L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]);
+      if (L < 0.3) continue;
+      const du = (s.b[0] - s.a[0]) / L, dv = (s.b[1] - s.a[1]) / L;
+      // inset a street boundary into its plot by half its thickness
+      let iu = 0, iv = 0;
+      if (s.street) { const [cx, cy] = inward(s), nu = -dv, nv = du, sg = (cx - s.a[0]) * nu + (cy - s.a[1]) * nv >= 0 ? 1 : -1; const ins = st.t / 2 + 0.1; iu = nu * sg * ins; iv = nv * sg * ins; }
+      const at = d => { map(s.a[0] + du * d + iu, s.a[1] + dv * d + iv, p); return [p[0], p[1]]; };
+      // runs between gates
+      const runs = []; let from = 0;
+      for (const g of [...s.gates].sort((a, b) => a.s0 - b.s0)) { if (g.s0 - from > 0.05) runs.push([from, g.s0]); from = g.s1; }
+      if (L - from > 0.05) runs.push([from, L]);
+      for (const [r0, r1] of runs) {
+        const n = Math.max(1, Math.ceil((r1 - r0) / 3)), pts = [];
+        for (let k = 0; k <= n; k++) { const d = r0 + (r1 - r0) * k / n, P = at(d); pts.push([P, gAt(P[0], P[1]), d]); }
+        if (!st.bollardsOnly) for (const ly of st.layers) {
+          const H = ly.y1 - ly.y0, col = HX(ly.col), foot = ly.y0 === 0 ? -0.3 : ly.y0;
+          for (let k = 0; k < n; k++) {
+            const [A, ga, da] = pts[k], [B, gb, db] = pts[k + 1];
+            if (ly.t > 0) {
+              // a solid course: two patterned faces, a top, end caps
+              const ex = B[0] - A[0], ey = B[1] - A[1], el = Math.hypot(ex, ey) || 1, ox = -ey / el * ly.t / 2, oy = ex / el * ly.t / 2;
+              const A1 = [A[0] + ox, A[1] + oy], B1 = [B[0] + ox, B[1] + oy], A2 = [A[0] - ox, A[1] - oy], B2 = [B[0] - ox, B[1] - oy];
+              fq(O, X0, Y0, A1, B1, ga + foot, ga + ly.y1, gb + foot, gb + ly.y1, ga + ly.y0, gb + ly.y0, da, db, col, ly.p, ly.sp, H);
+              fq(O, X0, Y0, A2, B2, ga + foot, ga + ly.y1, gb + foot, gb + ly.y1, ga + ly.y0, gb + ly.y0, da, db, col, ly.p, ly.sp, H);
+              const tc = ly.p === 43 || ly.p === 57 ? mix(col, [40, 70, 35], 0.25) : mix(col, [255, 255, 255], 0.08);
+              O.quad([A1[0] - X0, ga + ly.y1, A1[1] - Y0], [B1[0] - X0, gb + ly.y1, B1[1] - Y0], [B2[0] - X0, gb + ly.y1, B2[1] - Y0], [A2[0] - X0, ga + ly.y1, A2[1] - Y0], tc);
+              if (k === 0) fq(O, X0, Y0, A1, A2, ga + foot, ga + ly.y1, ga + foot, ga + ly.y1, ga + ly.y0, ga + ly.y0, 0, ly.t, col, ly.p, ly.sp, H);
+              if (k === n - 1) fq(O, X0, Y0, B1, B2, gb + foot, gb + ly.y1, gb + foot, gb + ly.y1, gb + ly.y0, gb + ly.y0, 0, ly.t, col, ly.p, ly.sp, H);
+            } else fq(O, X0, Y0, A, B, ga + ly.y0, ga + ly.y1, gb + ly.y0, gb + ly.y1, ga + ly.y0, gb + ly.y0, da, db, col, ly.p, ly.sp, H);
+          }
+        }
+        const ux = (pts[n][0][0] - pts[0][0][0]) / (Math.hypot(pts[n][0][0] - pts[0][0][0], pts[n][0][1] - pts[0][0][1]) || 1), uy = (pts[n][0][1] - pts[0][0][1]) / (Math.hypot(pts[n][0][0] - pts[0][0][0], pts[n][0][1] - pts[0][0][1]) || 1);
+        // posts and piers: evenly along the run, always at its ends
+        const stand = (o, every) => {
+          const m = Math.max(1, Math.round((r1 - r0) / every));
+          for (let k = 0; k <= m; k++) {
+            const P = at(r0 + (r1 - r0) * k / m), g = gAt(P[0], P[1]);
+            if (o.cap) { box(O, P[0] - X0, P[1] - Y0, ux, uy, o.w / 2, o.w / 2, g - 0.3, g + o.h, HX(o.col)); box(O, P[0] - X0, P[1] - Y0, ux, uy, o.w / 2 + 0.03, o.w / 2 + 0.03, g + o.h, g + o.h + 0.06, HX(o.cap)); }
+            else box(O, P[0] - X0, P[1] - Y0, ux, uy, o.w / 2, o.w / 2, g - 0.2, g + o.h, HX(o.col), o.bollard ? [40, 42, 44] : null);
+          }
+        };
+        if (st.piers) stand(st.piers, st.piers.sp);
+        if (st.posts) stand(st.posts, st.posts.sp);
+      }
+      for (const G of s.gates) gateGeometry(O, X0, Y0, st, G, at, gAt, du, dv, map, s, iu, iv);
+    }
+  }
+  function gateGeometry(O, X0, Y0, st, G, at, gAt, du, dv, map, s, iu, iv) {
+    const g = G.g, w = G.s1 - G.s0, P0 = at(G.s0), P1 = at(G.s1), g0 = gAt(P0[0], P0[1]), g1 = gAt(P1[0], P1[1]);
+    const ex = P1[0] - P0[0], ey = P1[1] - P0[1], el = Math.hypot(ex, ey) || 1, ux = ex / el, uy = ey / el, nx = -uy, ny = ux;
+    const gh = g.h, frameCol = st.piers ? st.piers.col : st.layers[0].col;
+    const side = (P, gg, k) => {        // the frame at one side of the opening (k = -1 before, +1 after)
+      if (g.frame === 'post') box(O, P[0] - X0, P[1] - Y0, ux, uy, 0.06, 0.06, gg - 0.3, gg + gh + 0.12, HX(g.leaf ? shadeHex(g.leaf.col) : '#55585c'));
+      else if (g.frame === 'pier' || g.frame === 'tall') {
+        const wd = g.frame === 'tall' ? 0.32 : 0.21, hh = gh + (g.frame === 'tall' ? 0.9 : 0.2), x = P[0] + ux * k * wd, y = P[1] + uy * k * wd;
+        box(O, x - X0, y - Y0, ux, uy, wd, wd, gg - 0.3, gg + hh, HX(frameCol));
+        box(O, x - X0, y - Y0, ux, uy, wd + 0.04, wd + 0.04, gg + hh, gg + hh + 0.08, HX(shadeHex(frameCol, 0.2)));
+        if (g.extra === 'lamps') box(O, x - X0, y - Y0, ux, uy, 0.12, 0.12, gg + hh + 0.08, gg + hh + 0.45, [243, 231, 176]);
+      }
+    };
+    side(P0, g0, -1); side(P1, g1, 1);
+    const fq2 = (A, B, ya, yb, h, col, p, sp) => fq(O, X0, Y0, A, B, ya, ya + h, yb, yb + h, ya, yb, 0, Math.hypot(B[0] - A[0], B[1] - A[1]), col, p, sp, h);
+    // the leaves, closed
+    if (g.leaves > 0 && g.leaf) {
+      const n = g.motion === 'slide' || g.motion === 'roll' ? 1 : g.leaves, lc = HX(g.leaf.col), open = !SOLID_P.has(g.leaf.p) && g.leaf.p !== 59 && g.leaf.p !== 62;
+      for (let k = 0; k < n; k++) {
+        const a = 0.04 + (w - 0.08) * k / n, b = 0.04 + (w - 0.08) * (k + 1) / n;
+        const A = [P0[0] + ux * a, P0[1] + uy * a], B = [P0[0] + ux * b, P0[1] + uy * b], ga = g0 + (g1 - g0) * a / w, gb = g0 + (g1 - g0) * b / w;
+        const lp = g.leaf.p, lsp = lp === 59 || lp === 62 ? b - a : g.leaf.sp;
+        fq2(A, B, ga + 0.06, gb + 0.06, gh - 0.06, lc, lp, lsp);
+        if (open) {       // a frame round the infill
+          const fc = mix(lc, [0, 0, 0], 0.15), mx = (A[0] + B[0]) / 2, my = (A[1] + B[1]) / 2, hl = (b - a) / 2, gm = (ga + gb) / 2;
+          box(O, mx - X0, my - Y0, ux, uy, hl, 0.025, gm + 0.06, gm + 0.11, fc); box(O, mx - X0, my - Y0, ux, uy, hl, 0.025, gm + gh - 0.05, gm + gh, fc);
+          box(O, A[0] + ux * 0.025 - X0, A[1] + uy * 0.025 - Y0, ux, uy, 0.025, 0.025, ga + 0.06, ga + gh, fc); box(O, B[0] - ux * 0.025 - X0, B[1] - uy * 0.025 - Y0, ux, uy, 0.025, 0.025, gb + 0.06, gb + gh, fc);
+        }
+      }
+    }
+    const mid = [(P0[0] + P1[0]) / 2, (P0[1] + P1[1]) / 2], gm = (g0 + g1) / 2;
+    // which way is the plot's inside
+    let inS = 1;
+    if (iu || iv) { const A = map(s.a[0], s.a[1], [0, 0]), Bq = map(s.a[0] + iu * 10, s.a[1] + iv * 10, [0, 0]); inS = Math.sign((Bq[0] - A[0]) * nx + (Bq[1] - A[1]) * ny) || 1; }
+    const X = g.extra;
+    if (X === 'booth') {
+      const bx = P1[0] + ux * 1.6 + nx * inS * 1.2, by = P1[1] + uy * 1.6 + ny * inS * 1.2, gb = gAt(bx, by);
+      box(O, bx - X0, by - Y0, ux, uy, 0.8, 0.8, gb - 0.3, gb + 2.4, [236, 234, 226]); box(O, bx - X0, by - Y0, ux, uy, 1.0, 1.0, gb + 2.4, gb + 2.55, [70, 74, 80]);
+      box(O, P0[0] - X0, P0[1] - Y0, ux, uy, 0.15, 0.15, g0 - 0.2, g0 + 1.1, [200, 60, 40]);
+      fq2(P0, P1, g0 + 0.95, g1 + 0.95, 0.1, [255, 255, 255], 60, 0.5);
+    } else if (X === 'grid') {
+      const A = [P0[0] - nx, P0[1] - ny], B = [P1[0] - nx, P1[1] - ny], C2 = [P1[0] + nx, P1[1] + ny], D = [P0[0] + nx, P0[1] + ny], y = gm + 0.04;
+      for (const [q0, q1, q2] of [[A, B, C2], [A, C2, D]]) for (const q of [q0, q1, q2]) {
+        const du2 = (q[0] - A[0]) * ux + (q[1] - A[1]) * uy, dv2 = (q[0] - A[0]) * nx + (q[1] - A[1]) * ny;
+        O.v(q[0] - X0, y, q[1] - Y0, 0, 1, 0, [150, 150, 150], enc(0.13), 20, KIND.FENCE, 63, du2, dv2);
+      }
+    } else if (X === 'bollards') {
+      const m = Math.max(2, Math.round(w / 1.3));
+      for (let k = 0; k <= m; k++) { const x = P0[0] + ux * w * k / m, y = P0[1] + uy * w * k / m; box(O, x - X0, y - Y0, ux, uy, 0.11, 0.11, gm - 0.2, gm + 0.85, [55, 58, 62], [220, 180, 40]); }
+    } else if (X === 'chain') fq2(P0, P1, g0, g1, 0.65, [60, 62, 64], 49, w);
+    else if (X === 'turnstile') {
+      fq2(P0, P1, g0, g1, 2.3, [90, 94, 98], 14, 0.12);
+      box(O, mid[0] - X0, mid[1] - Y0, ux, uy, w / 2 + 0.05, 0.6, gm + 2.3, gm + 2.4, [90, 94, 98]);
+    } else if (X === 'arch') box(O, mid[0] - X0, mid[1] - Y0, ux, uy, w / 2 + 0.05, 0.03, gm + gh + 0.25, gm + gh + 0.32, HX(g.leaf ? g.leaf.col : '#222222'));
+    else if (X === 'box') box(O, mid[0] - X0, mid[1] - Y0, ux, uy, w / 2 + 0.1, 0.25, gm + gh, gm + gh + 0.45, HX(g.leaf ? g.leaf.col : '#777777'));
+    else if (X === 'roof') {
+      const hw = w / 2 + 0.5, r0 = gm + gh + 0.45, r1 = gm + gh + 1.35, rc = [105, 72, 55];
+      for (const k of [-1, 1]) for (const kk of [-1, 1]) box(O, mid[0] + ux * hw * 0.85 * k + nx * 0.7 * kk - X0, mid[1] + uy * hw * 0.85 * k + ny * 0.7 * kk - Y0, ux, uy, 0.07, 0.07, gm - 0.2, r0, [110, 80, 55]);
+      const E = (k, kk, y) => [mid[0] + ux * hw * k + nx * 1.1 * kk - X0, y, mid[1] + uy * hw * k + ny * 1.1 * kk - Y0], R = (k, y) => [mid[0] + ux * hw * k - X0, y, mid[1] + uy * hw * k - Y0];
+      O.quad(E(-1, -1, r0), E(1, -1, r0), R(1, r1), R(-1, r1), rc); O.quad(E(-1, 1, r0), E(1, 1, r0), R(1, r1), R(-1, r1), rc);
+    } else if (X === 'gatehouse') {
+      const col = HX(st.t > 0 ? st.layers[st.layers.length > 1 ? 1 : 0].col : '#b9b4aa'), top = gm + gh + 3;
+      for (const [P, k] of [[P0, -1], [P1, 1]]) box(O, P[0] + ux * k * 1.6 - X0, P[1] + uy * k * 1.6 - Y0, ux, uy, 1.5, 2.0, gm - 0.3, top, col, [80, 80, 84]);
+      box(O, mid[0] - X0, mid[1] - Y0, ux, uy, w / 2, 2.0, gm + gh + 0.3, top, col, [80, 80, 84]);
+    } else if (X === 'kiss') {
+      const c2 = HX(st.layers[0].col), A = [P0[0] + nx * inS * 1.1, P0[1] + ny * inS * 1.1], B = [P1[0] + nx * inS * 1.1, P1[1] + ny * inS * 1.1];
+      fq2(P0, A, g0, g0, 1.1, c2, 31, 3); fq2(A, B, g0, g1, 1.1, c2, 31, 3); fq2(B, P1, g1, g1, 1.1, c2, 31, 3);
+    }
+    // a wicket or roller door in a tall wall: the wall closes over the opening
+    if ((g.frame === 'wall') && st.t > 0 && st.bodyH > gh + 0.2) {
+      const ly = st.layers[st.layers.length > 1 && st.layers[1].t > 0 ? 1 : 0];
+      box(O, mid[0] - X0, mid[1] - Y0, ux, uy, w / 2, st.t / 2, gm + gh, gm + st.bodyH, HX(ly.col));
+    }
+  }
+  const shadeHex = (h, k = -0.25) => { const c = hex(h); return '#' + c.map(v => clamp(Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)), 0, 255).toString(16).padStart(2, '0')).join(''); };
+  // a city block's boundaries, standing on its base
+  function blockBoundaries(out, X0, Y0, c, b, base) {
+    let B;
+    try { B = world.boundaries(c, b); } catch (e) { return; }
+    if (!B.segs.length) return;
+    const map = world.boundaryMap(c, b);
+    drawBoundaries(out, X0, Y0, B.segs, map, (x, y) => base.top(x, y), s => { const r = B.plots[s.plot].rect; return [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2]; });
   }
   // facade style from what the building is used for
   const STYLE_OF = (() => {

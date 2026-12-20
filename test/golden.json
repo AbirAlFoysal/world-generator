@@ -13,7 +13,8 @@
       "cities": "a20031c8856ca7a1",
       "countryside": "b36b3711dbaa7d8b",
       "route": "f846fbddcdf9624a",
-      "showcase": "e4bde5c33e45b1db"
+      "showcase": "e4bde5c33e45b1db",
+      "boundaries": "ee7cbf072072b202"
     },
     "gondwana-7": {
       "api": "7c35f656c2662f1a",
@@ -27,7 +28,8 @@
       "cities": "4e64823a65529321",
       "countryside": "48f3ad49ea9d0fa7",
       "route": "ca51ceb6aaf2c7af",
-      "showcase": "7ef5ec03deb15d83"
+      "showcase": "7ef5ec03deb15d83",
+      "boundaries": "86b9c206bed9c083"
     }
   },
   "plans": {

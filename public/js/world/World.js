@@ -3,6 +3,7 @@
 // Everything is a pure function of the seed: no DOM, runs in the page, in workers and in Node.
 
 import { FG } from './config.js';
+import { BoundariesMixin } from './parts/boundaries.js';
 import { CitiesMixin } from './parts/cities.js';
 import { CityBlocksMixin } from './parts/city-blocks.js';
 import { CityBuildingsMixin } from './parts/city-buildings.js';
@@ -72,7 +73,7 @@ World.NETV = 'net-2';      // bump whenever road / rail generation changes, so s
 
 // copy every feature's methods onto World.prototype (a method defined twice is a bug)
 for (const M of [TerrainMixin, CountriesMixin, RiversMixin, CitiesMixin, FarmlandMixin, SitesMixin, RoadsMixin, RoadGuardMixin, CountrysideMixin,
-  RailwaysMixin, DirectionsMixin, TransitMixin, PortsMixin, DiscoverMixin, NatureMixin, CityGridMixin, CityBlocksMixin, CityBuildingsMixin, InteriorsMixin, CityPeopleMixin]) {
+  RailwaysMixin, DirectionsMixin, TransitMixin, PortsMixin, DiscoverMixin, NatureMixin, CityGridMixin, CityBlocksMixin, CityBuildingsMixin, InteriorsMixin, CityPeopleMixin, BoundariesMixin]) {
   for (const k of Object.getOwnPropertyNames(M.prototype)) {
     if (k === 'constructor') continue;
     if (Object.prototype.hasOwnProperty.call(World.prototype, k)) throw new Error(`World.${k} is defined twice (${M.name})`);
