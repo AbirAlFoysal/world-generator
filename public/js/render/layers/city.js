@@ -267,13 +267,11 @@ export function cityTop(ctx, world, z, X0, Y0, TW, res, info, entries) {
   for (const [c, b] of bnd) {
     let B; try { B = world.boundaries(c, b); } catch (e) { continue; }
     if (!B.segs.length) continue;
-    const map = world.boundaryMap(c, b);
     for (const sg of B.segs) {
       const st = sg.st, L = Math.hypot(sg.b[0] - sg.a[0], sg.b[1] - sg.a[1]); if (L < 0.3) continue;
-      const du = (sg.b[0] - sg.a[0]) / L, dv = (sg.b[1] - sg.a[1]) / L;
       const line = (d0, d1) => {
         const n = Math.max(1, Math.ceil((d1 - d0) / 4));
-        for (let q = 0; q <= n; q++) { const d = d0 + (d1 - d0) * q / n; map(sg.a[0] + du * d, sg.a[1] + dv * d, p); const X = (p[0] - X0) / mpp, Y = (p[1] - Y0) / mpp; if (q) ctx.lineTo(X, Y); else ctx.moveTo(X, Y); }
+        for (let q = 0; q <= n; q++) { world.boundaryPoint(sg, d0 + (d1 - d0) * q / n, p); const X = (p[0] - X0) / mpp, Y = (p[1] - Y0) / mpp; if (q) ctx.lineTo(X, Y); else ctx.moveTo(X, Y); }
       };
       const fam = st.fam, solid = st.t > 0, hedge = fam === 'hedge', wire = fam === 'wire' || fam === 'rope' || fam === 'temporary';
       ctx.beginPath();

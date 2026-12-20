@@ -463,7 +463,14 @@ export function createChunkBuilder(world, R2D) {
           drawBase(out, X0, Y0, base, () => hex('#c4b896'), hex('#9c8f74'));
           const onBase = (x, y) => { const q = world.unrigid(f, x, y, [0, 0]), r = base.rect; return q[0] >= r[0] && q[0] <= r[2] && q[1] >= r[1] && q[1] <= r[3]; };
           const FB = world.farmBoundary(fm);
-          if (FB.segs.length) drawBoundaries(out, X0, Y0, FB.segs, (u, v, o) => world.rigid(f, u, v, o), (x, y) => base.top(x, y), () => [(FB.rect[0] + FB.rect[2]) / 2, (FB.rect[1] + FB.rect[3]) / 2]);
+          if (FB.segs.length) {
+            const R = FB.rect, cu = (R[0] + R[2]) / 2, cv = (R[1] + R[3]) / 2;
+            drawBoundaries(out, X0, Y0, FB.segs, s => {
+              const L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]) || 1, du = (s.b[0] - s.a[0]) / L, dv = (s.b[1] - s.a[1]) / L;
+              const sg = (cu - s.a[0]) * -dv + (cv - s.a[1]) * du >= 0 ? 1 : -1, ins = s.st.t / 2 + 0.1, iu = -dv * sg * ins, iv = du * sg * ins;
+              return d => world.rigid(f, s.a[0] + du * d + iu, s.a[1] + dv * d + iv, [0, 0]);
+            }, (x, y) => base.top(x, y), () => world.rigid(f, cu, cv, [0, 0]));
+          }
           const houseW = hex(['#efe6d2', '#e8d9bf', '#f3efe6', '#d9c4a3'][R() * 4 | 0]), houseR = hex(['#8e3b2a', '#6b4a3a', '#5a5f66'][R() * 3 | 0]);
           const barnW = hex(['#9b3a2e', '#7d5a3c', '#a8a39a', '#6f7d6a'][R() * 4 | 0]), barnR = hex(['#5a5f66', '#7a3a2e', '#8c8f94'][R() * 3 | 0]);
           for (const B of L.B) {
@@ -705,7 +712,8 @@ export function createChunkBuilder(world, R2D) {
     }
   }
   // ------------------------------------------------------------ plot boundaries: walls, fences, hedges, gates (see world/parts/boundaries.js)
-  // segs are in the plot's own coordinates; map(u, v, out) gives the world point, gAt(x, y) the ground (base top) there.
+  // pathOf(s) gives at(d): the world point d metres along piece s; gAt(x, y) the ground (base top) there; insideOf(s) a world
+  // point inside the plot the piece bounds (which way gates' booths and kissing-gate pens go).
   const SOLID_P = new Set([0, 23, 24, 26, 29, 30, 36, 53, 55, 56, 61]);
   const hexC = new Map(), HX = h => { let c = hexC.get(h); if (!c) { c = hex(h); hexC.set(h, c); } return c; };
   const enc = sp => clamp(Math.round(Math.sqrt(Math.max(sp, 0)) * 100), 0, 255);
@@ -716,16 +724,12 @@ export function createChunkBuilder(world, R2D) {
     const P = [[A[0] - X0, ya0, A[1] - Y0, ua, ya0 - fa], [B[0] - X0, yb0, B[1] - Y0, ub, yb0 - fb], [B[0] - X0, yb1, B[1] - Y0, ub, yb1 - fb], [A[0] - X0, ya1, A[1] - Y0, ua, ya1 - fa]];
     for (const k of [0, 1, 2, 0, 2, 3]) { const q = P[k]; O.v(q[0], q[1], q[2], nx, 0, nz, col, m0, m1, KIND.FENCE, p, q[3], q[4]); }
   }
-  function drawBoundaries(out, X0, Y0, segs, map, gAt, inward) {
-    const O = out.obj, p = [0, 0];
+  function drawBoundaries(out, X0, Y0, segs, pathOf, gAt, insideOf) {
+    const O = out.obj;
     for (const s of segs) {
       const st = s.st, L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]);
       if (L < 0.3) continue;
-      const du = (s.b[0] - s.a[0]) / L, dv = (s.b[1] - s.a[1]) / L;
-      // inset a street boundary into its plot by half its thickness
-      let iu = 0, iv = 0;
-      if (s.street) { const [cx, cy] = inward(s), nu = -dv, nv = du, sg = (cx - s.a[0]) * nu + (cy - s.a[1]) * nv >= 0 ? 1 : -1; const ins = st.t / 2 + 0.1; iu = nu * sg * ins; iv = nv * sg * ins; }
-      const at = d => { map(s.a[0] + du * d + iu, s.a[1] + dv * d + iv, p); return [p[0], p[1]]; };
+      const at = pathOf(s);
       // runs between gates
       const runs = []; let from = 0;
       for (const g of [...s.gates].sort((a, b) => a.s0 - b.s0)) { if (g.s0 - from > 0.05) runs.push([from, g.s0]); from = g.s1; }
@@ -763,10 +767,10 @@ export function createChunkBuilder(world, R2D) {
         if (st.piers) stand(st.piers, st.piers.sp);
         if (st.posts) stand(st.posts, st.posts.sp);
       }
-      for (const G of s.gates) gateGeometry(O, X0, Y0, st, G, at, gAt, du, dv, map, s, iu, iv);
+      for (const G of s.gates) gateGeometry(O, X0, Y0, st, G, at, gAt, insideOf(s));
     }
   }
-  function gateGeometry(O, X0, Y0, st, G, at, gAt, du, dv, map, s, iu, iv) {
+  function gateGeometry(O, X0, Y0, st, G, at, gAt, inPt) {
     const g = G.g, w = G.s1 - G.s0, P0 = at(G.s0), P1 = at(G.s1), g0 = gAt(P0[0], P0[1]), g1 = gAt(P1[0], P1[1]);
     const ex = P1[0] - P0[0], ey = P1[1] - P0[1], el = Math.hypot(ex, ey) || 1, ux = ex / el, uy = ey / el, nx = -uy, ny = ux;
     const gh = g.h, frameCol = st.piers ? st.piers.col : st.layers[0].col;
@@ -798,8 +802,7 @@ export function createChunkBuilder(world, R2D) {
     }
     const mid = [(P0[0] + P1[0]) / 2, (P0[1] + P1[1]) / 2], gm = (g0 + g1) / 2;
     // which way is the plot's inside
-    let inS = 1;
-    if (iu || iv) { const A = map(s.a[0], s.a[1], [0, 0]), Bq = map(s.a[0] + iu * 10, s.a[1] + iv * 10, [0, 0]); inS = Math.sign((Bq[0] - A[0]) * nx + (Bq[1] - A[1]) * ny) || 1; }
+    const inS = Math.sign((inPt[0] - P0[0]) * nx + (inPt[1] - P0[1]) * ny) || 1;
     const X = g.extra;
     if (X === 'booth') {
       const bx = P1[0] + ux * 1.6 + nx * inS * 1.2, by = P1[1] + uy * 1.6 + ny * inS * 1.2, gb = gAt(bx, by);
@@ -846,8 +849,9 @@ export function createChunkBuilder(world, R2D) {
     let B;
     try { B = world.boundaries(c, b); } catch (e) { return; }
     if (!B.segs.length) return;
-    const map = world.boundaryMap(c, b);
-    drawBoundaries(out, X0, Y0, B.segs, map, (x, y) => base.top(x, y), s => { const r = B.plots[s.plot].rect; return [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2]; });
+    const f = world.frame(c, b);
+    drawBoundaries(out, X0, Y0, B.segs, s => d => world.boundaryPoint(s, d), (x, y) => base.top(x, y),
+      s => { const r = B.plots[s.plot].rect; return world.rigid(f, (r[0] + r[2]) / 2, (r[1] + r[3]) / 2, [0, 0]); });
   }
   // facade style from what the building is used for
   const STYLE_OF = (() => {

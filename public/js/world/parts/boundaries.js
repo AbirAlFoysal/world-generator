@@ -10,8 +10,8 @@
 //           └─► plot: its own child seed hash3(block seed, plot index) picks the rest: whether it is enclosed at all,
 //               the variant (weighted by plot class × culture × climate × affluence × security), height, colours,
 //               toppings, piers, and the gates the plot needs (a car gate only where there is room for a driveway).
-// Geometry is in block coordinates (the same as buildings); boundaryMap() maps it to the world, following the buildings
-// inside the block and the curved kerb along the streets. Pieces of fence that would cut through a building are left out:
+// Geometry is in block coordinates (the same as buildings); each piece also carries its world path (see boundaryPoint):
+// walls along a street follow the curved kerb, all others are straight in the buildings' frame and meet the street walls. Pieces of fence that would cut through a building are left out:
 // the building's own wall is the boundary there.
 
 import { GATES, LEAF_FOR, LEAVES, PALETTES, TOPS, VARIANTS } from '../catalog/boundaries.js';
@@ -198,24 +198,6 @@ export class BoundariesMixin {
     return { id, kind, name: (leaf && leaf.name ? leaf.name + ' ' : '') + G.name, w: r1(w), h: r1(h), leaves: G.leaves, motion: G.motion, frame: G.frame, extra: G.extra || null, solid: !!G.solid, leaf };
   }
 
-  // ---------------------------------------------------------------- map: block coordinates -> world
-  // inside the block it is the buildings' frame; within 6 m of a street it blends onto the (curved) kerb line
-  boundaryMap(c, blk) {
-    const f = this.frame(c, blk), B = blk.B, p = [0, 0], q = [0, 0], e = [0, 0], LAM = 6;
-    return (u, v, out = [0, 0]) => {
-      this.rigid(f, u, v, p);
-      if (!c.warpA) { out[0] = p[0]; out[1] = p[1]; return out; }
-      this.toLocal(c, p[0], p[1], q);
-      let dx = 0, dy = 0;
-      const d0 = v - B[1], d2 = B[3] - v, d3 = u - B[0], d1 = B[2] - u;
-      if (d0 < LAM) { this.rigid(f, u, B[1], e); this.toLocal(c, e[0], e[1], e); dy += (B[1] - e[1]) * (1 - Math.max(0, d0) / LAM) ** 2; }
-      if (d2 < LAM) { this.rigid(f, u, B[3], e); this.toLocal(c, e[0], e[1], e); dy += (B[3] - e[1]) * (1 - Math.max(0, d2) / LAM) ** 2; }
-      if (d3 < LAM) { this.rigid(f, B[0], v, e); this.toLocal(c, e[0], e[1], e); dx += (B[0] - e[0]) * (1 - Math.max(0, d3) / LAM) ** 2; }
-      if (d1 < LAM) { this.rigid(f, B[2], v, e); this.toLocal(c, e[0], e[1], e); dx += (B[2] - e[0]) * (1 - Math.max(0, d1) / LAM) ** 2; }
-      return this.toWorld(c, q[0] + dx, q[1] + dy, out);
-    };
-  }
-
   // ---------------------------------------------------------------- the plots of a block and their boundaries
   // { plots: [{ rect, cls, bi, front, enclosed, frontSt, sideSt, gates }], segs: [{ a, b, st, plot, street, gates: [{ s0, s1, g }] }] }
   boundaries(c, blk) {
@@ -262,7 +244,9 @@ export class BoundariesMixin {
       }
       const rEnc = R(), rSide = R();
       pl.enclosed = es ? es.enclosed : rEnc < (P_ENCL[cls] || 0);
-      const sided = cls === 'house' ? (es ? es.sided : rSide < cul.sides) : cls === 'apt' ? rSide < cul.sides * 0.7 : pl.enclosed && !pl.whole && cls !== 'shop' && cls !== 'tower';
+      // a walled front always returns along the sides (a front wall alone would end in mid-air)
+      const sided = pl.enclosed && pl.cls !== 'shop' && pl.cls !== 'tower' ? true
+        : cls === 'house' ? (es ? es.sided : rSide < cul.sides) : cls === 'apt' ? rSide < cul.sides * 0.7 : false;
       if (pl.enclosed) {
         if (es && es.frontSt && R() < 0.85) pl.frontSt = es.frontSt;
         else { const v = this._bPickVariant(R, cul, cls, ctx); pl.frontSt = v ? this._bStyle(v, R, cul, cls, ctx) : null; }
@@ -272,6 +256,7 @@ export class BoundariesMixin {
         else if (pl.frontSt && pl.frontSt.t > 0 && R() < 0.55) pl.sideSt = pl.frontSt;   // the same wall all round
         else { const v = this._bPickVariant(R, cul, 'party', ctx); pl.sideSt = v ? this._bStyle(v, R, cul, 'party', ctx) : null; }
       } else pl.sideSt = pl.whole ? pl.frontSt : null;
+      if (sided && !pl.whole && !pl.sideSt) pl.sideSt = pl.frontSt;
       pl.R = R; pl.ctx = ctx;
     });
 
@@ -304,6 +289,12 @@ export class BoundariesMixin {
           party.get(key).items.push({ s0, s1, st, k, rank: st.sec * 10 + st.h - k * 1e-6 });
         }
       }
+      // the back garden closes onto the building: a short return (often with a side gate) from each side fence to the wall
+      if (trim) {
+        const cut = trim[1], hor = trim[0] === 'v', lo = hor ? [r[0], b[0]] : [r[1], b[1]], hi = hor ? [b[2], r[2]] : [b[3], r[3]];
+        for (const [s0, s1] of [lo, hi]) if (s1 - s0 > 0.4)
+          segs.push({ a: hor ? [s0, cut] : [cut, s0], b: hor ? [s1, cut] : [cut, s1], st: pl.sideSt, plot: k, street: false, front: false, ret: true, gates: [] });
+      }
     });
     for (const { hor, c: cc, items } of party.values()) {
       const cuts = [...new Set(items.flatMap(it => [it.s0, it.s1]))].sort((a, b) => a - b);
@@ -326,11 +317,16 @@ export class BoundariesMixin {
       if (w < 0.7) return false;
       const s0 = clamp(centre - w / 2, 0.3, L - 0.3 - w), s1 = s0 + w;
       if (s.gates.some(q => s0 < q.s1 + 0.4 && q.s0 < s1 + 0.4)) return false;
-      s.gates.push({ s0, s1, g: { ...g, w: r1(w) } });
+      s.gates.push({ s0, s1, g: { ...g, w: r1(w) }, src: g });
       return true;
     };
     plots.forEach((pl, k) => {
       pl.gates = [];
+      const rets = segs.filter(s => s.plot === k && s.ret).sort((a, b) => segLen(b) - segLen(a));
+      if (rets.length && segLen(rets[0]) > 1.1 && pl.R() < 0.7) {
+        const g = this._bGate(pl.R, cul, 'house', pl.sideSt, 'ped', pl.ctx, segLen(rets[0]) - 0.4);
+        if (g && g.id !== 'opening' && addGate(rets[0], segLen(rets[0]) / 2, g)) pl.gates.push(g);
+      }
       if (!pl.enclosed || !pl.frontSt || pl.frontSt.bollardsOnly) return;
       const fronts = segs.filter(s => s.plot === k && s.front);
       if (!fronts.length) return;
@@ -364,38 +360,132 @@ export class BoundariesMixin {
       else if (others.length && L > 60 && R() < 0.5) { const q = others[Math.floor(R() * others.length)], g = this._bGate(R, cul2, cls, pl.frontSt, 'car', pl.ctx); if (g && addGate(q, segLen(q) / 2, g)) pl.gates.push(g); }
     });
 
+    // where each piece stands in the world. A wall along a street follows the (curved) kerb, inset into the plot by half its
+    // thickness; every other wall is a straight line in the buildings' frame, extended or cut back along its own line so its
+    // end meets the street wall exactly (bending it onto the kerb would kink it wherever the street curves away).
+    const q = [0, 0], P = [0, 0];
+    const insOf = st => st.t / 2 + 0.1;
+    const edgeIns = [0, 0, 0, 0];
+    for (const sg of segs) if (sg.street) edgeIns[sg.side] = Math.max(edgeIns[sg.side], insOf(sg.st));
+    const target = (side, ins) => side === 0 ? B[1] + ins : side === 1 ? B[2] - ins : side === 2 ? B[3] - ins : B[0] + ins;
+    // the world point where the frame line across edge `side` at `a` meets the line `ins` inside that street edge
+    const kerbPt = (side, a, ins, corner) => {
+      const ax = side % 2 === 0 ? 1 : 0, T0 = target(side, ins), R2 = [0, 0];
+      const at = x => side % 2 === 0 ? this.rigid(f, a, x, R2) : this.rigid(f, x, a, R2);
+      let x = T0;
+      if (c.warpA) {       // without a warp the frame is the city's own grid and T0 is exact
+        let d = 0;
+        for (let k = 0; k < 6; k++) {
+          at(x); this.toLocal(c, R2[0], R2[1], q);
+          const e = q[ax] - T0;
+          if (Math.abs(e) < 0.003) break;
+          if (!k) {          // the slope, once: the warp is smooth over a few metres
+            const P2 = [0, 0]; side % 2 === 0 ? this.rigid(f, a, x + 0.5, P2) : this.rigid(f, x + 0.5, a, P2);
+            d = (this.toLocal(c, P2[0], P2[1], [0, 0])[ax] - q[ax]) / 0.5;
+            if (Math.abs(d) < 0.2) d = 1;
+          }
+          x -= e / d;
+        }
+      }
+      at(x); this.toLocal(c, R2[0], R2[1], q);
+      const L = [q[0], q[1]];
+      if (corner) {        // a street wall's end at the block corner meets the wall along the other street
+        const al = 1 - ax, lo = al === 0 ? B[0] + edgeIns[3] : B[1] + edgeIns[0], hi = al === 0 ? B[2] - edgeIns[1] : B[3] - edgeIns[2];
+        L[al] = clamp(L[al], lo, hi); L[ax] = T0;
+      }
+      return L;            // in the city's local (unwarped) frame
+    };
+    const sideAt = (u, v) => Math.abs(v - B[1]) < 0.05 ? 0 : Math.abs(u - B[2]) < 0.05 ? 1 : Math.abs(v - B[3]) < 0.05 ? 2 : Math.abs(u - B[0]) < 0.05 ? 3 : -1;
+    const isCorner = (u, v) => (Math.abs(u - B[0]) < 0.05 || Math.abs(u - B[2]) < 0.05) && (Math.abs(v - B[1]) < 0.05 || Math.abs(v - B[3]) < 0.05);
+    // the street wall standing at a point of an edge (for where a side wall meets it)
+    const streetIns = (side, a) => {
+      let best = 0.15;
+      for (const sg of segs) if (sg.street && sg.side === side) {
+        const lo = side % 2 === 0 ? Math.min(sg.a[0], sg.b[0]) : Math.min(sg.a[1], sg.b[1]), hi = side % 2 === 0 ? Math.max(sg.a[0], sg.b[0]) : Math.max(sg.a[1], sg.b[1]);
+        if (a >= lo - 0.3 && a <= hi + 0.3) best = Math.max(best, insOf(sg.st));
+      }
+      return best;
+    };
+    for (const sg of segs) {
+      if (sg.street) {
+        const ins = insOf(sg.st), along = sg.side % 2 === 0 ? 0 : 1;
+        sg.La = kerbPt(sg.side, sg.a[along], ins, isCorner(sg.a[0], sg.a[1]));
+        sg.Lb = kerbPt(sg.side, sg.b[along], ins, isCorner(sg.b[0], sg.b[1]));
+      } else {
+        const end = (u, v) => {
+          const sd = sideAt(u, v);
+          if (sd < 0) return this.rigid(f, u, v, [0, 0]);
+          const L = kerbPt(sd, sd % 2 === 0 ? u : v, streetIns(sd, sd % 2 === 0 ? u : v), false);
+          return this.toWorld(c, L[0], L[1], [0, 0]);
+        };
+        sg.Wa = end(sg.a[0], sg.a[1]); sg.Wb = end(sg.b[0], sg.b[1]);
+      }
+    }
+    const worldAt = (sg, t, out) => {
+      if (sg.street) return this.toWorld(c, sg.La[0] + (sg.Lb[0] - sg.La[0]) * t, sg.La[1] + (sg.Lb[1] - sg.La[1]) * t, out);
+      out[0] = sg.Wa[0] + (sg.Wb[0] - sg.Wa[0]) * t; out[1] = sg.Wa[1] + (sg.Wb[1] - sg.Wa[1]) * t;
+      return out;
+    };
+
     // leave out what would run through a building (its wall is the boundary there)
-    const map = this.boundaryMap(c, blk), q = [0, 0];
-    const quads = bl.map(b => {
-      const P = [[b[0] - 0.3, b[1] - 0.3], [b[2] + 0.3, b[1] - 0.3], [b[2] + 0.3, b[3] + 0.3], [b[0] - 0.3, b[3] + 0.3]];
-      return { r: [b[0] - 0.3, b[1] - 0.3, b[2] + 0.3, b[3] + 0.3], P };
-    });
-    const inBld = (u, v) => quads.some(Q => u > Q.r[0] && u < Q.r[2] && v > Q.r[1] && v < Q.r[3]);
-    // near a street the fence is bent onto the kerb, the building is not: test in world space there
-    const bldW = bl.map(b => { const W = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].map(([u, v]) => { this.rigid(f, u, v, q); return [q[0], q[1]]; }); return W; });
-    const inside = (P, x, y) => { let inn = false; for (let i = 0, j = 3; i < 4; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inn = !inn; } return inn; };
+    const bldW = bl.map(b => [[b[0] - 0.3, b[1] - 0.3], [b[2] + 0.3, b[1] - 0.3], [b[2] + 0.3, b[3] + 0.3], [b[0] - 0.3, b[3] + 0.3]].map(([u, v]) => { this.rigid(f, u, v, q); return [q[0], q[1]]; }));
+    const bbox = bldW.map(W => [Math.min(...W.map(w => w[0])), Math.min(...W.map(w => w[1])), Math.max(...W.map(w => w[0])), Math.max(...W.map(w => w[1]))]);
+    const inside = (Q, x, y) => { let inn = false; for (let i = 0, j = 3; i < 4; j = i++) { const [xi, yi] = Q[i], [xj, yj] = Q[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inn = !inn; } return inn; };
+    const inBld = (x, y) => bldW.some((Q, i) => x > bbox[i][0] && x < bbox[i][2] && y > bbox[i][1] && y < bbox[i][3] && inside(Q, x, y));
     const out = [];
-    for (const s of segs) {
-      const L = segLen(s), n = Math.max(1, Math.ceil(L / 0.5));
+    for (const sg of segs) {
+      const L = segLen(sg), n = Math.max(1, Math.ceil(L / 0.5));
       let start = null;
       const keep = [];
       for (let i = 0; i <= n; i++) {
-        const tt = i / n, u = s.a[0] + (s.b[0] - s.a[0]) * tt, v = s.a[1] + (s.b[1] - s.a[1]) * tt;
-        let hit = inBld(u, v);
-        if (!hit && s.street && c.warpA) { map(u, v, q); hit = bldW.some(P => inside(P, q[0], q[1])); }
+        const tt = i / n;
+        worldAt(sg, tt, P);
+        const hit = inBld(P[0], P[1]);
         if (!hit && start === null) start = tt;
         if ((hit || i === n) && start !== null) { const end = hit ? (i - 1) / n : tt; if ((end - start) * L > 0.6) keep.push([start, end]); start = null; }
       }
       for (const [t0, t1] of keep) {
-        const a = [s.a[0] + (s.b[0] - s.a[0]) * t0, s.a[1] + (s.b[1] - s.a[1]) * t0], b = [s.a[0] + (s.b[0] - s.a[0]) * t1, s.a[1] + (s.b[1] - s.a[1]) * t1];
+        const a = [sg.a[0] + (sg.b[0] - sg.a[0]) * t0, sg.a[1] + (sg.b[1] - sg.a[1]) * t0], b = [sg.a[0] + (sg.b[0] - sg.a[0]) * t1, sg.a[1] + (sg.b[1] - sg.a[1]) * t1];
         const off = t0 * L, len = (t1 - t0) * L;
-        out.push({ ...s, a, b, gates: s.gates.filter(g => g.s0 >= off - 1e-6 && g.s1 <= off + len + 1e-6).map(g => ({ ...g, s0: g.s0 - off, s1: g.s1 - off })) });
+        // the world path: a point every 3 m or so along it (straight walls need only their ends)
+        const m = sg.street ? Math.max(1, Math.ceil(len / 3)) : 1, w = [];
+        for (let k = 0; k <= m; k++) { worldAt(sg, t0 + (t1 - t0) * k / m, P); w.push(P[0], P[1]); }
+        const { La, Lb, Wa, Wb, ...rest } = sg;
+        out.push({ ...rest, a, b, w, gates: sg.gates.filter(g => g.s0 >= off - 1e-6 && g.s1 <= off + len + 1e-6).map(g => ({ ...g, s0: g.s0 - off, s1: g.s1 - off })) });
       }
     }
-    for (const pl of plots) { delete pl.R; delete pl.ctx; }
+    // a back-garden return is kept only where both its ends meet something: another fence, or the building (in the world,
+    // after the clipping above, which can take away the street wall a corner plot's return would have met)
+    const dSeg = (x, y, w) => {
+      let best = 1e9;
+      for (let k = 0; k + 3 < w.length; k += 2) {
+        const ex = w[k + 2] - w[k], ey = w[k + 3] - w[k + 1], l2 = ex * ex + ey * ey || 1, t = clamp(((x - w[k]) * ex + (y - w[k + 1]) * ey) / l2, 0, 1);
+        best = Math.min(best, Math.hypot(x - w[k] - ex * t, y - w[k + 1] - ey * t));
+      }
+      return best;
+    };
+    const nearBld = (x, y) => bldW.some(Q => dSeg(x, y, [...Q[0], ...Q[1], ...Q[2], ...Q[3], ...Q[0]]) < 0.6);
+    for (let i = out.length - 1; i >= 0; i--) {
+      const r = out[i]; if (!r.ret) continue;
+      const n = r.w.length;
+      const met = [[r.w[0], r.w[1]], [r.w[n - 2], r.w[n - 1]]].every(([x, y]) => nearBld(x, y) || out.some(o => o !== r && !o.ret && dSeg(x, y, o.w) < 0.6));
+      if (!met) out.splice(i, 1);
+    }
+    // a plot's gates are those still standing
+    const standing = new Set(out.flatMap(o => o.gates.map(G => G.src)));
+    for (const pl of plots) { pl.gates = pl.gates.filter(g => standing.has(g)); delete pl.R; delete pl.ctx; }
+    for (const o of out) for (const G of o.gates) delete G.src;
     const res = { plots, segs: out };
     M.set(blk, res);
     return res;
+  }
+
+  // the world point of boundary piece s at d metres along it (s.w is its world path, sampled evenly)
+  boundaryPoint(s, d, out = [0, 0]) {
+    const w = s.w, n = w.length / 2 - 1, L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]) || 1;
+    const t = clamp(d / L, 0, 1) * n, i = Math.min(n - 1, Math.floor(t)), k = t - i;
+    out[0] = w[2 * i] + (w[2 * i + 2] - w[2 * i]) * k; out[1] = w[2 * i + 1] + (w[2 * i + 3] - w[2 * i + 1]) * k;
+    return out;
   }
 
   // what bounds the plot of building bi (for the inspector): null when the plot is open
