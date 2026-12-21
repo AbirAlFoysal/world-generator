@@ -286,6 +286,36 @@ export function createChunkBuilder(world, R2D) {
         portals(out.obj, X0, Y0, run, 4, H);
       }
     }
+    // level crossings: a road-level deck over the track, signal posts with St Andrew's crosses and twin red lights,
+    // barrier arms standing raised (no train coming)
+    if (s <= 16) for (const X of world.crossingsInRect(X0, Y0, X0 + CS, Y0 + CS)) {
+      const D = SW.CROSSING[X.kind], O = out.obj, sin = Math.max(0.35, Math.abs(X.ux * X.ry - X.uy * X.rx)), g0 = drape(X.x, X.y, s, X.hw);
+      box(O, X.x - X0, X.y - Y0, X.rx, X.ry, (X.hw + 0.8) / sin, 1.9, g0 + 0.2, g0 + 0.62, hex('#57595d'), hex('#5b5d61'));
+      for (const gq of [-0.72, 0.72]) box(O, X.x - X0 - X.ry * gq, X.y - Y0 + X.rx * gq, X.rx, X.ry, (X.hw + 0.8) / sin, 0.05, g0 + 0.62, g0 + 0.66, hex('#9a9894'));
+      if (s > 8) continue;
+      for (const P of world.crossingPosts(X)) {
+        const g = drape(P.x, P.y, s, 0.5), px = P.x - X0, py = P.y - Y0;
+        if (X.kind === 'foot') {   // a kissing gate and a sign
+          box(O, px, py, P.vx, P.vy, 0.9, 0.9, g, g + 1.1, hex('#5a6b4a'));
+          box(O, px - P.vx * 1.2, py - P.vy * 1.2, P.vx, P.vy, 0.05, 0.05, g, g + 2, hex('#cfcfcf'));
+          box(O, px - P.vx * 1.2, py - P.vy * 1.2, P.vx, P.vy, 0.03, 0.4, g + 1.5, g + 2, hex('#f4f4f4'));
+          continue;
+        }
+        box(O, px, py, P.vx, P.vy, 0.08, 0.08, g, g + 3.4, hex('#dedede'));                                  // the post
+        // St Andrew's cross near the top: a white and a red board across the post, facing the traffic
+        box(O, px + P.vx * 0.12, py + P.vy * 0.12, -P.vy, P.vx, 0.62, 0.03, g + 2.85, g + 3.03, hex('#ffffff'));
+        box(O, px + P.vx * 0.12, py + P.vy * 0.12, -P.vy, P.vx, 0.62, 0.03, g + 3.03, g + 3.21, hex('#d0312d'));
+        if (D.lights) {   // the twin lamps on a black backboard, facing the traffic
+          box(O, px + P.vx * 0.14, py + P.vy * 0.14, -P.vy, P.vx, 0.55, 0.05, g + 2.1, g + 2.6, hex('#1b1b1b'));
+          for (const q of [-0.32, 0.32]) box(O, px + P.vx * 0.2 - P.vy * q, py + P.vy * 0.2 + P.vx * q, -P.vy, P.vx, 0.13, 0.04, g + 2.22, g + 2.48, hex('#e0392f'));
+        }
+        if (P.arm) {      // the barrier arm, raised: red and white bands, with its drive box at the foot
+          box(O, px - P.vy * P.sv * 0.35, py + P.vx * P.sv * 0.35, P.vx, P.vy, 0.3, 0.3, g, g + 1.1, hex('#d8d8d8'));
+          const len = Math.min(8, Math.max(2.5, X.hw + 0.8));
+          for (let q = 0, y = g + 1.1; y < g + 1.1 + len; q++, y += 0.6) box(O, px - P.vy * P.sv * 0.35, py + P.vx * P.sv * 0.35, P.vx, P.vy, 0.06, 0.06, y, Math.min(y + 0.6, g + 1.1 + len), hex(q % 2 ? '#d0312d' : '#ffffff'));
+        }
+      }
+    }
     // station track layouts: platforms beside banded tracks
     for (const Y of (s <= 16 && world.yardsInRect ? world.yardsInRect(X0, Y0, X0 + CS, Y0 + CS) : [])) {
       for (const L0 of world.yardPolys(Y)) for (const { pts: L } of pieces(L0, null)) ribbon(F, X0, Y0, s, L, 1.6, { st: 6, lift: 0.55, col: hex('#222222'), kind: KIND.RAIL, side: hex('#8c8478'), sideW: 1.2, sideDrop: 0.5, occ: out.occ });

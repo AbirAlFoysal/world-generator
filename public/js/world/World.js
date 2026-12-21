@@ -9,6 +9,7 @@ import { CityBlocksMixin } from './parts/city-blocks.js';
 import { CityBuildingsMixin } from './parts/city-buildings.js';
 import { CityGridMixin } from './parts/city-grid.js';
 import { CityPeopleMixin } from './parts/city-people.js';
+import { CityQuartersMixin } from './parts/city-quarters.js';
 import { CountriesMixin } from './parts/countries.js';
 import { CountrysideMixin } from './parts/countryside.js';
 import { DirectionsMixin } from './parts/directions.js';
@@ -21,6 +22,8 @@ import { RailwaysMixin } from './parts/railways.js';
 import { RiversMixin } from './parts/rivers.js';
 import { RoadGuardMixin } from './parts/road-guard.js';
 import { RoadsMixin } from './parts/roads.js';
+import { ScenicRoadsMixin } from './parts/scenic-roads.js';
+import { LevelCrossingsMixin } from './parts/level-crossings.js';
 import { SitesMixin } from './parts/sites.js';
 import { TerrainMixin } from './parts/terrain.js';
 import { TransitMixin } from './parts/transit.js';
@@ -46,6 +49,7 @@ export class World {
     this.genNature();
     this.genPlaces();
     this.genVillageFarms();
+    this.genScenicRoads();     // winding alternative roads for racing & exploring, on top of the finished network
     this.indexRoads();
     this.indexPlaces();
     this.genRails();
@@ -69,11 +73,11 @@ export class World {
   }
 }
 
-World.NETV = 'net-2';      // bump whenever road / rail generation changes, so stale caches are ignored
+World.NETV = 'net-4';      // bump whenever road / rail generation changes, so stale caches are ignored
 
 // copy every feature's methods onto World.prototype (a method defined twice is a bug)
-for (const M of [TerrainMixin, CountriesMixin, RiversMixin, CitiesMixin, FarmlandMixin, SitesMixin, RoadsMixin, RoadGuardMixin, CountrysideMixin,
-  RailwaysMixin, DirectionsMixin, TransitMixin, PortsMixin, DiscoverMixin, NatureMixin, CityGridMixin, CityBlocksMixin, CityBuildingsMixin, InteriorsMixin, CityPeopleMixin, BoundariesMixin]) {
+for (const M of [TerrainMixin, CountriesMixin, RiversMixin, CitiesMixin, FarmlandMixin, SitesMixin, RoadsMixin, RoadGuardMixin, ScenicRoadsMixin, LevelCrossingsMixin, CountrysideMixin,
+  RailwaysMixin, DirectionsMixin, TransitMixin, PortsMixin, DiscoverMixin, NatureMixin, CityGridMixin, CityQuartersMixin, CityBlocksMixin, CityBuildingsMixin, InteriorsMixin, CityPeopleMixin, BoundariesMixin]) {
   for (const k of Object.getOwnPropertyNames(M.prototype)) {
     if (k === 'constructor') continue;
     if (Object.prototype.hasOwnProperty.call(World.prototype, k)) throw new Error(`World.${k} is defined twice (${M.name})`);

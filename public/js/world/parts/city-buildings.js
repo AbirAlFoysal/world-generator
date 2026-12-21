@@ -52,7 +52,7 @@ export class CityBuildingsMixin {
         // try a smaller footprint pulled toward the block centre before giving up on this lot
         const bx = (BB[0] + BB[2]) / 2, by = (BB[1] + BB[3]) / 2;
         let ok = false;
-        const civic = t !== 'res' && t !== 'suburb' && t !== 'downtown' && t !== 'industrial';
+        const civic = t !== 'res' && t !== 'suburb' && t !== 'downtown' && t !== 'industrial' && t !== 'offices';
         const tries = civic ? [[0.9, 0.2], [0.8, 0.35], [0.7, 0.5], [0.55, 0.65]] : [[0.8, 0], [0.62, 0], [0.48, 0]];
         for (const [sc, pull] of tries) {
           const mx = (a + cc) / 2, my = (b + d) / 2, hw = (cc - a) / 2 * sc, hh = (d - b) / 2 * sc;
@@ -64,7 +64,7 @@ export class CityBuildingsMixin {
           if (!clash && fits(na, nb, nc, nd)) { a = na; b = nb; cc = nc; d = nd; ok = true; break; }
         }
         if (!ok) return;
-      } else if (t !== 'res' && t !== 'suburb' && t !== 'downtown' && t !== 'industrial') { for (const o of out) if (o[0] < cc && a < o[2] && o[1] < d && b < o[3]) return; }
+      } else if (t !== 'res' && t !== 'suburb' && t !== 'downtown' && t !== 'industrial' && t !== 'offices') { for (const o of out) if (o[0] < cc && a < o[2] && o[1] < d && b < o[3]) return; }
       // practical mixed use: shops/cafés on the lower floors of most city buildings
       let retail = 0;
       const rh = hash3(Math.round(a * 10), Math.round(b * 10), blk.seed) / 4294967296;
@@ -155,7 +155,58 @@ export class CityBuildingsMixin {
         return out;
       }
     }
-    if (t === 'downtown' && r() < 0.35) {
+    // Every neighbourhood is built in one form (blk.form, chosen per neighbourhood in city-blocks.js), so streets differ:
+    // detached houses, semis, terraces, villas, bungalows, cottages; flats in rows, courtyard blocks, slabs, towers,
+    // garden courts or shophouses; offices as towers, office blocks or business parks.
+    const form = blk.form || (t === 'suburb' ? 'detached' : t === 'offices' ? 'park' : 'rows');
+    const tall = c.tall, qt = blk.q ? blk.q.type : '';
+    const pOff = qt === 'financial' ? 0.85 : qt === 'downtown' ? 0.6 : qt === 'commercial' || qt === 'transport' ? 0.4 : 0.3;
+    const office = fl => (fl >= 10 || r() < pOff ? U.OFFICE : U.COMMERCIAL);
+    // a rect along side s of the block: a0..a1 along that side, d0..d1 in from it
+    const side = (s, a0, a1, d0, d1) => s === 0 ? [x0 + a0, y0 + d0, x0 + a1, y0 + d1] : s === 2 ? [x0 + a0, y1 - d1, x0 + a1, y1 - d0]
+      : s === 3 ? [x0 + d0, y0 + a0, x0 + d1, y0 + a1] : [x1 - d1, y0 + a0, x1 - d0, y0 + a1];
+    // buildings all round the block edge with a courtyard inside (European perimeter block); each its own height
+    const perimeter = (fmin, fmax, D, use) => {
+      if (Math.min(w, h) < 2 * D + 10) { const f2 = Math.round(fmin + r() * (fmax - fmin)); push(x0 + 2, y0 + 2, x1 - 2, y1 - 2, f2, use === U.OFFICE ? office(f2) : use, F); return; }
+      const horiz = w >= h, g = 0.5;
+      const runs = horiz ? [[0, 0, w], [2, 0, w], [3, D + 1.5 + g, h - D - 1.5 - g], [1, D + 1.5 + g, h - D - 1.5 - g]]
+        : [[3, 0, h], [1, 0, h], [0, D + 1.5 + g, w - D - 1.5 - g], [2, D + 1.5 + g, w - D - 1.5 - g]];
+      for (const [sd, a0, a1] of runs) {
+        let a = a0;
+        while (a < a1 - 6) {
+          let bw = 14 + r() * 20;
+          if (a1 - (a + bw) < 10) bw = a1 - a;
+          const f2 = Math.round(fmin + r() * (fmax - fmin));
+          if (r() > 0.05) push(...side(sd, a + 0.25, a + bw - 0.25, 1.5, 1.5 + D), f2, use === U.OFFICE ? office(f2) : use, sd);   // ≈ 5 % gaps: courtyard gates
+          a += bw;
+        }
+      }
+    };
+    if (t === 'offices') {
+      const fl0 = c.pop >= 300000 ? 4 : c.pop >= 60000 ? 3 : 2;
+      if (form === 'tower' && w > 50 && h > 50) {
+        // one or two office towers on a plaza
+        const horiz = w >= h, L = horiz ? w : h, D = horiz ? h : w, n = L > 110 ? 2 : 1, seg = L / n;
+        for (let k = 0; k < n; k++) {
+          const cw = Math.min(seg - 20, 26 + r() * 16), cd = Math.min(D - 24, 22 + r() * 14), a = seg * k + (seg - cw) / 2;
+          const f2 = Math.round(fl0 + 6 + r() * (8 + 32 * tall));
+          if (horiz) push(x0 + a, y0 + (h - cd) / 2, x0 + a + cw, y0 + (h + cd) / 2, f2, U.OFFICE, F === 2 ? 2 : 0);
+          else push(x0 + (w - cd) / 2, y0 + a, x0 + (w + cd) / 2, y0 + a + cw, f2, U.OFFICE, F === 1 ? 1 : 3);
+        }
+        return out;
+      }
+      if (form === 'block') { perimeter(fl0 + 1, fl0 + 4 + 9 * tall, 13 + r() * 5, U.OFFICE); return out; }
+      // business park: a row of office buildings along the front, car parks and lawns behind
+      const L = F % 2 === 0 ? w : h, D = F % 2 === 0 ? h : w, n = Math.max(1, Math.min(4, Math.floor(L / (45 + r() * 25)))), seg = L / n;
+      const bd = Math.min(D * 0.42, 15 + r() * 12), d0 = 7 + r() * 6;
+      for (let k = 0; k < n; k++) {
+        const bw = Math.max(12, Math.min(seg - 12, 22 + r() * 26)), a = seg * k + (seg - bw) / 2;
+        push(...side(F, a, a + bw, d0, d0 + bd), Math.max(2, fl0 - 1 + Math.floor(r() * (3 + 5 * tall))), U.OFFICE, F);
+      }
+      blk.extra = { lot: backRect(Math.min(0.85, (d0 + bd + 6) / D)) };
+      return out;
+    }
+    if (t === 'downtown' && (form === 'towers' || r() < 0.3)) {
       // towers with open space around them
       const m = 5 + r() * 6, gap = 10 + r() * 8;
       const fl = () => Math.max(4, Math.round((6 + dens * (10 + 70 * c.tall)) * (0.35 + r() * 0.9)));
@@ -165,46 +216,116 @@ export class CityBuildingsMixin {
         if (nx * ny > 1 && r() < 0.25) continue;        // leave a plaza
         const f2 = fl();
         const bx = x0 + m + a * (cw + gap), by = y0 + m + b * (chh + gap);
-        push(bx, by, bx + cw, by + chh, f2, f2 >= 12 ? U.OFFICE : U.COMMERCIAL, b === 0 ? 0 : 2);
+        push(bx, by, bx + cw, by + chh, f2, office(f2), b === 0 ? 0 : 2);
       }
       return out;
     }
-    // lots along the long sides of the block
+    if (t === 'downtown' && form === 'perimeter') { perimeter(4 + Math.round(4 * tall), 6 + Math.round(16 * tall * dens), 14 + r() * 4, U.OFFICE); return out; }
+    if (t === 'res' && form === 'perimeter') { perimeter(3 + Math.round(2 * tall), 4 + Math.round(6 * tall + 2 * dens), 11 + r() * 4, U.APT); return out; }
+    if (t === 'res' && form === 'slabs') {
+      // parallel slab blocks in open green space, spaced by their height
+      const along = r() < 0.55 ? w >= h : w < h, Lb = along ? w : h, Db = along ? h : w;
+      const depth = 11 + r() * 3, f2 = Math.round(5 + r() * (3 + 9 * tall)), gap = Math.max(18, f2 * 2.8);
+      for (let v = 6; v + depth <= Db - 6; v += depth + gap) {
+        let u = 6;
+        while (u < Lb - 26) {
+          const len = Math.min(Lb - 6 - u, 45 + r() * 45);
+          if (len >= 24) { if (along) push(x0 + u, y0 + v, x0 + u + len, y0 + v + depth, f2, U.APT, v < Db / 2 ? 0 : 2); else push(x0 + v, y0 + u, x0 + v + depth, y0 + u + len, f2, U.APT, v < Db / 2 ? 3 : 1); }
+          u += len + 12 + r() * 10;
+        }
+      }
+      return out;
+    }
+    if (t === 'res' && form === 'towers') {
+      // residential towers in a park
+      const sp = 48 + r() * 18, sz = 18 + r() * 7;
+      const nx = Math.max(1, Math.floor((w - 12) / sp)), ny = Math.max(1, Math.floor((h - 12) / sp));
+      const ox = (w - nx * sp) / 2, oy = (h - ny * sp) / 2;
+      for (let a = 0; a < nx; a++) for (let b = 0; b < ny; b++) {
+        if (r() < 0.12) continue;
+        const cx = x0 + ox + (a + 0.5) * sp + (r() - 0.5) * 8, cy = y0 + oy + (b + 0.5) * sp + (r() - 0.5) * 8;
+        push(cx - sz / 2, cy - sz / 2, cx + sz / 2, cy + sz / 2, Math.round(10 + r() * (8 + 26 * tall)), U.APT, b < ny / 2 ? 0 : 2);
+      }
+      return out;
+    }
+    if (t === 'res' && form === 'courts') {
+      // three-sided garden courts of low-rise flats, open to the street
+      const cw = 42 + r() * 14, chh = 38 + r() * 12, D = 10 + r() * 2, f2 = 3 + Math.floor(r() * 2);
+      for (let yy = y0 + 4; yy + chh <= y1 - 3; yy += chh + 7) for (let xx = x0 + 4; xx + cw <= x1 - 3; xx += cw + 7) {
+        const top = yy - y0 < (y1 - y0) / 2;            // the court opens toward the nearer long street
+        if (top) { push(xx, yy + chh - D, xx + cw, yy + chh, f2, U.APT, 2); push(xx, yy, xx + D, yy + chh - D - 0.5, f2, U.APT, 0); push(xx + cw - D, yy, xx + cw, yy + chh - D - 0.5, f2, U.APT, 0); }
+        else { push(xx, yy, xx + cw, yy + D, f2, U.APT, 0); push(xx, yy + D + 0.5, xx + D, yy + chh, f2, U.APT, 2); push(xx + cw - D, yy + D + 0.5, xx + cw, yy + chh, f2, U.APT, 2); }
+      }
+      return out;
+    }
+    // ---- rows of plots along the long sides of the block
     const down = t === 'downtown', sub = t === 'suburb';
+    // plot width, front garden, side gap, building width & depth, floors, share of plots built on
+    const RF = {
+      detached: { lot: [18, 32], fr: [6, 10], sd: [3, 6], bw: [9, 17], dp: [9, 16], fl: [1, 2.2], built: dens < 0.25 ? 0.6 : 0.85 },
+      semi: { lot: [8.5, 11.5], fr: [5, 8], sd: [3, 4], dp: [9, 12], fl: [2, 2.6], built: 0.95, pair: true },
+      terrace: { lot: [5.5, 7.5], fr: [2, 4], sd: [0, 0], dp: [9, 12], fl: [2, 3.6], built: 1 },
+      villa: { lot: [32, 50], fr: [9, 15], sd: [6, 10], bw: [13, 21], dp: [12, 18], fl: [1, 2.7], built: 0.9 },
+      bungalow: { lot: [18, 26], fr: [6, 9], sd: [3, 5], bw: [12, 16], dp: [9, 12], fl: [1, 1], built: 0.9 },
+      cottage: { lot: [11, 16], fr: [3, 6], sd: [2, 3], bw: [6.5, 9], dp: [7, 9.5], fl: [1, 2.5], built: 0.92 },
+      mixed: { lot: [18, 30], fr: [5, 9], sd: [3, 5], bw: [9, 16], dp: [9, 15], fl: [1, 2.4], built: 0.85, apt: 0.22 },
+      shophouse: { lot: [5, 8], fr: [0.5, 1.5], sd: [0, 0], dp: [14, 26], fl: [3, 5.5 + 3 * tall], built: 0.97, shop: 0.35 },
+    };
+    const P = down ? null : RF[form] || (sub ? RF.detached : null);
     const horiz = w >= h;
     const Ul = horiz ? w : h, V = horiz ? h : w;
     const rows = V > 40 ? 2 : 1;
     const rowD = V / rows;
-    const builtP = down ? 0.95 : sub ? (dens < 0.25 ? 0.55 : 0.8) : 0.9;
-    const lotMin = down ? 20 : sub ? 18 : 16, lotMax = down ? 42 : sub ? 32 : 28;
+    const between = (q2) => q2[0] + r() * (q2[1] - q2[0]);
+    const builtP = P ? P.built : down ? 0.95 : 0.9;
+    const lotMin = P ? P.lot[0] * (P.pair ? 2 : 1) : down ? 20 : 16, lotMax = P ? P.lot[1] * (P.pair ? 2 : 1) : down ? 42 : 28;
     const lots = this.plotLots(blk, []);
     for (let row = 0; row < rows; row++) {
       let u = 0;
+      const fr = horiz ? (row === 0 ? 0 : 2) : (row === 0 ? 3 : 1);
+      const put = (ua, ub, front, depth, fl, use, biz) => {
+        let va, vb;
+        if (row === 0) { va = front; vb = front + depth; } else { vb = V - front; va = vb - depth; }
+        if (horiz) push(x0 + ua, y0 + va, x0 + ub, y0 + vb, fl, use, fr, biz);
+        else push(x0 + va, y0 + ua, x0 + vb, y0 + ub, fl, use, fr, biz);
+      };
+      const lotRect = (ua, ub) => horiz ? [x0 + ua, y0 + row * rowD, x0 + ub, y0 + (row + 1) * rowD] : [x0 + row * rowD, y0 + ua, x0 + (row + 1) * rowD, y0 + ub];
       while (u < Ul - 8) {
         let lw = lotMin + r() * (lotMax - lotMin);
         if (Ul - (u + lw) < lotMin * 0.7) lw = Ul - u;
+        if (P && P.pair && lw >= lotMin * 0.8) {
+          // a pair of semi-detached houses sharing their middle wall, each on its own plot
+          const half = lw / 2, sd = between(P.sd), front = between(P.fr), depth = Math.min(rowD - front - 4, between(P.dp)), fl = Math.floor(between(P.fl));
+          const built = r() < builtP && half - sd > 5 && depth > 5;
+          for (const [a, b2, bA, bB] of [[u, u + half, u + sd, u + half], [u + half, u + lw, u + half, u + lw - sd]]) {
+            const lot = { rect: lotRect(a, b2), front: fr, row, bi: -1 };
+            lots.push(lot);
+            const n0 = out.length;
+            if (built) put(bA, bB, front, depth, fl, U.HOUSE, -1);
+            if (out.length > n0) lot.bi = n0;
+          }
+          u += lw;
+          continue;
+        }
         // the plot itself (for boundaries): along the row, the row's depth across the block
-        const lot = { rect: horiz ? [x0 + u, y0 + row * rowD, x0 + u + lw, y0 + (row + 1) * rowD] : [x0 + row * rowD, y0 + u, x0 + (row + 1) * rowD, y0 + u + lw],
-          front: horiz ? (row === 0 ? 0 : 2) : (row === 0 ? 3 : 1), row, bi: -1 };
+        const lot = { rect: lotRect(u, u + lw), front: fr, row, bi: -1 };
         lots.push(lot);
         const n0 = out.length;
-        const front = down ? 1 + r() * 3 : sub ? 6 + r() * 4 : 3 + r() * 3;
-        const side = down ? 1 + r() * 2 : sub ? 3 + r() * 3 : 2 + r() * 2;
-        let bw = lw - 2 * side;
-        if (sub) bw = Math.min(bw, 9 + r() * 8);
-        const depth = sub ? Math.min(rowD - front - 4, 9 + r() * 7) : Math.min(rowD - front - 3, (down ? 0.75 : 0.5) * rowD + r() * rowD * 0.25);
-        if (r() < builtP && bw > 5 && depth > 5) {
+        const front = P ? between(P.fr) : down ? 1 + r() * 3 : 3 + r() * 3;
+        const sd = P ? between(P.sd) : down ? 1 + r() * 2 : 2 + r() * 2;
+        let bw = lw - 2 * sd;
+        if (P && P.bw) bw = Math.min(bw, between(P.bw));
+        const depth = P ? Math.min(rowD - front - 4, between(P.dp)) : Math.min(rowD - front - 3, (down ? 0.75 : 0.5) * rowD + r() * rowD * 0.25);
+        if (r() < builtP && bw > 4.5 && depth > 5) {
           const ua = u + (lw - bw) / 2, ub = ua + bw;
-          let va, vb;
-          if (row === 0) { va = front; vb = front + depth; } else { vb = V - front; va = vb - depth; }
           let fl, use, biz = -1;
-          if (down) { fl = Math.max(3, Math.round((4 + dens * (8 + 40 * c.tall)) * (0.4 + r() * 0.8))); use = fl >= 12 ? U.OFFICE : U.COMMERCIAL; }
-          else if (!sub) { fl = 3 + Math.floor(r() * (5 + 8 * c.tall)); use = r() < 0.18 ? U.SHOP : U.APT; }
-          else { fl = 1 + Math.floor(r() * 2.2); use = r() < 0.05 ? U.SHOP : U.HOUSE; }
+          if (down) { fl = Math.max(3, Math.round((4 + dens * (8 + 40 * c.tall)) * (0.4 + r() * 0.8))); use = office(fl); }
+          else if (form === 'shophouse') { fl = Math.floor(between(P.fl)); use = r() < P.shop ? U.SHOP : U.APT; }
+          else if (!P) { fl = 2 + Math.floor(r() * (3 + 11 * c.tall)); use = r() < 0.18 ? U.SHOP : r() < (c.pop >= 100000 ? 0.12 : 0.04) ? U.OFFICE : U.APT; }
+          else if (P.apt && r() < P.apt) { fl = 3 + Math.floor(r() * 2); use = U.APT; }
+          else { fl = Math.floor(between(P.fl)); use = r() < 0.04 ? U.SHOP : U.HOUSE; }
           if (use === U.SHOP || (use === U.COMMERCIAL && r() < 0.5)) biz = Math.floor(r() * BUSINESS.length);
-          const fr = horiz ? (row === 0 ? 0 : 2) : (row === 0 ? 3 : 1);
-          if (horiz) push(x0 + ua, y0 + va, x0 + ub, y0 + vb, fl, use, fr, biz);
-          else push(x0 + va, y0 + ua, x0 + vb, y0 + ub, fl, use, fr, biz);
+          put(ua, ub, front, depth, fl, use, biz);
         }
         if (out.length > n0) lot.bi = n0;
         u += lw;

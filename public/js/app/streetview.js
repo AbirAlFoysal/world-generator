@@ -23,7 +23,7 @@ function loadStreet3D() {
   });
   return svLoading;
 }
-export async function enterStreetView(wx, wy) {
+export async function enterStreetView(wx, wy, yaw) {
   svSetDrop(false);
   if (!world || svOpen) return;
   svOpen = true;
@@ -31,7 +31,7 @@ export async function enterStreetView(wx, wy) {
   try {
     await loadStreet3D();
     detailBox.style.display = 'none'; planTip.style.display = 'none';
-    Street3D.open({ world, x: wx, y: wy, render: SeedRender, onClose: () => { svOpen = false; invalidate(); } });
+    Street3D.open({ world, x: wx, y: wy, yaw, render: SeedRender, onClose: () => { svOpen = false; invalidate(); } });
     svTip.classList.remove('show');
   } catch (err) {
     svOpen = false;

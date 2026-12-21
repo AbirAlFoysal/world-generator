@@ -120,13 +120,14 @@ export class CityGridMixin {
       if (this.elev(p[0], p[1], 16) > 0.002) {
         const r = Math.hypot(lx, ly) / c.R;
         const h = rnd3(i, j, c.ns + 9);
+        const q = this.quarterAt(c, lx, ly), qt = q.type;
         let kind = 'urban';
-        if (!planned && h < 0.05 && r > 0.12) kind = 'park';
-        else if (!planned && h < 0.065 && c.pop > 120000 && r > 0.15 && r < 0.8) kind = 'stadium';
+        if (!planned && h < (qt === 'industrial' || qt === 'downtown' || qt === 'financial' ? 0.02 : 0.05) && r > 0.12) kind = 'park';
+        else if (!planned && h < (qt === 'entertainment' ? 0.12 : 0.065) && c.pop > 120000 && r > 0.15 && r < 0.8 && qt !== 'downtown' && qt !== 'financial' && qt !== 'oldtown') kind = 'stadium';
         const pt = c.plan.get(key);
         if (pt && FAC[pt] && FAC[pt].big) kind = pt;
         v = {
-          i, j, dens, core: r < 0.2 && dens > 0.6, kind, plan: c.plan.get(key) || null, plan2: (c.plan2 && c.plan2.get(key)) || null,
+          i, j, dens, core: qt === 'downtown' || qt === 'financial' ? dens > 0.35 : r < 0.2 && dens > 0.6 && qt !== 'oldtown', kind, q, plan: c.plan.get(key) || null, plan2: (c.plan2 && c.plan2.get(key)) || null,
           nearRiver: this.riverDist(p[0], p[1]) < S + 300,
           nearRail: this.railDist(p[0], p[1]) < S + 100 || this.yardsInRect(p[0] - S - 100, p[1] - S - 100, p[0] + S + 100, p[1] + S + 100).length > 0,
           nearPort: !!c.port && Math.hypot(p[0] - c.port.x, p[1] - c.port.y) < S + c.port.w,

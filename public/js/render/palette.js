@@ -50,6 +50,24 @@ USE_COL.push('#d9d3e6', '#d6d0e2', '#ecd9bf', '#e6d6bd', '#e8dcc6', '#e7d3dc', '
 // the long tail of building types: a pale tint of their sector colour
 { const SW = SeedWorld; for (let u = USE_COL.length; u < SW.USES.length; u++) { const c = rgb(SW.GROUP_COLOR[SW.USE_GRP[u]] || '#888888'); USE_COL.push(`rgb(${c.map(v => Math.round(v * 0.22 + 236 * 0.78)).join(',')})`); } }
 export const USE_WALL = USE_COL.map(c => c.startsWith('rgb') ? c.replace(/\d+/g, v => Math.round(v * 0.86)) : darken(c, 0.86));
+// homes, flats and offices are not all one colour: each neighbourhood has a few roof / facade colours of its own
+// (terracotta and slate, brick and render, glass), each building takes one of them
+const TONES = {
+  [SeedWorld.U.HOUSE]: ['#e4ded4', '#e3c4b2', '#d3d4d8', '#dcc9b5', '#ebe1cc', '#d8b9a9', '#d5dccb', '#cfc6bd', '#e8d3bd', '#c9ccd3'],
+  [SeedWorld.U.APT]: ['#dcd5ca', '#d6d2cc', '#e2d6c6', '#d2cfd6', '#e0d0c4', '#d8d9cf', '#cbc6c0', '#e4dccd'],
+  [SeedWorld.U.OFFICE]: ['#cfd5ea', '#cad7e0', '#c6cfdc', '#d6dae4', '#bfcad6', '#d3d7dc'],
+  [SeedWorld.U.COMMERCIAL]: ['#e6cfae', '#e3d3bb', '#dccbb6', '#e8d6c4', '#d9cfc1'],
+};
+const TONE_WALL = {};
+for (const u in TONES) TONE_WALL[u] = TONES[u].map(c => darken(c, 0.86));
+// [roof, wall] colours of a building: hN = its neighbourhood's hash, hB = the building's own
+export function bldTone(use, hN, hB) {
+  const T = TONES[use];
+  if (!T) return null;
+  // the neighbourhood's palette: three neighbouring tones, one used most
+  const k0 = hN % T.length, pick = hB % 10 < 6 ? 0 : hB % 10 < 9 ? 1 : 2, k = (k0 + pick * (1 + (hN >>> 8) % 3)) % T.length;
+  return [T[k], TONE_WALL[use][k]];
+}
 export const FAC = SeedWorld.FAC;
 for (const k in FAC) S.blocks[k] = FAC[k].ground;
 export const BIGK = Object.keys(FAC).filter(k => FAC[k].big);

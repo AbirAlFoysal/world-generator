@@ -57,7 +57,7 @@ export function drawRails(ctx, world, z, X0, Y0, TW, res) {
           let on = false;
           if (q <= m) {
             const x = ax + (bx - ax) * q / m, y = ay + (by - ay) * q / m;
-            on = world.riverDist(x, y) < 5 || world.elev(x, y, 12) <= 0.001 || world.onArterial(x, y);
+            on = world.riverDist(x, y) < 5 || world.elev(x, y, 12) <= 0.001 || (world.onArterial(x, y) && !world.crossingNear(x, y, 25));
           }
           if (on && run < 0) run = q;
           if (!on && run >= 0) {

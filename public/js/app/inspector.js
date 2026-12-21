@@ -17,8 +17,16 @@ export const POI = {
 const FAC = SeedWorld.FAC;
 for (const k in FAC) POI[k] = [FAC[k].col, FAC[k].g, FAC[k].z, FAC[k].label];
 export const BLOCK_DESC = {
-  res: 'Residential – apartment blocks', suburb: 'Residential – houses with gardens', downtown: 'Downtown – offices & commerce',
+  res: 'Residential – apartment blocks', suburb: 'Residential – houses with gardens', downtown: 'Downtown – offices & commerce', offices: 'Offices',
   industrial: 'Industrial zone – factories & warehouses', vacant: 'Vacant lot / open green space', stadium: 'Stadium',
+};
+// how a neighbourhood's blocks are built (blk.form)
+const FORM_DESC = {
+  detached: 'detached houses with gardens', semi: 'semi-detached pairs', terrace: 'terraced (row) houses', villa: 'villas on large plots',
+  bungalow: 'single-storey bungalows', cottage: 'small cottages on narrow plots', mixed: 'houses mixed with small blocks of flats',
+  rows: 'apartment buildings along the street', perimeter: 'perimeter block round a courtyard', slabs: 'slab blocks in open green space',
+  towers: 'towers in a park', courts: 'garden courts of low-rise flats', shophouse: 'shophouses: shops below, homes above',
+  park: 'business park with car parks', block: 'office block round a service yard', tower: 'office towers on a plaza',
 };
 const FAC_INFO = {
   parliament: 'debating chamber, committee rooms, public gallery', ministry: 'national ministry headquarters', govoffice: 'tax office, land registry, civil records, permits',
@@ -48,7 +56,10 @@ function inPoly(P, x, y) {
 const COMPASS = ['east', 'north-east', 'north', 'north-west', 'west', 'south-west', 'south', 'south-east'];
 const compass = (dx, dy) => COMPASS[(Math.round(Math.atan2(-dy, dx) / (Math.PI / 4)) + 8) % 8];
 const fmtArea = a => a >= 1e6 ? (a / 1e6).toFixed(a >= 1e7 ? 0 : 1) + ' km²' : a >= 1e4 ? (a / 1e4).toFixed(1) + ' ha' : Math.round(a).toLocaleString() + ' m²';
-const sizeClass = p => p >= 5e6 ? 'Megacity' : p >= 1e6 ? 'Major city' : p >= 1e5 ? 'City' : p >= 1e4 ? 'Town' : 'Small town';
+const sizeClass = p => SeedWorld.tierOf(p).label;
+const ROLE = { capital: 'national capital', regional: 'regional centre', port: 'port town', fishing: 'fishing town', industrial: 'industrial town',
+  agricultural: 'agricultural market town', mountain: 'mountain town', commuter: 'commuter town', market: 'market town' };
+const quarterLabel = (c, q) => q.type === 'downtown' && c.pop < 30000 ? SeedWorld.QUARTERS.downtown.town : SeedWorld.QUARTERS[q.type].label;
 const row = (k, v) => `<div class="r"><span>${k}</span><b>${v}</b></div>`;
 const card = (title, sub, rows) => `<div class="t">${title}</div>${sub ? `<div class="s">${sub}</div>` : ''}${rows.join('')}`;
 function sideVec(f, side) {
@@ -78,11 +89,18 @@ function cityCard(c) {
   for (const l of c.plan2.values()) for (const t of l) cnt[t] = (cnt[t] || 0) + 1;
   for (const t of Object.keys(cnt)) if (POI[t] && t !== 'trainstation' && t !== 'busstation' && t !== 'park' && t !== 'parking') fac.push((cnt[t] > 1 ? cnt[t] + ' × ' : '') + POI[t][3].toLowerCase());
   const pm = world.popModel(c);
-  return card(c.name, `${sizeClass(c.pop)}${c.capital ? ' · capital of ' + country.name : ' · ' + country.name}`, [
+  // the city's districts: its special quarters by name, the residential / suburban / fringe ones counted
+  const ql = world.quarterList(c), spec = ql.filter(q => q.q.special), gen = {};
+  for (const q of ql) if (!q.q.special) gen[q.label] = (gen[q.label] || 0) + 1;
+  const mega = c.mega >= 0 ? world.megalopolises[c.mega] : null;
+  return card(c.name, `${sizeClass(c.pop)} · ${ROLE[c.role] || c.role}${c.capital ? ' · capital of ' + country.name : ' · ' + country.name}`, [
+    ...(mega ? [row('Megalopolis', `${mega.name}: ${mega.members.length} cities & towns, ≈ ${(mega.pop / 1e6).toFixed(1)} million people`)] : []),
+    row('Districts', [...spec.map(q => `${q.name}${q.name.includes(q.label) ? '' : ' (' + q.label.toLowerCase() + ')'}`),
+      ...Object.entries(gen).map(([k, n]) => `${n} ${k.toLowerCase()}${n > 1 && !k.endsWith('s') ? 's' : ''}`)].join(', ')),
     row('Population', c.pop.toLocaleString()), row('Urban area', '≈ ' + fmtArea(Math.PI * c.R * c.R * 0.8)),
     row('Density', '≈ ' + Math.round(c.pop / (Math.PI * c.R * c.R * 0.8 / 1e6)).toLocaleString() + ' people / km²'),
     ...(pm ? [row('Homes', `${pm.houses.toLocaleString()} houses, ${pm.apartments.toLocaleString()} apartment blocks`), row('Living space', `≈ ${Math.round(pm.m2pp)} m² per person`)] : [row('Homes', 'zoom in to count')]),
-    ...(c.sat ? [row('Layout', `main city plus ${c.sat.length} detached district${c.sat.length > 1 ? 's' : ''} across a green belt: ${c.sat.map(q => q.name).join(', ')}`)] : []),
+    ...(c.sat ? [row('Layout', `scattered: the main city plus ${c.sat.length} detached part${c.sat.length > 1 ? 's' : ''} across a green belt: ${c.sat.map(q => `${q.name} (${SeedWorld.OUTLIERS[q.kind].label.toLowerCase()})`).join(', ')}`)] : []),
     ...(c.wedge ? [row('Green wedges', `${c.wedge.n} wedges of countryside reach in toward the centre`)] : []),
     row('Farmland', `≈ ${fmtArea(c.farmArea)} of fields & pasture, mostly on the best land on ${c.farmCells > 40 ? 'one or two sides of the city' : 'one side of town'}, along its roads and in outlying patches (${(c.farmArea / c.pop / 1e4).toFixed(2)} ha per person)`),
     row('Setting', [c.coastal && 'coastal', c.river && 'on a river', c.warpA ? 'organic street plan' : 'grid street plan'].filter(Boolean).join(', ')),
@@ -161,12 +179,24 @@ export function inspect(mx, my) {
         row('Flow here', '≈ ' + q.toLocaleString() + ' m³/s'), row('Length', '≈ ' + Math.round(L / 1000) + ' km'),
         row('Course', rv.kind === 'delta' ? 'splits off near the coast and fans out to the sea' : 'source in the hills → ' + (w2(rv) ? 'mouth at the sea' : 'joins a larger river'))]);
     }
+    const lx = z >= 12.5 ? world.crossingNear(wx, wy, Math.max(tol, 14)) : null;
+    if (lx) {
+      const D = SeedWorld.CROSSING[lx.kind], svc = world.services.filter(s => s.lines.includes(lx.rail.id));
+      const trains = Math.round(svc.reduce((a, s) => a + 2 * Math.max(0, s.last - s.first) / Math.max(5, s.headway || 60), 0));   // both directions
+      const road = lx.town ? `main road in ${lx.town.name}` : lx.road.name ? lx.road.name + (lx.road.ref ? ' ' + lx.road.ref : '') : `${['', '', 'local road', 'unpaved track', 'footpath'][lx.road.cls]} ${lx.road.a.name} ↔ ${lx.road.b.name}`;
+      const ang = Math.round(Math.acos(Math.min(1, Math.abs(lx.ux * lx.rx + lx.uy * lx.ry))) * 180 / Math.PI);
+      state.pick = { k: 'crossing', lx };
+      return card(D.label, `${lx.rail.name} × ${road}`, [row('Railway', lx.rail.name), row('Road', road), row('Protection', D.protect),
+        row('Signal posts', D.posts + (D.lights ? ' with twin flashing red lights' : ' with signs')), row('Barrier arms', D.arms ? D.arms + ' (raised; lowered ~10 s after the lights start)' : 'none'),
+        row('Warning time', D.lights ? '≈ 25–30 s before a train arrives' : 'look both ways – no warning'), row('Angle', ang + '° between road and track'),
+        trains ? row('Trains', '≈ ' + trains + ' a day') : row('Services on the line', svc.length || 'freight only')]);
+    }
     const ra = world.railDist(wx, wy), rl = SeedWorld.indexDist.hit;
     if (ra < tol && rl) {
       const sg = SeedWorld.indexDist.seg;
       const under = rl.tun[sg] && rl.tun[sg + 1];
       const level = under ? 'Underground (tunnel)' : (world.riverDist(wx, wy) < 5 || world.elev(wx, wy, 12) <= 0.001) ? 'On a bridge over water'
-        : world.onArterial(wx, wy) ? 'On a bridge over the main road' : 'At ground level';
+        : world.crossingNear(wx, wy, 30) ? 'At a level crossing' : world.onArterial(wx, wy) ? 'On a bridge over the main road' : 'At ground level';
       const svc = world.services.filter(s => s.lines.includes(rl.id));
       state.pick = { k: 'rail', rl };
       return card(rl.name, rl.hs ? 'High-speed railway' : 'Railway', [row('Here', level), row('Between', `${rl.a.name} and ${rl.b.name}`), row('Length', Math.round(rl.len / 1000) + ' km'),
@@ -195,9 +225,16 @@ export function inspect(mx, my) {
         if (dd < sd) { sd = dd; seg = i / 2; }
       }
       const here = c2 <= 2 && (TT[seg] || TT[seg + 1]) ? 'In a tunnel through the hills' : world.riverDist(wx, wy) < 2 ? 'On a bridge over the river'
-        : world.railSurfDist(wx, wy) < 8 ? 'On a bridge over the railway' : world.elev(wx, wy, 10) > 0.3 ? 'Mountain road' : 'At ground level';
+        : world.railBridgeAt(wx, wy, c2, 8) ? 'On a bridge over the railway' : world.crossingNear(wx, wy, 30) ? 'At a level crossing' : world.elev(wx, wy, 10) > 0.3 ? 'Mountain road' : 'At ground level';
       const rows2 = c2 <= 2 ? [row('Here', here), row('Length', Math.round(bestRoad.len / 1000) + ' km'), row('Lanes', ['2 × 3', '2 × 1', '1 + 1'][c2]), row('Speed limit', ['120 km/h', '90 km/h', bestRoad.alt ? '60 km/h' : '70 km/h'][c2])]
         : [row('Length', (bestRoad.len / 1000).toFixed(1) + ' km'), row('Surface', c2 === 3 ? 'gravel / dirt' : 'footpath, marked trail'), row('Suitable for', c2 === 3 ? '4×4, bikes, walkers' : 'walkers only')];
+      if (bestRoad.scenic) {
+        const sc = bestRoad.scenic, col = { Easy: '#2f8f3f', Medium: '#2a6fd0', Hard: '#c0392b', Expert: '#222' }[sc.difficulty];
+        rows2.splice(1, 1, row('Length', (sc.length / 1000).toFixed(1) + ' km (' + Math.round(sc.length / Math.hypot(bestRoad.a.x - bestRoad.b.x, bestRoad.a.y - bestRoad.b.y) * 100 - 100) + ' % longer than the main way)'));
+        rows2.push(row('Route', `${sc.label.toLowerCase()} – a scenic driving road for racing & exploring`), row('Corners', `${sc.corners} (${sc.perKm} per km)`),
+          row('Hairpins & tight bends', sc.hairpins || 'none'), row('Climb', `${sc.climb.toLocaleString()} m in total, highest point ${sc.top.toLocaleString()} m`),
+          row('Difficulty', `<span style="color:${col}">●</span> ${sc.difficulty}`));
+      }
       if (bestRoad.alt) rows2.push(row('Note', 'slower, older route through the villages'));
       if (bestRoad.back) rows2.push(row('Note', bestRoad.lonely ? 'long, lonely road through empty country – few houses, no fuel' : 'quiet back road linking two main roads – a short cut / alternative route'));
       if (bestRoad.access) rows2.push(row('Leads to', bestRoad.access + ' (dead end)'));
@@ -244,6 +281,8 @@ export function inspect(mx, my) {
           row('Address', addrHtml(world.postal(c, blk, null), true)),
           ...(poi ? [row('Gate / entrance', `on the ${compass(vx, vy)} side`)] : []),
           row('District', `${d ? d.name : '–'}, ${c.name}`),
+          ...(blk.form && FORM_DESC[blk.form] ? [row('Built as', FORM_DESC[blk.form])] : []),
+          ...(blk.q ? [row('Quarter', `${blk.q.name} · ${quarterLabel(c, blk.q).toLowerCase()}`)] : []),
         ]);
       }
       const de = [l[1] - cl.y0, cl.x1 - l[0], cl.y1 - l[1], l[0] - cl.x0];

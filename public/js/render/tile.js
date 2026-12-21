@@ -8,7 +8,7 @@ import { drawPlaces } from './layers/places.js';
 import { drawPorts, riverBoats, riverQuays } from './layers/ports.js';
 import { drawRails, drawStations, drawYards } from './layers/rails.js';
 import { drawRivers } from './layers/rivers.js';
-import { drawRoads } from './layers/roads.js';
+import { drawLevelCrossings, drawRoads } from './layers/roads.js';
 import { drawSites } from './layers/sites.js';
 import { drawTerrain } from './layers/terrain.js';
 import { drawWild } from './layers/wild.js';
@@ -38,6 +38,7 @@ export function renderTile(world, z, tx, ty, res) {
   drawYards(ctx, world, z, X0, Y0, TW, res);
   drawStations(ctx, world, z, X0, Y0, TW, res);
   drawRoads(ctx, world, z, X0, Y0, TW, res);
+  drawLevelCrossings(ctx, world, z, X0, Y0, TW, res);
   return { canvas: cv, info };
 }
 

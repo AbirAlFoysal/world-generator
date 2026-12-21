@@ -1,7 +1,7 @@
 // Cities: ground layer (blocks, streets) and top layer (bridges, facilities, buildings).
 // Every draw* function paints one map tile: (ctx, world, z, X0, Y0, TW, res) = canvas, world, zoom, tile origin (m), tile width (m), pixels.
 
-import { BIGK, BLD_LINE, FAC, S, SHAPE_COL, SHAPE_ORDER, USE_COL, USE_WALL } from '../palette.js';
+import { BIGK, BLD_LINE, FAC, S, SHAPE_COL, SHAPE_ORDER, USE_COL, USE_WALL, bldTone } from '../palette.js';
 import { ART, hash3 } from '../../world/index.js';
 
 // ------------------------------------------------------------ cities: ground layer
@@ -228,6 +228,8 @@ export function cityTop(ctx, world, z, X0, Y0, TW, res, info, entries) {
         }
       }
       if (z < 14) continue;
+      // the neighbourhood (≈ 380 m patch) a block belongs to sets its colours
+      const hN = hash3(Math.floor((b.L[0] + b.L[2]) / 760), Math.floor((b.L[1] + b.L[3]) / 760), c.ns + 0x70e);
       for (const bl of list) {
         const poly = new Float32Array(8);
         const cs = [[bl[0], bl[1]], [bl[2], bl[1]], [bl[2], bl[3]], [bl[0], bl[3]]];
@@ -239,7 +241,8 @@ export function cityTop(ctx, world, z, X0, Y0, TW, res, info, entries) {
           mnx = Math.min(mnx, PX); mxx = Math.max(mxx, PX); mny = Math.min(mny, PY); mxy = Math.max(mxy, PY);
         }
         if (mxx < -lim || mxy < -lim || mnx > res + lim || mny > res + lim) continue;
-        blds.push({ poly, h: bl[4], use: bl[5], cy: mxy, retail: bl[9] || 0 });
+        const tone = bldTone(bl[5], hN, hash3(Math.round(bl[0] * 10), Math.round(bl[1] * 10), b.seed));
+        blds.push({ poly, h: bl[4], use: bl[5], cy: mxy, retail: bl[9] || 0, col: tone ? tone[0] : USE_COL[bl[5]], wall: tone ? tone[1] : USE_WALL[bl[5]] });
         if (z >= 16) {   // entrance on the front wall
           const fs = bl[7], mx = (bl[0] + bl[2]) / 2, my = (bl[1] + bl[3]) / 2, dw = Math.min(3, (bl[2] - bl[0]) / 3), dh = Math.min(3, (bl[3] - bl[1]) / 3);
           const d = fs === 0 ? [mx - dw / 2, bl[1] - 1.4, mx + dw / 2, bl[1] + 0.2] : fs === 2 ? [mx - dw / 2, bl[3] - 0.2, mx + dw / 2, bl[3] + 1.4]
@@ -295,14 +298,14 @@ export function cityTop(ctx, world, z, X0, Y0, TW, res, info, entries) {
   info.buildings += blds.length;
   ctx.lineWidth = k * 0.6; ctx.strokeStyle = BLD_LINE;
   if (z < 16) {
-    const byUse = new Map();
-    for (const b of blds) { let P = byUse.get(b.use); if (!P) byUse.set(b.use, P = new Path2D()); polyPath(P, b.poly, 0, 0); }
-    for (const [use, P] of byUse) { ctx.fillStyle = USE_COL[use]; ctx.fill(P); if (z >= 15) ctx.stroke(P); }
+    const byCol = new Map();
+    for (const b of blds) { let P = byCol.get(b.col); if (!P) byCol.set(b.col, P = new Path2D()); polyPath(P, b.poly, 0, 0); }
+    for (const [col, P] of byCol) { ctx.fillStyle = col; ctx.fill(P); if (z >= 15) ctx.stroke(P); }
   } else {
     blds.sort((a, b) => a.cy - b.cy);
     for (const b of blds) {
       const lift = Math.min(b.h, 150) * 0.1 / mpp, P = b.poly;
-      ctx.fillStyle = USE_WALL[b.use];
+      ctx.fillStyle = b.wall;
       ctx.beginPath();
       for (let q = 0; q < 4; q++) {
         const q2 = (q + 1) % 4;
@@ -327,7 +330,7 @@ export function cityTop(ctx, world, z, X0, Y0, TW, res, info, entries) {
         ctx.strokeStyle = BLD_LINE; ctx.lineWidth = k * 0.6;
       }
       ctx.beginPath(); polyPath(ctx, P, 0, -lift);
-      ctx.fillStyle = USE_COL[b.use]; ctx.fill(); ctx.stroke();
+      ctx.fillStyle = b.col; ctx.fill(); ctx.stroke();
     }
     const DP = new Path2D();
     for (const [f, d] of doors) rectPath(DP, f, d[0], d[1], d[2], d[3]);

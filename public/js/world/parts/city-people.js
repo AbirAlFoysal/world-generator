@@ -263,7 +263,8 @@ export class CityPeopleMixin {
       if (this.elev(p[0], p[1], 12) <= 0) continue;
       const pre = DIST_PRE[Math.floor(r() * DIST_PRE.length)];
       const name = pre + cap(makeWord(lang, r, 1 + (r() < 0.6 ? 1 : 0))) + DIST_SUF[Math.floor(r() * DIST_SUF.length)];
-      out.push({ x: p[0], y: p[1], name, i, j });
+      const q = this.quarterAt(c, lx, ly);
+      out.push({ x: p[0], y: p[1], name, i, j, quarter: q.name, qtype: q.type });
     }
     c.districts = out;
     return out;

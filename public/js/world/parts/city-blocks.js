@@ -3,9 +3,57 @@
 
 import { ART, STR } from '../config.js';
 import { FAC } from '../catalog/buildings.js';
-import { hash3, rng } from '../util/hash.js';
+import { QUARTERS } from '../catalog/settlements.js';
+import { hash3, rnd3, rng } from '../util/hash.js';
+import { noise2 } from '../util/noise.js';
+
+// the forms a block of each type can be built in (see buildings() in city-buildings.js)
+const FORMS = {
+  suburb: ['detached', 'semi', 'terrace', 'villa', 'bungalow', 'cottage', 'mixed'],
+  res: ['rows', 'perimeter', 'slabs', 'towers', 'courts', 'shophouse'],
+  downtown: ['rows', 'towers', 'perimeter'],
+  offices: ['park', 'block', 'tower'],
+};
 
 export class CityBlocksMixin {
+  // a city's taste in building forms: the country's tradition, drifted per city, with one or two favourite forms,
+  // so one city is all terraces and courtyard blocks, the next detached houses and towers
+  cityTaste(c) {
+    if (c._taste) return c._taste;
+    const T = {};
+    const rc = rng(hash3(c.country, 0x7a57e, this.S)), rt = rng(hash3(c.ns, 0x7a57f, this.S));
+    for (const t in FORMS) {
+      const w = FORMS[t].map(() => 0.15 + 0.55 * rc() + 0.45 * rt());
+      w[Math.floor(rc() * w.length)] *= 3;                 // the national favourite
+      if (rt() < 0.6) w[Math.floor(rt() * w.length)] *= 2; // and the city's own
+      T[t] = w;
+    }
+    return (c._taste = T);
+  }
+  // the form a block is built in: one per neighbourhood (a wobbly ≈ 380 m patch), an odd block out here and there
+  blockForm(c, t, q, lx, ly, dens) {
+    const F = FORMS[t];
+    if (!F) return null;
+    const T = this.cityTaste(c)[t], qt = q.type, P = c.pop;
+    const nx = Math.floor((lx + noise2(lx / 500, ly / 500, c.ns + 71) * 130) / 380), ny = Math.floor((ly + noise2(lx / 500 + 9.1, ly / 500, c.ns + 72) * 130) / 380);
+    let h = rnd3(nx, ny, c.ns + 0x5f0 + F.length);
+    const hx = Math.round(lx), hy = Math.round(ly);
+    if (rnd3(hx, hy, c.ns + 0x5f1) < 0.12) h = rnd3(hx, hy, c.ns + 0x5f2);
+    const ok = {
+      terrace: P >= 5000, mixed: P >= 20000, villa: dens < 0.45 ? 1.6 : 0.4,
+      perimeter: (dens > 0.45 ? 1 : 0.3) * (qt === 'oldtown' ? 3 : 1), slabs: P >= 50000 && qt !== 'oldtown' ? 1 : 0,
+      towers: t === 'res' ? (P >= 250000 && qt !== 'oldtown' && dens > 0.45 ? (qt === 'waterfront' ? 2.5 : 1) : 0) : t === 'downtown' ? (P >= 200000 ? 1 + (qt === 'financial' ? 2 : 0) : 0.15) : 1,
+      shophouse: qt === 'oldtown' || qt === 'commercial' ? 2.2 : 1, courts: qt === 'university' ? 2 : 1,
+      park: qt === 'suburban' || qt === 'industrial' || qt === 'transport' || qt === 'fringe' ? 2.5 : 0.8,
+      block: qt === 'downtown' || qt === 'commercial' || qt === 'government' ? 2 : 0.8,
+      tower: P >= 250000 ? (qt === 'financial' ? 4 : qt === 'downtown' ? 2 : 0.6) : 0,
+    };
+    const w = F.map((f, k) => T[k] * (ok[f] === undefined ? 1 : +ok[f]));
+    let tot = 0; for (const v of w) tot += v;
+    let acc = 0, x = h * tot;
+    for (let k = 0; k < F.length; k++) { acc += w[k]; if (x < acc) return F[k]; }
+    return F[0];
+  }
   blocks(c, cell) {
     if (cell.blocks) return cell.blocks;
     const ix0 = cell.x0 + ART, iy0 = cell.y0 + ART, ix1 = cell.x1 - ART, iy1 = cell.y1 - ART;
@@ -14,10 +62,14 @@ export class CityBlocksMixin {
     let stLeaf = null;
     if (cell.kind !== 'urban') leaves.push([ix0, iy0, ix1, iy1]);
     else {
-      const min = c.minBlock * (cell.core ? 0.8 : cell.dens < 0.3 ? 1.7 : cell.dens < 0.5 ? 1.25 : 1);
+      const Qd = QUARTERS[cell.q.type];
+      const min = c.minBlock * (cell.core ? 0.8 : cell.dens < 0.3 ? 1.7 : cell.dens < 0.5 ? 1.25 : 1) * (Qd.small || 1) * (Qd.big || 1);
+      // a block is two rows of plots back to back: realistic plots are 30–60 m deep, so a residential block is at most
+      // ≈ 110–150 m across (it may be long); works, campuses and farms get bigger blocks
+      const deep = Qd.big ? min * 1.7 : Math.min(min * 1.7, cell.core ? 150 : 125), long = Math.max(deep, min * 1.7, 260);
       const split = (x0, y0, x1, y1, d) => {
         const w = x1 - x0, h = y1 - y0;
-        if ((w < min * 1.7 && h < min * 1.7) || d > 6) { leaves.push([x0, y0, x1, y1]); return; }
+        if ((Math.min(w, h) < deep && Math.max(w, h) < long) || d > 8) { leaves.push([x0, y0, x1, y1]); return; }
         const t = 0.33 + r() * 0.34;
         if (w > h * (0.8 + r() * 0.4)) { const m = x0 + w * t; split(x0, y0, m, y1, d + 1); split(m, y0, x1, y1, d + 1); }
         else { const m = y0 + h * t; split(x0, y0, x1, m, d + 1); split(x0, m, x1, y1, d + 1); }
@@ -104,23 +156,29 @@ export class CityBlocksMixin {
       const rr = r();
       const isPlan = k === planLeaf || extra.has(k);
       if (!viable(L, isPlan)) return;
-      const dens = this.density(c, cx, cy);
+      // what the block becomes depends on its quarter: offices downtown, works in the industrial zone, houses in the suburbs...
+      const q = this.quarterAt(c, cx, cy), Q = QUARTERS[q.type];
+      const dens = this.density(c, cx, cy) + Q.dens;
       const w = L[2] - L[0], h = L[3] - L[1], big = w > 70 && h > 70, core = cell.core;
       let type;
       if (cell.kind !== 'urban') type = cell.kind;
       else if (isPlan) type = extra.has(k) ? extra.get(k) : cell.plan;
       else {
-        const table = [
-          ['park', dens < 0.3 ? 0.1 : 0.07], ['vacant', !core && dens < 0.3 ? 0.08 : 0.01], ['market', core ? 0.03 : 0.012],
-          ['plaza', core ? 0.06 : 0.008], ['school', big ? 0.03 : 0], ['worship', 0.014], ['police', 0.005], ['fire', 0.004],
-          ['hospital', big ? 0.005 : 0], ['cemetery', !core && dens < 0.35 ? 0.015 : 0], ['parking', core ? 0.035 : 0.01],
-          ['industrial', !core && dens < 0.45 ? 0.1 : 0],
-          ['kindergarten', dens > 0.2 ? 0.008 : 0], ['clinic', 0.004], ['fuel', !core ? 0.006 : 0.002], ['playground', dens > 0.25 ? 0.012 : 0.004],
-          ['hotel', core ? 0.012 : 0], ['cinema', core ? 0.004 : 0], ['community', 0.003], ['postoffice', 0.002], ['substation', !core ? 0.003 : 0],
-        ];
         let acc = 0;
-        type = core ? 'downtown' : dens < 0.5 ? 'suburb' : 'res';
-        for (const [t, pr] of table) { acc += pr; if (rr < acc) { type = t; break; } }
+        // the quarter's own kind of block; small towns build houses, not flats, outside their centre
+        // (flats need a dense, big city; in a market town the centre is shops with flats over them)
+        const resCut = c.pop >= 2e6 ? 0.45 : c.pop >= 3e5 ? 0.55 : c.pop >= 20000 ? 0.62 : 0.75;
+        type = Q.base;
+        if (type === 'res' && dens < resCut && q.type !== 'oldtown') type = 'suburb';
+        if (type === 'downtown' && ((dens < 0.25 && !core) || (c.pop < 30000 && rr > 0.7))) type = c.pop < 20000 && dens < 0.25 ? 'suburb' : 'res';
+        for (const t in Q.blocks) {
+          let pr = Q.blocks[t];
+          if ((t === 'school' || t === 'hospital') && !big) pr = 0;
+          if (t === 'offices' && c.pop < 15000) pr *= 0.15;      // small towns have a few offices, not office parks
+          acc += pr;
+          if (rr < acc) { type = t; break; }
+        }
+        if (type === 'res' && dens < resCut && q.type !== 'oldtown') type = 'suburb';
       }
       const tch = (a, b) => Math.abs(a - b) < 0.01;
       const pad = [tch(L[0], ix0) ? cell.x0 : L[0], tch(L[1], iy0) ? cell.y0 : L[1], tch(L[2], ix1) ? cell.x1 : L[2], tch(L[3], iy1) ? cell.y1 : L[3]];
@@ -128,7 +186,7 @@ export class CityBlocksMixin {
       let front = pad[1] !== L[1] ? 0 : pad[2] !== L[2] ? 1 : pad[3] !== L[3] ? 2 : pad[0] !== L[0] ? 3 : (w > h ? 0 : 3);
       if (stLeaf && stLeaf.k === k) front = stLeaf.front;          // the station faces the avenue along its long side
       out.push({
-        L, pad, type, dens, front, cell, seed: hash3(Math.round(cx), Math.round(cy), c.ns),
+        L, pad, type, dens, front, cell, q, form: this.blockForm(c, type, q, cx, cy, dens), seed: hash3(Math.round(cx), Math.round(cy), c.ns),
         central: cell.i === 0 && cell.j === 0 && isPlan, planned: isPlan || !!(FAC[cell.kind] && FAC[cell.kind].big),
         B: [L[0] + STR, L[1] + STR, L[2] - STR, L[3] - STR],
         bld: null, trees: null, name: null, frame: null, extra: null,

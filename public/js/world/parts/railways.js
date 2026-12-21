@@ -296,12 +296,11 @@ export class RailwaysMixin {
     }
     {
       const idx = new Map(rc.map((c, i) => [c.id, i]));
-      let adjCache = null; this._netDirty = true;
+      // rails are only ever appended: the adjacency grows with them instead of being rebuilt
+      const adjCache = rc.map(() => []);
+      let seen = 0;
       const edgesOf = () => {
-        if (adjCache && !this._netDirty) return adjCache;
-        this._netDirty = false;
-        adjCache = rc.map(() => []);
-        for (const r of rails) { const i = idx.get(r.a.id), j = idx.get(r.b.id); if (i === undefined || j === undefined) continue; adjCache[i].push([j, r.len * 1.1]); adjCache[j].push([i, r.len * 1.1]); }
+        for (; seen < rails.length; seen++) { const r = rails[seen], i = idx.get(r.a.id), j = idx.get(r.b.id); if (i === undefined || j === undefined) continue; adjCache[i].push([j, r.len * 1.1]); adjCache[j].push([i, r.len * 1.1]); }
         return adjCache;
       };
       this.shortcutNetwork(edgesOf, rc, (a, b) => { const n0 = rails.length; add(a, b); return rails.length > n0; },

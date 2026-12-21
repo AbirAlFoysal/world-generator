@@ -23,7 +23,7 @@ import { noise2 } from '../util/noise.js';
 const TRAITS = ['brick', 'stone', 'render', 'earth', 'iron', 'rods', 'chain', 'secure', 'tin', 'modern', 'timber', 'rural', 'bamboo', 'hedge', 'marker', 'temporary'];
 // plot class of each kind of block that is one plot as a whole
 const TYPE_CLS = {
-  downtown: 'tower', school: 'school', university: 'school', kindergarten: 'school', hospital: 'health', clinic: 'health', nursing: 'health',
+  downtown: 'tower', offices: 'tower', school: 'school', university: 'school', kindergarten: 'school', hospital: 'health', clinic: 'health', nursing: 'health',
   police: 'sec', prison: 'sec', embassy: 'sec', substation: 'sec', telecom: 'sec', datacentre: 'sec', waterworks: 'sec', sewage: 'sec', watertower: 'sec',
   landfill: 'ind', recycling: 'ind', busdepot: 'ind', industrial: 'ind', fire: 'civic',
   ministry: 'civic', parliament: 'civic', govoffice: 'civic', court: 'civic', cityhall: 'civic', library: 'civic', museum: 'civic', theatre: 'civic',
@@ -213,7 +213,7 @@ export class BoundariesMixin {
     if (lots) plots = lots.map(L => {
       const b = L.bi >= 0 ? bl[L.bi] : null, use = b ? b[5] : -1;
       const cls = !b ? (t === 'industrial' ? 'ind' : 'vacant') : use === U.HOUSE ? 'house' : use === U.APT ? 'apt' : use === U.WAREHOUSE || use === U.FACTORY ? 'ind'
-        : t === 'downtown' ? 'tower' : 'shop';
+        : t === 'downtown' || t === 'offices' || use === U.OFFICE ? 'tower' : 'shop';
       return { rect: L.rect, front: L.front, row: L.row, bi: L.bi, cls };
     });
     else plots = [{ rect: B.slice(), front: blk.front, row: 0, bi: bl.length ? 0 : -1, cls: TYPE_CLS[t] || 'none', whole: true }];
@@ -419,6 +419,18 @@ export class BoundariesMixin {
           return this.toWorld(c, L[0], L[1], [0, 0]);
         };
         sg.Wa = end(sg.a[0], sg.a[1]); sg.Wb = end(sg.b[0], sg.b[1]);
+        // safety: the snap onto a curved kerb may only nudge an end, never fling it across the street or the block
+        const Ra = this.rigid(f, sg.a[0], sg.a[1], [0, 0]), Rb = this.rigid(f, sg.b[0], sg.b[1], [0, 0]), L0 = segLen(sg), tol = Math.max(2.5, Math.min(6, L0 * 0.2));
+        if (Math.hypot(sg.Wa[0] - Ra[0], sg.Wa[1] - Ra[1]) > tol) sg.Wa = Ra;
+        if (Math.hypot(sg.Wb[0] - Rb[0], sg.Wb[1] - Rb[1]) > tol) sg.Wb = Rb;
+      }
+      if (sg.street) {
+        const okEnd = L => L[0] > B[0] - 1.5 && L[0] < B[2] + 1.5 && L[1] > B[1] - 1.5 && L[1] < B[3] + 1.5;
+        const along = sg.side % 2 === 0 ? 0 : 1, T = [0, 0];
+        for (const [key, pt] of [['La', sg.a], ['Lb', sg.b]]) {
+          if (okEnd(sg[key])) continue;
+          T[along] = pt[along]; T[1 - along] = target(sg.side, insOf(sg.st)); sg[key] = [T[0], T[1]];
+        }
       }
     }
     const worldAt = (sg, t, out) => {
@@ -432,15 +444,20 @@ export class BoundariesMixin {
     const bbox = bldW.map(W => [Math.min(...W.map(w => w[0])), Math.min(...W.map(w => w[1])), Math.max(...W.map(w => w[0])), Math.max(...W.map(w => w[1]))]);
     const inside = (Q, x, y) => { let inn = false; for (let i = 0, j = 3; i < 4; j = i++) { const [xi, yi] = Q[i], [xj, yj] = Q[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inn = !inn; } return inn; };
     const inBld = (x, y) => bldW.some((Q, i) => x > bbox[i][0] && x < bbox[i][2] && y > bbox[i][1] && y < bbox[i][3] && inside(Q, x, y));
+    // the last word: a wall stands inside its own block, so whatever went wrong above it can never cross a street,
+    // run through a neighbour's block or float off into the countryside
+    const LQ = [0, 0], inBlock = (x, y) => { this.toLocal(c, x, y, LQ); return LQ[0] > B[0] - 0.8 && LQ[0] < B[2] + 0.8 && LQ[1] > B[1] - 0.8 && LQ[1] < B[3] + 0.8; };
     const out = [];
     for (const sg of segs) {
       const L = segLen(sg), n = Math.max(1, Math.ceil(L / 0.5));
+      // a straight wall whose ends ended up much further apart than its plot edge is long is not this plot's wall
+      if (!sg.street && Math.hypot(sg.Wb[0] - sg.Wa[0], sg.Wb[1] - sg.Wa[1]) > L * 1.25 + 3) continue;
       let start = null;
       const keep = [];
       for (let i = 0; i <= n; i++) {
         const tt = i / n;
         worldAt(sg, tt, P);
-        const hit = inBld(P[0], P[1]);
+        const hit = inBld(P[0], P[1]) || !inBlock(P[0], P[1]);
         if (!hit && start === null) start = tt;
         if ((hit || i === n) && start !== null) { const end = hit ? (i - 1) / n : tt; if ((end - start) * L > 0.6) keep.push([start, end]); start = null; }
       }

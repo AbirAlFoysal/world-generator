@@ -37,10 +37,11 @@ Each folder has an `index.js`. Import a folder through it, not through the files
 ```
 World.js            the World class: constructor (generation order), network cache; assembled from parts/
 parts/              one file per feature, each a mixin of World methods (`this` is the world)
-  terrain  countries  rivers  cities  farmland  sites  roads  road-guard  countryside
+  terrain  countries  rivers  cities  farmland  sites  roads  road-guard  scenic-roads  level-crossings  countryside
   railways  directions  transit  ports  discover  nature
-  city-grid  city-blocks  city-buildings  interiors  city-people  boundaries
+  city-grid  city-quarters  city-blocks  city-buildings  interiors  city-people  boundaries
 catalog/            building uses & facility types (buildings.js), land-cover classes (landcover.js),
+                    settlement tiers & city quarters (settlements.js),
                     walls, fences, hedges, toppings & gates (boundaries.js)
 util/               hash & seeded random, noise, heaps, polyline geometry, spatial index
 names.js            procedural languages and place names
@@ -48,6 +49,53 @@ config.js           world size and tuning constants
 ```
 
 To add a feature, create `parts/<feature>.js` exporting a `class XxxMixin { ... }`, and add it to the list at the bottom of `World.js`. If a method name is defined twice, loading fails with an error saying so. If the feature generates data up front, call its `genXxx()` from the constructor, at the right point in the generation order.
+
+### Settlements and city structure
+
+`catalog/settlements.js` defines the hierarchy: **hamlet** (< 100), **village** (100+), **small town** (1k+), **town** (10k+), **city** (100k+), **metropolis** (1M+), **megacity** (10M+), and the **megalopolis**, a chain of big cities that have grown into one urban region. `parts/cities.js` places them in three passes:
+
+1. **Primary cities**, one candidate per 32 km cell, sized by rank (Zipf), from a 12–26 million megacity down.
+2. **Megalopolises**: big cities (250k+) whose edges are within ≈ 170–260 km are linked; a chain of 3+ with a metropolis and ≥ 6 million people becomes a named megalopolis, with commuter towns every 13–20 km along its corridors.
+3. **Towns** on a 16 km grid in between (central-place spacing of ≈ 12–21 km). Each town's size comes from its surroundings: commuter towns near big cities, market towns on fertile plains, ports on the coast, small towns in the mountains.
+
+Villages and hamlets come later, along the roads (`parts/countryside.js`).
+
+A settlement's footprint comes from a realistic gross density: ≈ 1,500 people/km² in a town of 10,000, rising to ≈ 4,600 in a megacity, divided by the country's sprawl factor (0.8–1.3). Each city also has a role (port, industrial, agricultural, mountain, commuter, market, regional centre, capital). Residential blocks are capped at ≈ 125–150 m deep, so plots stay 30–60 m deep instead of leaving empty block interiors.
+
+`parts/city-quarters.js` divides every city into **quarters**: downtown (or the town centre), old town, financial district, government quarter, cultural quarter, university quarter, medical district, entertainment district, commercial districts, industrial zones, the waterfront, the transport hub around the central station, then residential districts, suburbs and an agricultural fringe in named sectors. Rules place them: the old town and waterfront by the water, industry on the outskirts (and by the harbour in ports), government in capitals. A quarter decides what its blocks become (offices downtown, works in industry, houses in the suburbs) and pulls matching facilities (ministries, museums, the university, hospitals, depots). A city can be **scattered**: across a green belt it may have satellite towns, an industrial estate, a science park or commuter suburbs.
+
+**Building forms.** A neighbourhood (a wobbly patch of ≈ 380 m) is built in one form, and a few blocks break the pattern. Houses can be detached, semi-detached pairs, terraces, villas, bungalows, cottages or mixed with small blocks of flats. Flats can be apartment rows, courtyard (perimeter) blocks, slab estates, towers in a park, garden courts or shophouses. Offices (the `offices` block type, common downtown, in the financial and commercial districts and by the station) can be business parks, office blocks or towers on a plaza. Each country has a favourite form and each city drifts from it (`cityTaste` in `parts/city-blocks.js`), so cities look different from each other. The 2D map also gives each neighbourhood a few roof and facade colours of its own (`bldTone` in `render/palette.js`).
+
+### Scenic roads
+
+`parts/scenic-roads.js` adds winding alternative roads for racing and exploring. They run between neighbouring towns 14–50 km apart, where the country is hilly, on the coast or empty. They sit on top of the finished network and never change an existing road. There are about 550 per world, numbered S1, S2 and so on.
+
+- **Four kinds:** mountain passes (over the high ground), coast roads (along the shore), hill roads and country roads.
+- **Shape:** a smooth base line through chosen waypoints, with sweepers, S-bends, kinks and chicanes laid across it. Twisty sections alternate with calmer straights.
+- **Hairpins:** where the climb is steeper than about 7 %, the road climbs a geometric ladder of hairpins: straight legs joined by 18 m turns, at most 48 on one road.
+- **Fold guard:** no twists on the hairpin ladders, points where the line turns back are dropped, small loops are cut, and every bend is smoothed. Across both test worlds there are no self-crossings.
+- **Map and card:** the map gives scenic roads a green edge. The road card shows corners per km, hairpins, total climb, highest point and a difficulty (Easy, Medium, Hard or Expert). *Discover* lists the twistiest one of each kind.
+- **Directions:** treat them as slower than an ordinary local road.
+
+### Level crossings
+
+`parts/level-crossings.js` decides how each road meets each railway.
+
+- **Bridges:** motorways and regional roads always bridge the railway, as do all roads crossing a high-speed line, and so do the main streets of towns with 50,000 or more people.
+- **Level crossings:** everything else crosses on the level, with signal posts.
+
+| Where | Kind | What is there |
+|---|---|---|
+| Local roads, scenic roads | full barriers or automatic half barriers | 2 or 4 signal posts with St Andrew's crosses and twin flashing red lights; red-and-white barrier arms |
+| Unpaved tracks | open crossing or gated farm crossing | St Andrew's crosses, with or without lights, or gates |
+| Footpaths | footpath crossing | kissing gates, “Stop – look – listen” signs, small warning lights |
+| Main streets of towns under 50,000 | full barriers | 4 posts, 4 arms |
+
+They're found lazily, 16 km tile by tile, from the finished roads and railways, and they change nothing else in the world. There are none in station throats, on water, or where either line is in a tunnel.
+
+- **2D map:** shows the road surface carried across the track, the rails, the posts and the barrier arms (from zoom 14), and a small red sign further out.
+- **3D street view:** builds the crossing deck, the posts and lights, and raised barrier arms.
+- **Click a crossing:** the card shows the protection, the warning time and the trains a day.
 
 ### Plot boundaries (walls, fences, gates)
 

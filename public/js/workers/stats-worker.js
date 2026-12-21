@@ -30,11 +30,12 @@ onmessage = async e => {
   S.land.farmland = cls[CL.FARM] * cell;
 
   // ---- cities & people
-  const cities = w.cities, sizes = { Megacities: 0, 'Major cities (1M+)': 0, 'Cities (100k+)': 0, 'Towns (10k+)': 0, 'Small towns': 0 };
+  const cities = w.cities, sizes = { 'Megalopolises (urban regions)': w.megalopolises.length, 'Megacities (10M+)': 0, 'Metropolises (1M+)': 0, 'Cities (100k+)': 0, 'Towns (10k+)': 0, 'Small towns (1k+)': 0 };
+  const tierKey = { megacity: 'Megacities (10M+)', metropolis: 'Metropolises (1M+)', city: 'Cities (100k+)', town: 'Towns (10k+)', smalltown: 'Small towns (1k+)' };
   let urban = 0;
   for (const c of cities) {
     urban += c.pop;
-    sizes[c.pop >= 5e6 ? 'Megacities' : c.pop >= 1e6 ? 'Major cities (1M+)' : c.pop >= 1e5 ? 'Cities (100k+)' : c.pop >= 1e4 ? 'Towns (10k+)' : 'Small towns']++;
+    sizes[tierKey[c.tier] || 'Small towns (1k+)']++;
   }
   const villages = w.places.filter(p => p.type === 'village');
   const rural = villages.reduce((a, p) => a + Math.round(p.n * 3.1), 0);

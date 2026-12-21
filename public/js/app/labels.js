@@ -1,5 +1,6 @@
 // Map labels: country, city, district, street, facility and POI names, chosen per zoom level.
 
+import { SeedWorld } from '../world/index.js';
 import { clamp, ctx, view } from './context.js';
 import { drawRoute } from './directions.js';
 import { POI } from './inspector.js';
@@ -50,16 +51,30 @@ export function drawLabels(left, top, mpp) {
       text(label, x, y, ctx.font, `rgba(105,95,128,${0.95 * a})`, 'center', 3.5);
     }
   }
+  // megalopolises: the urban region's name over its chain of cities
+  if (z >= 4 && z < 8.2) {
+    for (const M of world.megalopolises) {
+      let sx = 0, sy = 0, sw = 0;
+      for (const id of M.members) { const c = world.cities[id]; sx += c.x * c.pop; sy += c.y * c.pop; sw += c.pop; }
+      const [x, y] = S(sx / sw, sy / sw + 40 * mpp);
+      if (x < -300 || y < -30 || x > cw + 300 || y > ch + 30) continue;
+      const font = 'italic 650 12.5px system-ui, sans-serif', label = spaced(M.name);
+      ctx.font = font;
+      const w = ctx.measureText(label).width;
+      if (!fits(x - w / 2 - 4, y - 9, x + w / 2 + 4, y + 9)) continue;
+      text(label, x, y, font, 'rgba(150,70,60,0.85)', 'center', 3.4);
+    }
+  }
   // cities (megacities get bigger type)
   if (z < 15.2) {
     const m = 40 * mpp;
     const vis = world.citiesInRect(left - m, top - m, left + cw * mpp + m, top + ch * mpp + m);
-    const minZ = c => (c.pop >= 1e6 ? 1.5 : c.pop >= 3e5 ? 2.8 : c.pop >= 1e5 ? 4 : c.pop >= 3e4 ? 5.2 : c.pop >= 1e4 ? 6.4 : 7.8) - (c.capital ? 1.4 : 0);
+    const minZ = c => (c.pop >= 1e6 ? 1.5 : c.pop >= 3e5 ? 2.8 : c.pop >= 1e5 ? 4 : c.pop >= 3e4 ? 5.2 : c.pop >= 1e4 ? 6.4 : c.pop >= 4000 ? 7.8 : 8.6) - (c.capital ? 1.4 : 0);
     const list = vis.filter(c => z >= minZ(c)).sort((a, b) => (b.pop * (b.capital ? 4 : 1)) - (a.pop * (a.capital ? 4 : 1)));
     const dots = z < 11.5;
     for (const c of list) {
       const [x, y] = S(c.x, c.y);
-      const mega = c.pop >= 5e6, big = c.pop >= 1e6 || c.capital, med = c.pop >= 1e5;
+      const mega = c.pop >= 1e7, big = c.pop >= 1e6 || c.capital, med = c.pop >= 1e5;
       const size = mega ? 17 : big ? 14.5 : med ? 13 : 11.5;
       const font = `${mega ? 700 : big ? 650 : med ? 560 : 500} ${size}px system-ui, sans-serif`;
       ctx.font = font;
@@ -286,6 +301,23 @@ export function drawLabels(left, top, mpp) {
             ctx.font = '500 11px system-ui, sans-serif';
             state.stopList.push({ x: bx, y: by, c, name: world.streetName(c, vertical, vertical ? cl.i + 1 : cl.j + 1), seed: cl.i * 31 + cl.j * 17 + (vertical ? 7 : 3) + Math.round(t * 10) });
           }
+        }
+      }
+    }
+    // the city's quarters (downtown, old town, industrial zones...) before the neighbourhoods
+    if (z < 14.4) {
+      const font = `700 ${z < 13 ? 11 : 12.5}px system-ui, sans-serif`, Q = SeedWorld.QUARTERS;
+      for (const c of vis) {
+        if (c.pop < 30000) continue;
+        for (const q of world.quarterList(c)) {
+          if (!q.q.special) continue;
+          const [x, y0] = S(q.x, q.y), y = q.type === 'downtown' && !q.q.lx && !q.q.ly ? y0 + 26 : y0;   // below the city's own name
+          if (x < -100 || y < -20 || x > cw + 100 || y > ch + 20) continue;
+          const label = q.name.toUpperCase();
+          ctx.font = font;
+          const w = ctx.measureText(label).width;
+          if (!fits(x - w / 2 - 8, y - 10, x + w / 2 + 8, y + 10)) continue;
+          text(label, x, y, font, Q[q.type].col, 'center', 3.4);
         }
       }
     }

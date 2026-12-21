@@ -415,6 +415,7 @@ export function open(opts) {
   {   // face along the nearest street or road if there is one, else toward the town centre
     const c = world.cityAt(sx, sy);
     if (c) { home.yaw = cam.yaw = Math.atan2(c.x - sx, -(c.y - sy)) || 0; }
+    if (opts.yaw !== undefined) home.yaw = cam.yaw = opts.yaw;   // a heading asked for by the caller wins
   }
   cam.h = Math.max(meshH(sx, sy), 0) + 1.7;
   setMode('walk');

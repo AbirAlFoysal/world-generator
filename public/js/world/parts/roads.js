@@ -30,14 +30,17 @@ export class RoadsMixin {
     return { k: 1, x: X(0), y: Y(0) };
   }
   // cls: 0 motorway, 1 regional, 2 local, 3 unpaved track, 4 hiking trail
-  addRoad(a, b, cls, force, alt) {
+  // pre: a ready-made alignment { P, hp, tag } (scenic roads): used as it is, no tunnels, a road of its own beside any other
+  addRoad(a, b, cls, force, alt, pre) {
     const S = this.S;
-    const key = (a.id < b.id ? a.id + ':' + b.id : b.id + ':' + a.id) + (alt ? 'a' : '');
+    const key = (a.id < b.id ? a.id + ':' + b.id : b.id + ':' + a.id) + (alt ? 'a' : '') + (pre ? pre.tag : '');
     if (this._roadSeen.has(key)) return null;
     this._roadSeen.add(key);
     const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
     if (len < 60) return null;
-    let n = Math.max(2, Math.ceil(len / (cls >= 3 ? 400 : 2500)));
+    let n, pts;
+    if (pre) { pts = Float64Array.from(pre.P); n = pts.length / 2 - 1; this._hp = pre.hp || 0; } else {
+    n = Math.max(2, Math.ceil(len / (cls >= 3 ? 400 : 2500)));
     const nxp = -dy / len, nyp = dx / len;
     const amp = cls >= 3 ? Math.min(len * 0.12, 1500) : Math.min(len * (alt ? 0.15 : 0.07), alt ? 11000 : 7000);
     const ns = hash3(a.id % 1e7, b.id % 1e7, S + (alt ? 8 : 7));
@@ -60,7 +63,7 @@ export class RoadsMixin {
       }
       if (moved) { const o2 = Float64Array.from(off); for (let k = 1; k < n; k++) off[k] = (o2[k - 1] + 2 * o2[k] + o2[k + 1]) / 4; }
     }
-    let pts = new Float64Array((n + 1) * 2);
+    pts = new Float64Array((n + 1) * 2);
     for (let k = 0; k <= n; k++) { pts[k * 2] = a.x + dx * k / n + nxp * off[k]; pts[k * 2 + 1] = a.y + dy * k / n + nyp * off[k]; }
     // realism guard: re-route an alignment that is too steep, too long over water, crosses a site, runs over a town or
     // doubles an existing road; fast roads get proper curves
@@ -88,6 +91,7 @@ export class RoadsMixin {
       this._netOut.set(nk, { P: F, hp: this._hp || 0 });
       pts = Float64Array.from(F); n = pts.length / 2 - 1;
     }
+    }
     const E = new Float32Array(n + 1);
     let run = 0, maxRun = 0;
     for (let k = 1; k < n; k++) {
@@ -98,7 +102,7 @@ export class RoadsMixin {
     // short crossings of high ridges go through a tunnel; long climbs become a mountain pass.
     // main roads also tunnel where the hillside is too steep for their gradient limit
     const tun = new Uint8Array(n + 1);
-    if (cls <= 2) {
+    if (cls <= 2 && !pre) {
       const ra = (a.R || 0) * 1.4 + 3000, rb = (b.R || 0) * 1.4 + 3000, lim = [0.06, 0.08, 0.12][cls], steepAt = [];
       for (let k = 1; k < n; k++) {
         const x = pts[k * 2], y = pts[k * 2 + 1];
@@ -197,12 +201,11 @@ export class RoadsMixin {
     this.linkRoadGroups();
     {
       const cities = this.cities, idx = new Map(cities.map((c, i) => [c.id, i]));
-      let adjCache = null;
+      // roads are only ever appended: the adjacency grows with them instead of being rebuilt
+      const adjCache = cities.map(() => []);
+      let seen = 0;
       const edgesOf = () => {
-        if (adjCache && !this._netDirty) return adjCache;
-        this._netDirty = false;
-        adjCache = cities.map(() => []);
-        for (const r of this.roads) { const i = idx.get(r.a.id), j = idx.get(r.b.id); if (i === undefined || j === undefined || r.a.pop === undefined || r.b.pop === undefined) continue; const L = r.len * 1.15; adjCache[i].push([j, L]); adjCache[j].push([i, L]); }
+        for (; seen < this.roads.length; seen++) { const r = this.roads[seen], i = idx.get(r.a.id), j = idx.get(r.b.id); if (i === undefined || j === undefined || r.a.pop === undefined || r.b.pop === undefined) continue; const L = r.len * 1.15; adjCache[i].push([j, L]); adjCache[j].push([i, L]); }
         return adjCache;
       };
       this.shortcutNetwork(edgesOf, cities, (a, b) => {
@@ -235,27 +238,37 @@ export class RoadsMixin {
   shortcutNetwork(edgesOf, nodesList, addLink, o) {
     const ids = new Map(); nodesList.forEach((c, i) => ids.set(c.id, i));
     let added = 0;
+    const dist = new Float64Array(nodesList.length).fill(Infinity), touched = [];
     for (const a of nodesList) {
       if (a.pop < o.minPop) continue;
-      // Dijkstra over the current network, bounded
-      const adj = edgesOf(), dist = new Float64Array(nodesList.length).fill(Infinity), H = new RHeap(), src = ids.get(a.id);
-      dist[src] = 0; H.push(src, 0);
-      while (H.size) {
-        const u = H.pop(); const du = dist[u];
-        if (du > o.maxD * o.ratio) break;
-        for (const [v, L] of adj[u] || []) { const nd = du + L; if (nd < dist[v]) { dist[v] = nd; H.push(v, nd); } }
-      }
-      const bad = [];
+      // the towns to check, then Dijkstra over the current network, only as far as the furthest of them needs
+      const cand = [];
+      let far = 0;
       for (const b of this.citiesInRect(a.x - o.maxD, a.y - o.maxD, a.x + o.maxD, a.y + o.maxD)) {
         if (b === a || b.pop < o.minPop || !ids.has(b.id)) continue;
         const d = Math.hypot(a.x - b.x, a.y - b.y);
         if (d < o.minD || d > o.maxD) continue;
+        cand.push([b, d]); far = Math.max(far, d);
+      }
+      if (!cand.length) continue;
+      for (const k of touched) dist[k] = Infinity;
+      touched.length = 0;
+      const adj = edgesOf(), H = new RHeap(), src = ids.get(a.id), lim = far * o.ratio;
+      dist[src] = 0; touched.push(src); H.push(src, 0);
+      while (H.size) {
+        const u = H.pop(); const du = dist[u];
+        if (du > lim) break;
+        const A = adj[u];
+        if (A) for (let q = 0; q < A.length; q++) { const v = A[q][0], nd = du + A[q][1]; if (nd < dist[v]) { if (dist[v] === Infinity) touched.push(v); dist[v] = nd; H.push(v, nd); } }
+      }
+      const bad = [];
+      for (const [b, d] of cand) {
         const g = dist[ids.get(b.id)];
-        if (g / d > o.ratio) bad.push([g === Infinity ? 99 : g / d, b, d]);
+        if (g / d > o.ratio) bad.push([g > lim ? 99 : g / d, b, d]);
       }
       bad.sort((p, q) => q[0] - p[0] || p[2] - q[2]);
       let n = 0;
-      for (const [, b] of bad) { if (n >= o.perTown) break; if (addLink(a, b)) { n++; added++; this._netDirty = true; } }
+      for (const [, b] of bad) { if (n >= o.perTown) break; if (addLink(a, b)) { n++; added++; } }
     }
     return added;
   }

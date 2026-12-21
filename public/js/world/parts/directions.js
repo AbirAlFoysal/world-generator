@@ -63,7 +63,7 @@ export class DirectionsMixin {
       for (const ln of lines) {
         const r = ln.r, P = r.trim, AL = ln.AL, total = AL[AL.length - 1];
         const stops = [{ o: r.a, s: 0 }, ...(att.get(r.id) || []).map(q => ({ o: q.o, s: q.s === null ? project(P, AL, q.o.x, q.o.y) : q.s })), { o: r.b, s: total }].sort((p, q) => p.s - q.s);
-        const kmh = SPD[r.cls] * (r.hairpins ? 0.7 : 1) * (r.lonely ? 0.9 : 1);
+        const kmh = SPD[r.cls] * (r.hairpins ? 0.7 : 1) * (r.lonely ? 0.9 : 1) * (r.scenic ? 0.8 : 1);   // a scenic road is the slow, twisty way
         for (let q = 0; q + 1 < stops.length; q++) {
           const L = Math.max(0, stops[q + 1].s - stops[q].s);
           edge(node(stops[q].o), node(stops[q + 1].o), { kind: 'road', r, s0: stops[q].s, s1: stops[q + 1].s, len: L, time: L / 1000 / kmh * 60 });

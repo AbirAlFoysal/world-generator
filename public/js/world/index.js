@@ -7,7 +7,9 @@ import { FAC, GEN, USE_GRP, GROUP_COLOR, USES, U, BUSINESS } from './catalog/bui
 import { strHash, hash3, rnd3, rng } from './util/hash.js';
 import { noise2, fbm } from './util/noise.js';
 import { indexDist } from './util/polyline-index.js';
+import { CROSSING } from './parts/level-crossings.js';
+import { TIERS, QUARTERS, MEGALOPOLIS, OUTLIERS, tierOf } from './catalog/settlements.js';
 import { World } from './World.js';
 
-export { World, W, FOREST_T, FARM_T, ART, STR, CL, CL_NAME, TREE_CL, FAC, GEN, USE_GRP, GROUP_COLOR, USES, U, BUSINESS, strHash, hash3, rnd3, rng, noise2, fbm, indexDist };
-export const SeedWorld = { FAC, GEN, USE_GRP, GROUP_COLOR, World, W, noise2, fbm, hash3, rnd3, rng, strHash, CL, CL_NAME, TREE_CL, USES, U, BUSINESS, FOREST_T, FARM_T, ART, STR, indexDist };
+export { World, W, FOREST_T, FARM_T, ART, STR, CL, CL_NAME, TREE_CL, FAC, GEN, USE_GRP, GROUP_COLOR, USES, U, BUSINESS, strHash, hash3, rnd3, rng, noise2, fbm, indexDist, TIERS, QUARTERS, MEGALOPOLIS, OUTLIERS, tierOf, CROSSING };
+export const SeedWorld = { FAC, GEN, USE_GRP, GROUP_COLOR, World, W, noise2, fbm, hash3, rnd3, rng, strHash, CL, CL_NAME, TREE_CL, USES, U, BUSINESS, FOREST_T, FARM_T, ART, STR, indexDist, TIERS, QUARTERS, MEGALOPOLIS, OUTLIERS, tierOf, CROSSING };

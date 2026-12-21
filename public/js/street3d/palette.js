@@ -11,7 +11,7 @@ export const DRYGRASS = hex('#b3b46a'), MEADOW = hex('#78ad55'), HILL = hex('#a5
 export const URBAN = hex('#bdb8b0'), ASPHALT = hex('#5d6065'), ARTERIAL = hex('#55585d'), SIDEWALK = hex('#b9b4ab'), OPENRIVER = hex('#7eae63'), RAILLAND = hex('#a8a39a');
 export const WATER = hex('#3f86c6'), RIVER = hex('#4a8fcf');
 export const BLOCK = {
-  res: '#cfc9bd', suburb: '#9cc07a', downtown: '#c4bfb6', industrial: '#b9b6bf', park: '#6fb35a', plaza: '#cbc2b1', market: '#e2c9a0', school: '#d8c8ae',
+  res: '#cfc9bd', suburb: '#9cc07a', downtown: '#c4bfb6', offices: '#c2c3c4', industrial: '#b9b6bf', park: '#6fb35a', plaza: '#cbc2b1', market: '#e2c9a0', school: '#d8c8ae',
   hospital: '#dcc3bf', cemetery: '#86b070', stadium: '#9ccf7f', vacant: '#a8bf86', parking: '#9b9a98', police: '#c3c6d6', fire: '#d9bfb4', cityhall: '#d9cfb9',
   worship: '#d6cbb8', busstation: '#bdbccb', trainstation: '#c2c0cc', playground: '#b7cf8a', kindergarten: '#d8c8ae',
 };

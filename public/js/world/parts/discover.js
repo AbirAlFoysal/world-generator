@@ -21,6 +21,19 @@ export class DiscoverMixin {
     if (mt) add('🚇 Mountain rail tunnel', mt[0], mt[1], 12.5);
     const ut = first(this.rails, r => r.tun.some(x => x)); if (ut) { const k = ut.tun.findIndex(x => x); add('🚇 City rail tunnel', ut.p[k * 2], ut.p[k * 2 + 1], 13); }
     const rt = first(this.roads, r => r.cls <= 1 && r.tun.some(x => x)); if (rt) { const k = rt.tun.findIndex(x => x); add('⛰ Road tunnel', rt.pts[k * 2], rt.pts[k * 2 + 1], 12); }
+    // scenic driving roads: the hardest of each kind
+    for (const [st, l] of [['pass', '🏁 Mountain pass (scenic road)'], ['coast', '🌊 Coast road (scenic road)'], ['hill', '🏁 Hill road (scenic road)'], ['country', '🌲 Country road (scenic road)']]) {
+      let best = null;
+      for (const r of this.scenic || []) if (r.scenic.style === st && (!best || r.scenic.corners + r.scenic.hairpins * 4 > best.scenic.corners + best.scenic.hairpins * 4)) best = r;
+      if (best) { const m = (best.pts.length >> 2) << 1; add(l, best.pts[m], best.pts[m + 1], 13); }
+    }
+    // level crossings: one of each kind, looked for along the first railways
+    const lxKinds = { full: '🚦 Level crossing (full barriers)', half: '🚦 Level crossing (half barriers)', open: '🚦 Open level crossing', gated: '🚧 Gated farm crossing', foot: '🚶 Footpath rail crossing' }, lxSeen = new Set();
+    for (const rl of this.rails.slice(0, 60)) {
+      if (rl.hs || lxSeen.size === 5) continue;
+      const mk = (rl.p.length >> 2) << 1, mx = rl.p[mk], my = rl.p[mk + 1];
+      for (const X of this.crossingsInRect(mx - 20000, my - 20000, mx + 20000, my + 20000)) if (!lxSeen.has(X.kind) && (X.kind !== 'full' || !X.town)) { lxSeen.add(X.kind); add(lxKinds[X.kind], X.x, X.y, 16.5); }
+    }
     const T = t => first(P, p => p.type === t);
     const pl = (t, label, z, dv) => { const p = T(t); if (p) add(label, p.x - p.sa * (dv || 0), p.y + p.ca * (dv || 0), z); };
     for (const [t, l] of [['airport', '✈ International airport'], ['military', '⚑ Army base'], ['power', 'ϟ Power plant'], ['solar', '☀ Solar farm']]) { const s = first(this.sites, q => q.type === t); if (s) add(l, s.x, s.y, t === 'airport' ? 13 : 14); }
