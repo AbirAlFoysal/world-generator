@@ -9,3 +9,8 @@ whenever a task is complete immediately wirte [done] on the begining of that tas
 [done] 4. if 2 is done, i will assume citys are done, now the issue is there are a lot of empty spaces which makes the map less exporable, the solutions is making a lot of settlements in between the empty areas, /images/settlements.txt this holds a large list of settlements that might exist, its a large task, that might force you think and list more areas to implement with new building types, society etc. take time implement them,
 
 [done] 5. rail lines that are going across the road, there rail crossing signal post is needed. gen it
+
+
+6. /home/abir/Desktop/test./seedmap/images/Pasted image.png look at this image, i have seen houseless areas like this which has well walls that looks bad, one or two cna have but whole area no house full of border looks bad, fix such things
+
+7. look at this aerea: /home/abir/Desktop/test./seedmap/images/Pasted image (2).png in 3d there is no existance of it, fix it, find more areas like it which doesnt have 3d existance if there is, fix such all
