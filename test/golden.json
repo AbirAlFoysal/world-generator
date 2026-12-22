@@ -2,7 +2,7 @@
   "_note": "Recorded from the original single-file code (commit 9abc5ea). Update only for intentional generation changes: npm run golden:update",
   "worlds": {
     "atlas": {
-      "api": "97ebf999b067277a",
+      "api": "9c905ff2028bde4c",
       "constants": "998a40320a5ce257",
       "helpers": "b2043ecd3387ca71",
       "world": "4e802d9171585101",
@@ -11,13 +11,13 @@
       "terrain": "6ef5e6cd929a4042",
       "rects": "e1e2772bd355dd48",
       "cities": "782b9dfd7e149eba",
-      "countryside": "1c989c654fc84c36",
+      "countryside": "b624deff0628e1c0",
       "route": "c05ebfefeb8ebdb5",
       "showcase": "cbc7416b4c584d52",
-      "boundaries": "f07cc99481d77ff5"
+      "boundaries": "51e6d9e2d5d0f033"
     },
     "gondwana-7": {
-      "api": "97ebf999b067277a",
+      "api": "9c905ff2028bde4c",
       "constants": "998a40320a5ce257",
       "helpers": "b2043ecd3387ca71",
       "world": "126b0af04f75f754",

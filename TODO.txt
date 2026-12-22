@@ -6,7 +6,7 @@ whenever a task is complete immediately wirte [done] on the begining of that tas
 
 [done] 3. task 4 is about the road, the road are too straight from place to place, i am taking about the intermetiade orads acrooss the empty area fromspace to space, they might need more verity of twists and challenges so that cars race can be interesting in these place, more specifically i need you to keep current roads as it is and add ulternative roads in different places to make it race suited for the race and explorations porpose.
 
-4. if 2 is done, i will assume citys are done, now the issue is there are a lot of empty spaces which makes the map less exporable, the solutions is making a lot of settlements in between the empty areas, /images/settlements.txt this holds a large list of settlements that might exist, its a large task, that might force you think and list more areas to implement with new building types, society etc. take time implement them,
+[done] 4. if 2 is done, i will assume citys are done, now the issue is there are a lot of empty spaces which makes the map less exporable, the solutions is making a lot of settlements in between the empty areas, /images/settlements.txt this holds a large list of settlements that might exist, its a large task, that might force you think and list more areas to implement with new building types, society etc. take time implement them,
 
 [done] 5. rail lines that are going across the road, there rail crossing signal post is needed. gen it
 
