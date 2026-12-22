@@ -2,7 +2,7 @@
 // Every draw* function paints one map tile: (ctx, world, z, X0, Y0, TW, res) = canvas, world, zoom, tile origin (m), tile width (m), pixels.
 
 import { BLD_LINE, WATER_CSS } from '../palette.js';
-import { rng } from '../../world/index.js';
+import { HINTER_KINDS, rng } from '../../world/index.js';
 
 // ------------------------------------------------------------ countryside places: villages, coast, reserves, farmsteads
 const SMALL = p => p.type !== 'reserve' && p.type !== 'grounds' && p.type !== 'pass';
@@ -75,7 +75,7 @@ export function drawPlaces(ctx, world, z, X0, Y0, TW, res) {
     const [cx, cy] = T((e[0] + e[2]) / 2, (e[1] + e[3]) / 2), rad = Math.hypot(e[2] - e[0], e[3] - e[1]) / 2 / mpp;
     if (cx < -rad - 20 || cy < -rad - 20 || cx > res + rad + 20 || cy > res + rad + 20) continue;
     if (z < 11) {
-      if (p.type === 'village' || p.type === 'fishing' || p.type === 'resort') {
+      if (p.type === 'village' || p.type === 'fishing' || p.type === 'resort' || (p.type === 'hl' && HINTER_KINDS[p.kind].res && z >= 9.5)) {
         const P = new Path2D();
         for (const b of L.B) rect(P, [b[0] - 14, b[1] - 14, b[2] + 14, b[3] + 14]);
         ctx.fillStyle = '#d6cfc3'; ctx.fill(P);
@@ -84,6 +84,17 @@ export function drawPlaces(ctx, world, z, X0, Y0, TW, res) {
       continue;
     }
     const X = L.X, fillR = (arr, col) => { if (!arr.length) return; const P = new Path2D(); for (const a of arr) rect(P, a); ctx.fillStyle = col; ctx.fill(P); return P; };
+    if (p.type === 'hl') {   // the gravel track out to the road
+      const tr = world.hinterTrack(p);
+      if (tr) {
+        const P = new Path2D(); P.moveTo(sx(tr[0]), sy(tr[1])); for (let q = 2; q < tr.length; q += 2) P.lineTo(sx(tr[q]), sy(tr[q + 1]));
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#d6cbb6'; ctx.lineWidth = Math.max(1.8 * k, 6 / mpp); ctx.stroke(P);
+        ctx.strokeStyle = '#fbf9f4'; ctx.lineWidth = Math.max(1 * k, 4 / mpp); ctx.stroke(P);
+      }
+    }
+    if (X.fill) for (const a of X.fill) { const P = new Path2D(); rect(P, a); ctx.fillStyle = a[4]; ctx.fill(P); }
+    if (X.pens) for (const a of X.pens) { const P = new Path2D(); rect(P, a); ctx.fillStyle = a[4]; ctx.fill(P); ctx.strokeStyle = '#a89c86'; ctx.lineWidth = Math.max(0.8, 0.5 / mpp); ctx.stroke(P); }
     fillR(X.green, '#dcebcf');
     fillR(X.sand, '#f4e3b2');
     fillR(X.paved, '#efe9df');
@@ -95,6 +106,11 @@ export function drawPlaces(ctx, world, z, X0, Y0, TW, res) {
       ctx.lineCap = 'round';
       ctx.strokeStyle = '#d4ccc0'; ctx.lineWidth = Math.max(2 * k, 9 / mpp); ctx.stroke(P);
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1.2 * k, 7 / mpp); ctx.stroke(P);
+    }
+    if (X.lifts && X.lifts.length && z >= 12) {   // ski lifts and conveyors: a dark cable with pylons
+      const P = new Path2D();
+      for (const [a, b, c, d] of X.lifts) { const A = T(a, b), B2 = T(c, d); P.moveTo(A[0], A[1]); P.lineTo(B2[0], B2[1]); }
+      ctx.setLineDash([Math.max(3, 6 / mpp), Math.max(2, 3 / mpp)]); ctx.strokeStyle = '#4b4f57'; ctx.lineWidth = Math.max(1, 1.2 / mpp); ctx.stroke(P); ctx.setLineDash([]);
     }
     if (X.pier.length) { const P = fillR(X.pier, '#c9ae86'); ctx.strokeStyle = '#a48a63'; ctx.lineWidth = 0.6 * k; ctx.stroke(P); }
     fillR(X.racks, '#b9a27f');

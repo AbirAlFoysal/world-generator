@@ -97,6 +97,23 @@ They're found lazily, 16 km tile by tile, from the finished roads and railways, 
 - **3D street view:** builds the crossing deck, the posts and lights, and raised barrier arms.
 - **Click a crossing:** the card shows the protection, the warning time and the trains a day.
 
+### The hinterland (between the towns)
+
+`world/parts/hinterland.js` fills the country between the cities and the roadside villages. Data lives in `world/catalog/hinterland.js`.
+
+- **Regions.** The land is split into jittered 48 km regions. Each region's identity comes from sampling its terrain, its land cover and the nearest city:
+  - farming country, grazing country, forest, mountain country, mining district, industrial belt, desert, tropical lowlands, wetlands, coastal strip, wilderness, or ice and rock.
+  - Each region gets a name such as *Yordra Fields* or *Versto Fells*, labelled on the map at z 7.6–10.4.
+  - The identity sets how dense the settlement is and the mix of kinds.
+- **Settlements.** Every 3 km cell holds at most one settlement. Its kind is drawn from the region's mix, among the kinds the ground allows (temperature, rain, elevation, relief, river, roads, distance to a city, nature reserve).
+  - **Inhabited places:** hamlet, farming village, market village, commuter village, forest village, river village, mountain village, ski village, desert oasis, herders' camp, mining settlement, fishing hamlet, frontier settlement.
+  - **Facilities and outposts:** quarry, monastery (matching the country's faith), research station, military outpost, ranger station, transmitter, industrial estate, logistics park, glasshouses, plantation estate, waterworks, recycling centre.
+  - **On the main roads:** truck stops, and border crossings where a road leaves the country.
+- **What each settlement has:** buildings laid out to suit its kind, a population or workforce, an economy and a line on daily life (shown on its card), a founding year, and a gravel access track. The track runs to the nearest road, a village, or a neighbouring settlement that is nearer a road.
+- **Cost.** Everything is computed lazily, cell by cell, and cached, so world generation time is unchanged.
+- **Effect.** On `atlas`, the share of land more than 5 km from anything fell from 68 % to 20 %. Most of what is still empty is ice, bare rock and deep desert.
+- **Lookups.** `placesInRect` returns hinterland places once the world is built. The original set is available as `basePlacesInRect`.
+
 ### Plot boundaries (walls, fences, gates)
 
 Every plot (a house lot, a factory compound, a school, a park, a farmyard) can have a boundary. `catalog/boundaries.js` lists them:
