@@ -274,22 +274,42 @@ export class CityBuildingsMixin {
     const P = down ? null : RF[form] || (sub ? RF.detached : null);
     const horiz = w >= h;
     const Ul = horiz ? w : h, V = horiz ? h : w;
-    const rows = V > 40 ? 2 : 1;
-    const rowD = V / rows;
+    // Plots are only as deep as the form allows (a villa garden ≈ 70 m, a terrace yard ≈ 30 m). A block deeper than two
+    // plots gets inner lanes, each with a row of plots on both sides, instead of 250 m strips of fenced garden.
+    const maxD = { terrace: 32, semi: 38, cottage: 36, bungalow: 42, detached: 48, mixed: 48, villa: 72, shophouse: 42 }[form] || (down ? 48 : 52);
+    const LANE = 7;
+    const nLane = V >= 3 * maxD + LANE / 2 ? Math.round((V - 2 * maxD) / (2 * maxD + LANE)) : 0;
+    const rows = nLane ? 2 * nLane + 2 : V > 40 ? 2 : 1;
+    const rowD = (V - nLane * LANE) / rows;
+    // each row: its band across the block (b0..b1) and which side faces its street or lane (low: the v0 side)
+    const band = [];
+    if (nLane) {
+      // across the block: street | row facing the street | row facing lane 1 | lane 1 | row facing lane 1 | ... | street
+      let v = 0;
+      band.push({ b0: 0, b1: rowD, low: true, lane: false }); v = rowD;
+      blk.lanes = [];
+      for (let k = 0; k < nLane; k++) {
+        band.push({ b0: v, b1: v + rowD, low: false, lane: true }); v += rowD;
+        const L = horiz ? [x0, y0 + v, x1, y0 + v + LANE] : [x0 + v, y0, x0 + v + LANE, y1];
+        blk.lanes.push(L); v += LANE;
+        band.push({ b0: v, b1: v + rowD, low: true, lane: true }); v += rowD;
+      }
+      band.push({ b0: v, b1: V, low: false, lane: false });
+    } else for (let q = 0; q < rows; q++) band[q] = { b0: q * rowD, b1: (q + 1) * rowD, low: q === 0, lane: false };
     const between = (q2) => q2[0] + r() * (q2[1] - q2[0]);
     const builtP = P ? P.built : down ? 0.95 : 0.9;
     const lotMin = P ? P.lot[0] * (P.pair ? 2 : 1) : down ? 20 : 16, lotMax = P ? P.lot[1] * (P.pair ? 2 : 1) : down ? 42 : 28;
     const lots = this.plotLots(blk, []);
     for (let row = 0; row < rows; row++) {
       let u = 0;
-      const fr = horiz ? (row === 0 ? 0 : 2) : (row === 0 ? 3 : 1);
+      const bd = band[row], fr = horiz ? (bd.low ? 0 : 2) : (bd.low ? 3 : 1);
       const put = (ua, ub, front, depth, fl, use, biz) => {
         let va, vb;
-        if (row === 0) { va = front; vb = front + depth; } else { vb = V - front; va = vb - depth; }
+        if (bd.low) { va = bd.b0 + front; vb = va + depth; } else { vb = bd.b1 - front; va = vb - depth; }
         if (horiz) push(x0 + ua, y0 + va, x0 + ub, y0 + vb, fl, use, fr, biz);
         else push(x0 + va, y0 + ua, x0 + vb, y0 + ub, fl, use, fr, biz);
       };
-      const lotRect = (ua, ub) => horiz ? [x0 + ua, y0 + row * rowD, x0 + ub, y0 + (row + 1) * rowD] : [x0 + row * rowD, y0 + ua, x0 + (row + 1) * rowD, y0 + ub];
+      const lotRect = (ua, ub) => horiz ? [x0 + ua, y0 + bd.b0, x0 + ub, y0 + bd.b1] : [x0 + bd.b0, y0 + ua, x0 + bd.b1, y0 + ub];
       while (u < Ul - 8) {
         let lw = lotMin + r() * (lotMax - lotMin);
         if (Ul - (u + lw) < lotMin * 0.7) lw = Ul - u;
@@ -298,7 +318,7 @@ export class CityBuildingsMixin {
           const half = lw / 2, sd = between(P.sd), front = between(P.fr), depth = Math.min(rowD - front - 4, between(P.dp)), fl = Math.floor(between(P.fl));
           const built = r() < builtP && half - sd > 5 && depth > 5;
           for (const [a, b2, bA, bB] of [[u, u + half, u + sd, u + half], [u + half, u + lw, u + half, u + lw - sd]]) {
-            const lot = { rect: lotRect(a, b2), front: fr, row, bi: -1 };
+            const lot = { rect: lotRect(a, b2), front: fr, row, bi: -1, lane: bd.lane };
             lots.push(lot);
             const n0 = out.length;
             if (built) put(bA, bB, front, depth, fl, U.HOUSE, -1);
@@ -308,7 +328,7 @@ export class CityBuildingsMixin {
           continue;
         }
         // the plot itself (for boundaries): along the row, the row's depth across the block
-        const lot = { rect: lotRect(u, u + lw), front: fr, row, bi: -1 };
+        const lot = { rect: lotRect(u, u + lw), front: fr, row, bi: -1, lane: bd.lane };
         lots.push(lot);
         const n0 = out.length;
         const front = P ? between(P.fr) : down ? 1 + r() * 3 : 3 + r() * 3;

@@ -116,6 +116,8 @@ They're found lazily, 16 km tile by tile, from the finished roads and railways, 
 
 ### Plot boundaries (walls, fences, gates)
 
+Plots are only as deep as their housing form allows: about 30 m for a terrace, 48 m for a detached house and 72 m for a villa. A block deeper than two plots gets inner lanes, each with a row of plots on both sides (`blk.lanes`), instead of long strips of fenced garden. Empty plots are walled only when most of the block is built on, and two empty walled plots never stand side by side.
+
 Every plot (a house lot, a factory compound, a school, a park, a farmyard) can have a boundary. `catalog/boundaries.js` lists them:
 
 - **Patterns.** 65 surface patterns, from brick and flint to chain-link, razor wire, bamboo and hedges.
@@ -135,6 +137,23 @@ Each variant carries colour palettes, height ranges, a climate range, cost and s
 A plot therefore always gets the same boundary, whatever order things are generated in. Shared lines between neighbours are built once, by the plot with the stronger boundary. Pieces that would cut through a building are left out. `boundaryMap()` places the geometry so it follows the buildings inside a block and the curved kerb along streets.
 
 The 3D view draws the patterns procedurally in the shader (kind 5). Gaps are cut out, and thin wire fades with distance.
+
+### 3D extras
+
+`street3d/extras.js` builds in 3D the things the map draws beyond cities, roads and farms:
+
+- **Sea ports:** quays and piers you can walk on, cranes, container stacks, ships at berth, marinas.
+- **Sites:**
+  - airports: runways, taxiways, apron, terminal, hangars, tower
+  - army bases
+  - power and nuclear plants: halls, stacks, cooling towers, reactor domes
+  - wind farms
+  - solar farms
+  - dams with their reservoirs
+- **Every countryside and hinterland place:** its buildings, paved ground, pens, piers, boats, umbrellas and tents.
+- **City facility blocks:** the ground shapes inside them, such as courts, pools, tanks and depots.
+
+Wild trees keep off all of these, and the Street View spawn point avoids their buildings.
 
 ### app/
 

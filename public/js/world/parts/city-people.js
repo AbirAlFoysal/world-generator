@@ -83,6 +83,7 @@ export class CityPeopleMixin {
     const f = this.frame(c, blk), p = [0, 0], q = [0, 0];
     const bld = blk.type === 'suburb' || blk.type === 'vacant' ? this.buildings(c, blk) : [];
     const ex = blk.extra || {}, hard = (ex.sh || []).filter(s => !/^(grass|rough|infield|savanna|enclos)$/.test(s[0]));
+    if (blk.lanes) for (const L of blk.lanes) hard.push(['lane', 0, L[0] - 1, L[1] - 1, L[2] + 1, L[3] + 1]);   // no tree on an inner lane
     const railPts = blk.cell.nearRail ? this.cellRailPts(c, blk.cell) : null;
     const M = 1.5;   // kerb / verge left free between the crown and the street
     const ok = (u, v, rad) => {

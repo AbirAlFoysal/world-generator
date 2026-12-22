@@ -113,7 +113,7 @@ export function open(opts) {
       const S = ch.surf;
       for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
         const a = ch.sb.get((bi + di) * 1e6 + bj + dj); if (!a) continue;
-        for (const k of a) { const dx = S[k] - x, dy = S[k + 1] - y, r = S[k + 2]; if (dx * dx + dy * dy < r * r && S[k + 3] > g - 0.2 && S[k + 3] < g + 8) h = Math.max(h, S[k + 3]); }
+        for (const k of a) { const dx = S[k] - x, dy = S[k + 1] - y, r = S[k + 2]; if (dx * dx + dy * dy < r * r && S[k + 3] > g - 0.2 && S[k + 3] < Math.max(g, 0) + 8) h = Math.max(h, S[k + 3]); }   // over the sea: piers and quays count from sea level
       }
     }
     return h;
@@ -155,6 +155,10 @@ export function open(opts) {
         }
       }
     }
+    // and the buildings of ports and countryside places (street3d/extras.js), so a spawn never lands inside a ferry terminal
+    const own = (o, L) => { if (L && L.B) for (const B of L.B) { const u = (B[0] + B[2]) / 2, v = (B[1] + B[3]) / 2; tmp.blds.push({ x: o.x + u * o.ca - v * o.sa, y: o.y + u * o.sa + v * o.ca, ux: o.ca, uy: o.sa, ha: Math.abs(B[2] - B[0]) / 2, hc: Math.abs(B[3] - B[1]) / 2 }); } };
+    for (const pl of world.placesInRect(x - 600, y - 600, x + 600, y + 600)) { try { own(pl, world.placeLayout(pl)); } catch (e) { /* no layout */ } }
+    for (const pt of world.portsInRect(x - 1500, y - 1500, x + 1500, y + 1500)) own(pt, world.portLayout(pt));
     for (let r = 0; r < 3000; r += 6) {
       const n = Math.max(1, Math.floor(r / 6) * 6);
       for (let k = 0; k < n; k++) {

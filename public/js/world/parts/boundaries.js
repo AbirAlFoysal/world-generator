@@ -214,7 +214,7 @@ export class BoundariesMixin {
       const b = L.bi >= 0 ? bl[L.bi] : null, use = b ? b[5] : -1;
       const cls = !b ? (t === 'industrial' ? 'ind' : 'vacant') : use === U.HOUSE ? 'house' : use === U.APT ? 'apt' : use === U.WAREHOUSE || use === U.FACTORY ? 'ind'
         : t === 'downtown' || t === 'offices' || use === U.OFFICE ? 'tower' : 'shop';
-      return { rect: L.rect, front: L.front, row: L.row, bi: L.bi, cls };
+      return { rect: L.rect, front: L.front, row: L.row, bi: L.bi, cls, lane: !!L.lane };
     });
     else plots = [{ rect: B.slice(), front: blk.front, row: 0, bi: bl.length ? 0 : -1, cls: TYPE_CLS[t] || 'none', whole: true }];
     // the estate: one developer's choice per row of plots
@@ -259,9 +259,22 @@ export class BoundariesMixin {
       if (sided && !pl.whole && !pl.sideSt) pl.sideSt = pl.frontSt;
       pl.R = R; pl.ctx = ctx;
     });
+    // Guard: walls round empty ground. A vacant plot or two among houses may be walled; a block of mostly empty plots
+    // is not a field of walls, and two empty walled plots never stand side by side.
+    if (lots) {
+      const built = plots.filter(p => p.bi >= 0).length / plots.length;
+      let prevEmpty = null;
+      for (const pl of plots) {
+        if (pl.bi >= 0 || pl.cls === 'ind') { prevEmpty = null; continue; }
+        const keep = built >= 0.6 && pl.enclosed && !(prevEmpty && prevEmpty.enclosed && prevEmpty.row === pl.row);
+        if (!keep) { pl.enclosed = false; pl.frontSt = null; pl.sideSt = null; }
+        prevEmpty = pl;
+      }
+    }
 
     // edges: 0 = v0 side (y0), 1 = u1 side (x1), 2 = v1 side (y1), 3 = u0 side (x0) — the same numbering as building fronts
-    const onStreet = (r, s) => s === 0 ? Math.abs(r[1] - B[1]) < 0.5 : s === 1 ? Math.abs(r[2] - B[2]) < 0.5 : s === 2 ? Math.abs(r[3] - B[3]) < 0.5 : Math.abs(r[0] - B[0]) < 0.5;
+    // a plot on an inner lane (city-buildings.js) has its front on that lane, a street like any other
+    const onStreet = (r, s, pl) => (pl && pl.lane && s === pl.front) || s === 0 ? Math.abs(r[1] - B[1]) < 0.5 : s === 1 ? Math.abs(r[2] - B[2]) < 0.5 : s === 2 ? Math.abs(r[3] - B[3]) < 0.5 : Math.abs(r[0] - B[0]) < 0.5;
     const edgeOf = (r, s) => s === 0 ? [r[0], r[1], r[2], r[1]] : s === 1 ? [r[2], r[1], r[2], r[3]] : s === 2 ? [r[2], r[3], r[0], r[3]] : [r[0], r[3], r[0], r[1]];
     const segs = [], party = new Map();
     plots.forEach((pl, k) => {
@@ -269,7 +282,7 @@ export class BoundariesMixin {
       // with an open front, back-garden fences start at the building's front line
       const trim = !pl.frontSt && pl.sideSt && b ? (pl.front === 0 ? ['v', b[1]] : pl.front === 2 ? ['v', b[3]] : pl.front === 1 ? ['u', b[2]] : ['u', b[0]]) : null;
       for (let s = 0; s < 4; s++) {
-        const street = onStreet(r, s), isFront = s === pl.front || (pl.whole && street);
+        const street = onStreet(r, s, pl), isFront = s === pl.front || (pl.whole && street);
         let st = isFront ? pl.frontSt : street ? (pl.frontSt && pl.frontSt.t > 0 && pl.R() < 0.7 ? pl.frontSt : pl.sideSt) : pl.sideSt;
         if (!st || (isFront && !pl.enclosed)) continue;
         let [ax, ay, bx, by] = edgeOf(r, s);

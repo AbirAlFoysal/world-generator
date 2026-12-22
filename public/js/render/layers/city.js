@@ -133,7 +133,7 @@ export function cityTop(ctx, world, z, X0, Y0, TW, res, info, entries) {
   const blds = [], doors = [];
   const featGreen = new Path2D(), featLines = new Path2D(), stands = new Path2D(), track = new Path2D();
   const graves = new Path2D(), parkTrees = new Path2D(), lots = new Path2D(), lotLines = new Path2D();
-  const platforms = new Path2D(), tracks = new Path2D();
+  const platforms = new Path2D(), tracks = new Path2D(), lanes = new Path2D();
   const stallPaths = S.stalls.map(() => new Path2D());
   const shapeP = {}, fences = new Path2D(), walls = new Path2D();
   const bnd = [];      // blocks whose plot boundaries are drawn (z >= 16)
@@ -201,6 +201,7 @@ export function cityTop(ctx, world, z, X0, Y0, TW, res, info, entries) {
       }
       if (b.type === 'park' || b.type === 'cemetery' || b.type === 'vacant' || b.type === 'plaza') continue;
       const list = world.buildings(c, b);
+      if (b.lanes && z >= 12.5) for (const L of b.lanes) rectPath(lanes, f, ...L);   // inner lanes of deep housing blocks
       const ex = b.extra;
       if (ex && z >= 13) {
         if (ex.field) { const [a0, b0, a1, b1] = ex.field; rectPath(featGreen, f, a0, b0, a1, b1); if (z >= 14) rectPath(featLines, f, a0 + 3, b0 + 3, a1 - 3, b1 - 3); }
@@ -252,6 +253,7 @@ export function cityTop(ctx, world, z, X0, Y0, TW, res, info, entries) {
       }
     }
   }
+  ctx.fillStyle = '#ffffff'; ctx.fill(lanes); ctx.strokeStyle = '#dcd7cf'; ctx.lineWidth = Math.max(0.5, 0.35 / mpp); ctx.stroke(lanes);
   ctx.fillStyle = '#d8d6d4'; ctx.fill(lots);
   ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = Math.max(0.5, 0.25 / mpp); ctx.stroke(lotLines);
   ctx.fillStyle = '#d3d0da'; ctx.fill(platforms);
