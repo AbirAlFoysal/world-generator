@@ -1,7 +1,7 @@
 // Props in 3D: turns the small things World has placed (world/parts/props.js) into meshes, part by part from their recipes.
 // They are kept in tiles of 64 m, each with its own origin: the viewer builds the tiles round the camera and drops them again.
 
-import { PROP_LIST, partBox, propColour, propVariant } from '../world/index.js';
+import { PROP_LIST, partBox, propColour, propVariant, variantNo } from '../world/index.js';
 import { CS, clamp, hex } from './config.js';
 import { MB } from './gl/mesh-builder.js';
 
@@ -10,18 +10,18 @@ export const NEAR = 160, FAR = 430;          // everything is drawn up to NEAR m
 const TAU = Math.PI * 2, rgb = new Map(), RGB = h => { let c = rgb.get(h); if (!c) rgb.set(h, c = hex(h)); return c; };
 const BIG = PROP_LIST.map(it => it.big);
 // what stands in the way of somebody walking: the parts between shin and head
-const SOLID = PROP_LIST.map(it => it.parts.map(partBox).filter(b => b[4] > 0.75 && b[1] < 1.6 && b[3] - b[0] > 0.05 && b[5] - b[2] > 0.05));
+const SOLID = PROP_LIST.map(it => it.shapes.map(s => s.parts.map(partBox).filter(b => b[4] > 0.75 && b[1] < 1.6 && b[3] - b[0] > 0.05 && b[5] - b[2] > 0.05)));
 export const variantOf = p => propVariant(PROP_LIST[p[0]], p[6]);
 
 // one prop [id, x, y, ux, uy, scale, hash, floor, lowest ground under it] into a mesh whose origin is (X0, Y0)
 export function drawProp(O, X0, Y0, p) {
-  const it = PROP_LIST[p[0]], X = p[1] - X0, Z = p[2] - Y0, ux = p[3], uy = p[4], s = p[5], g = p[7], drop = Math.min(0, p[8] - g) - 0.15, cols = propVariant(it, p[6]).cols;
+  const it = PROP_LIST[p[0]], X = p[1] - X0, Z = p[2] - Y0, ux = p[3], uy = p[4], s = p[5], g = p[7], drop = Math.min(0, p[8] - g) - 0.15, look = propVariant(it, p[6]), cols = look.cols;
   const W = (x, y, z) => [X + (x * ux - z * uy) * s, y, Z + (x * uy + z * ux) * s], H = y => g + (y <= 0 ? drop : y * s);
   // a ring of n points round (x, z), and the skin between two rings
   const ring = (x, z, r, y, n, sq = 1) => Array.from({ length: n }, (_, k) => W(x + Math.cos((k + 0.5) / n * TAU) * r, y, z + Math.sin((k + 0.5) / n * TAU) * r * sq));
   const skin = (a, b, col, c) => { const n = a.length; for (let k = 0; k < n; k++) { const m = (k + 1) % n; O.triC(a[k], a[m], b[m], col, c[0], c[1], c[2]); O.triC(a[k], b[m], b[k], col, c[0], c[1], c[2]); } };
   const lid = (a, col, c) => { for (let k = 1; k + 1 < a.length; k++) O.triC(a[0], a[k], a[k + 1], col, c[0], c[1], c[2]); };
-  for (const q of it.parts) {
+  for (const q of look.parts) {
     const col = RGB(propColour(q.m, cols));
     if (q.k === 'b') {
       const y0 = H(q.y0), y1 = H(q.y1), a = q.w / 2, b = q.d / 2, c = W(q.x, (y0 + y1) / 2, q.z), lo = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([u, v]) => W(q.x + u, y0, q.z + v)), hi = lo.map(v => [v[0], y1, v[2]]);
@@ -36,7 +36,7 @@ export function drawProp(O, X0, Y0, p) {
       else { const b = ring(q.x, q.z, q.r1, y1, n); if (q.y1 > 0.05) skin(a, b, col, c); lid(b, col, [c[0], y1 - 1, c[2]]); }
       if (q.y0 > 1.2 && q.r > 0.3) lid(a, col, [c[0], y0 + 1, c[2]]);
     } else if (q.k === 's') {
-      const n = q.r < 0.2 ? 5 : q.r < 0.8 ? 6 : 8, c = W(q.x, g + q.y * s, q.z), Y = f => g + (q.y + q.ry * f) * s, j = 1 + ((p[6] >>> 5 & 7) - 3.5) * 0.02;
+      const n = q.r < 0.2 ? 5 : q.r < 0.8 ? 6 : 8, c = W(q.x, g + q.y * s, q.z), Y = f => g + (q.y + q.ry * f) * s, j = 1 + (look.no % 8 - 3.5) * 0.02;
       const a = ring(q.x, q.z, q.r * 0.78 * j, Y(-0.62), n), b = ring(q.x, q.z, q.r, Y(0.05), n), d = ring(q.x, q.z, q.r * 0.68 / j, Y(0.7), n), t = W(q.x, Y(1), q.z);
       skin(a, b, col, c); skin(b, d, col, c); for (let k = 0; k < n; k++) O.triC(d[k], d[(k + 1) % n], t, col, ...c); if (q.y > 1.2) lid(a, col, c);
     } else if (q.k === 'w') {
@@ -61,8 +61,8 @@ export function createProps(t) {
     const it = PROP_LIST[p[0]], x = p[1], y = p[2], r = Math.max(it.rx, it.rz) * p[5];
     for (const q of out.lampAt || []) { const dx = q[0] - x, dy = q[1] - y; if (Math.abs(dx) < r + 0.3 && Math.abs(dy) < r + 0.3 && Math.abs(dx * p[3] + dy * p[4]) < it.rx + 0.25 && Math.abs(-dx * p[4] + dy * p[3]) < it.rz + 0.25 && it.h < 30) return; }
     if (blds) for (const b of blds) { const dx = x - b.x, dy = y - b.y; if (Math.abs(dx * b.ux + dy * b.uy) < b.ha + r * 0.8 && Math.abs(-dx * b.uy + dy * b.ux) < b.hc + r * 0.8) return; }
-    let g = floor(x, y), low = g;
-    if (r > 0.6) for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const h = floor(x + (p[3] * it.rx * a - p[4] * it.rz * b) * p[5] * 0.9, y + (p[4] * it.rx * a + p[3] * it.rz * b) * p[5] * 0.9); low = Math.min(low, h); if (it.h < 0.6) g = Math.max(g, h); }
+    let g = it.where === 'f' ? 0 : floor(x, y), low = g;      // afloat: on the water
+    if (r > 0.6 && it.where !== 'f') for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const h = floor(x + (p[3] * it.rx * a - p[4] * it.rz * b) * p[5] * 0.9, y + (p[4] * it.rx * a + p[3] * it.rz * b) * p[5] * 0.9); low = Math.min(low, h); if (it.h < 0.6) g = Math.max(g, h); }
     out.props.push([...p, g, low]);
   }
   function* city(out, c, cl, sg, blocks, bases) {
@@ -129,7 +129,7 @@ export function createPropTiles({ upload, free }) {
       let hit = null;
       this.around(x, y, 8, (p, it) => {
         if (hit) return; const dx = x - p[1], dy = y - p[2], u = (dx * p[3] + dy * p[4]) / p[5], v = (-dx * p[4] + dy * p[3]) / p[5], w = m / p[5];
-        for (const b of SOLID[it.id]) if (u > b[0] - w && u < b[3] + w && v > b[2] - w && v < b[5] + w && h < p[7] + b[4] * p[5] && h + 0.9 > p[7] + b[1] * p[5]) { hit = p; return; }
+        for (const b of SOLID[it.id][variantNo(p[6]) % it.shapes.length]) if (u > b[0] - w && u < b[3] + w && v > b[2] - w && v < b[5] + w && h < p[7] + b[4] * p[5] && h + 0.9 > p[7] + b[1] * p[5]) { hit = p; return; }
       });
       return hit;
     },

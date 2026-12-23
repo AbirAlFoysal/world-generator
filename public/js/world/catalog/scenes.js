@@ -114,6 +114,7 @@ wild|1.1||45|wildflowers .6 x3;bushpair .5;grasstuft .6 x2;logfallen .2;stump .2
 refresh|.5||110|kiosk .35;kioskicecream .4;cafeset .6 x3;litterbin .5;toilet .2;recyclebank .15;popcorn .15;bikehoops .4;noticeboard .3;patioheater .1
 eastern|.35|rich|80|lanternstone .5;torii .15;koipond .4;zengravel .3;treemaple .6;bamboo .5;teahouse .12;buddha .12;prayerflags .15
 palmgarden|1|hot|60|treepalm .6 x2;bananaclump .3;treeplumeria .4;bench .5;agave .4;fountain .12;potcitrus .2;flowerbedround .3
+sunnyday|.9||85|picnicblanket .5;personsit .5 x2;personpair .4;personchild .4;person .3;kite .06;dog .2;bench .5;litterbin .25;bush .5;flowerbed .3;treeround .4;bike .2;personguitar .08
 `),
   plaza: T(`
 cafes|1.4||55|cafeset .7 x4;plantertub .5;aboard .3;patioheater .2;litterbin .3;bistro .4 x2
@@ -214,21 +215,31 @@ workhorse|.8||70|tractor .15;trailer .3;logs .3;tarpstack .3;drums .25;pallets .
 `),
   farm: T(`
 farmyard|1||110|tractor .3;haytrailer .2;baleround .3;balewrapped .3;balestack .2;manure .2;feedtrough .35;hayrack .15;milkchurns .12;hens .5;geese .2;pallets .3;ibc .25;plough .25;harrow .2;drums .3;gastank .15;oiltank .15;logs .2;trough .3;cartold .1;pigs .1;goats .15;dog .2;barrow .3;combine .06;carpickup .2;tyres .25;windpump .04;granary .05;weeds .4 x2
+livestock|.9||130|cow .4;sheep .3;horses .2;hayrack .3;trough .4;fieldgate .2;fieldshelter .15;personwork .2;manure .3;baleround .3;irrigator .1;hens .3
 `),
   camping: T(`
 campsite|1||90|tentcamp .4;campfire .3;picnic .4;clothesline .2;deckchair .4;camper .15;caravan .12;treepine .3;logs .1;benchlog .4;canoe .1;bike .3;litterbin .2;standpipe .15;bbqkettle .25
+tentfield|1.4||70|tentdome .7 x2;tenttunnel .3;tentridge .3;campchairs .5;campfire .3;camptable .3;coolbox .5;personchair .3;personsit .3;person .2;personchild .25;bike .3;litterbin .15;backpack .3;clothesline .15
+vanpitch|1||95|campervanawn .5;rooftent .3;caravan .3;camper .2;campchairs .5;personchair .4;personpair .15;bbqkettle .3;clothesline .3;dog .2;standpipe .15;toyballs .2;treeround .3
+belltents|.6||110|tentbell .6;firepit .3;adirondack .4 x2;hammock .2;personchair .25;partylights .15;potflower .4;picnic .2
 `),
   beach: T(`
 strand|1||260|deckchair .5 x2;driftwood .3;lifebuoy .12;kayaks .12;boatwood .15;toyballs .3;kioskicecream .06;canopytent .15;rocks .2;treepalm .12;campfire .05;beanbags .06
+sunbathing|1.6|warm|75|personlie .6 x2;parasolbeach .6 x2;beachtowel .5;personsit .3;coolbox .3;personchild .3;sandcastle .3;person .2;toyballs .15;lounger .2
+beachsport|.5|warm|230|volleynet .6;personwave .5;person .5 x2;surfrack .2;surfboard .4 x2;lifeguardchair .3;personpair .3;backpack .3;pedalos .3
+beachstalls|.5|warm|150|tikibar .4;kioskicecream .4;beachhut .4 x2;beachshower .2;personpair .5;lounger .5 x2;pedalos .25;jetski .2;catamaran .2;litterbin .2
+coldbeach|1|cool|190|windbreak .4;personpair .3;dog .3;personfish .3;driftwood .4;kite .15;beachhut .3;gulls .4;seaweed .6;shells .5 x2
 `),
   harbour: T(`
 quayside|1||60|lobsterpots .6;fishnets .5;crates .4;cratesplastic .5;barrel .3;lifebuoy .3;boatwood .3;fishdryrack .3;anchor .06;bench .25;fishslab .15;cat .25;drums .2;telescope .05;boatrailer .2;bollard .4 x2
+slipway|.7||90|rowbeach .5;fishnets .4;lobsterpots .5;person .4;personwork .3;personfish .3;gulls .5;catamaran .15;jetski .1;cratesplastic .4;anchor .08
 `),
   military: T(`
 outpost|1||95|sandbags .5 x2;guardhut .2;carsuv .3;tipper .1;lorry .2;drums .4;container .3;generator .3;tentcamp .2;flagpole .3;ibc .2;satdish .3;watertanktower .15;lighttower .15;cratesplastic .3;firebell .06
 `),
   nomad: T(`
 herders|1||110|yurt .15;goats .5;camel .3;donkey .2;campfire .3;rugs .3;hayrack .1;cartold .3;baskets .3;woodpile .3;clothesline .2;prayerflags .2;trough .2;moped .15;solarrack .1;satdish .12
+blacktents|1|dry|130|tentblack .4;camel .4;goats .5;personsit .4;personchild .3;campfire .3;rugs .3;jerrycans .3;sacks .3;moped .1
 `),
   science: T(`
 station|1||110|weatherkit .4;satdish .4;solarrack .3;container .3;snowpole .3 x2;generator .3;carsuv .2;gastank .2;flagpole .3;drums .3;picnic .1
@@ -239,34 +250,53 @@ verge|1||60|bush .5 x2;grasstuft .6 x2;treeround .3;treebirch .15;flowerbed .1;b
 `),
   // ---------------------------------------------------------------- open country, per 64 m cell (chances, not per m²)
   wild_grass: T(`
-g|1||1|grasstuft .9 x4;wildflowers .8 x3;rock .3;rocks .35;bush .4 x2;anthill .1;stump .06;cairn .02;menhir .015;standingstones .003;ruinwall .01;trailsign .02;shepherdhut .004;beehives .008;treedead .02;well .003;bones .01;birdhide .002
+g|1||1|grasstuft .9 x4;wildflowers .8 x3;rock .3;rocks .35;bush .4 x2;anthill .1;stump .06;cairn .02;menhir .015;standingstones .003;ruinwall .01;trailsign .02;shepherdhut .004;beehives .008;treedead .02;well .003;bones .01;birdhide .002;rabbits .06;deer .015;sheep .02;horses .008;personhike .01;fox .01;hedgepiece .03;kite .002
 `),
   wild_forest: T(`
-f|1||1|fern .9 x4;mushrooms .6 x2;logfallen .4;stump .4;rocks .3;rock .25;bush .4 x2;logs .05;huntstand .015;treedead .06;campfire .01;trailsign .02;birdfeeder .01;ruinhut .003;shrinewayside .004;anthill .2;tentcamp .004
+f|1||1|fern .9 x4;mushrooms .6 x2;logfallen .4;stump .4;rocks .3;rock .25;bush .4 x2;logs .05;huntstand .015;treedead .06;campfire .01;trailsign .02;birdfeeder .01;ruinhut .003;shrinewayside .004;anthill .2;tentcamp .004;deer .04;boar .02;fox .015;personhike .012;bivouac .004;rabbits .03
 `),
   wild_jungle: T(`
-j|1||1|fern .9 x5;bananaclump .4 x2;bamboo .4;termite .1;logfallen .4;mushrooms .4;rock .2;treepalm .3;ruinwall .01;totempole .002;bushflower .3
+j|1||1|fern .9 x5;bananaclump .4 x2;bamboo .4;termite .1;logfallen .4;mushrooms .4;rock .2;treepalm .3;ruinwall .01;totempole .002;bushflower .3;bivouac .004;personhike .005;boar .02;hammock .003
 `),
   wild_taiga: T(`
-t|1||1|logfallen .5;stump .4;rock .5;rocks .5;mushrooms .4;fern .3;bush .4;logs .06;huntstand .015;cairn .02;treedead .1;shepherdhut .003;woodpile .02;anthill .25
+t|1||1|logfallen .5;stump .4;rock .5;rocks .5;mushrooms .4;fern .3;bush .4;logs .06;huntstand .015;cairn .02;treedead .1;shepherdhut .003;woodpile .02;anthill .25;deer .03;beardark .008;fox .015;reindeer .02;bivouac .005
 `),
   wild_desert: T(`
-d|1||1|rock .3;rocks .4;rockslab .06;bones .06;agave .12;barrelcactus .1;treedead .03;saguaro .1;cairn .02;tyres .004;ruinhut .004;camel .008;weeds .2;carwreck .001
+d|1||1|rock .3;rocks .4;rockslab .06;bones .06;agave .12;barrelcactus .1;treedead .03;saguaro .1;cairn .02;tyres .004;ruinhut .004;camel .008;weeds .2;carwreck .001;kangaroo .015;tentblack .002;jeep .001;personhike .003
 `),
   wild_savanna: T(`
-s|1||1|termite .3;grasstuft .9 x4;rock .2;bones .06;bush .5 x2;treedead .08;agave .1;grassclump .6 x2;ruinwall .004;goats .01;well .003
+s|1||1|termite .3;grasstuft .9 x4;rock .2;bones .06;bush .5 x2;treedead .08;agave .1;grassclump .6 x2;ruinwall .004;goats .01;well .003;antelope .06;zebra .03;ostrich .02;elephant .008;giraffe .01;kangaroo .008
 `),
   wild_marsh: T(`
-m|1||1|reeds .9 x5;puddle .6 x2;grassclump .6 x2;logfallen .2;treedead .1;birdhide .012;fern .3;treewillow .08;boatwood .008
+m|1||1|reeds .9 x5;puddle .6 x2;grassclump .6 x2;logfallen .2;treedead .1;birdhide .012;fern .3;treewillow .08;boatwood .008;herons .1;boar .02;flamingos .02
 `),
   wild_tundra: T(`
-u|1||1|rock .6;rocks .7 x2;cairn .05;snowpole .02;grasstuft .5 x2;bones .03;rockslab .1;menhir .01
+u|1||1|rock .6;rocks .7 x2;cairn .05;snowpole .02;grasstuft .5 x2;bones .03;rockslab .1;menhir .01;reindeer .05;rabbits .04;fox .02;personhike .005
 `),
   wild_rock: T(`
-r|1||1|rockslab .4;rock .7 x3;rocks .8 x3;cairn .05;treedead .04;snowpole .01
+r|1||1|rockslab .4;rock .7 x3;rocks .8 x3;cairn .05;treedead .04;snowpole .01;goats .03;personhike .01;nest .004
 `),
   wild_snow: T(`
-w|1||1|snowpole .03;rock .15;rockslab .05;cairn .02
+w|1||1|snowpole .03;rock .15;rockslab .05;cairn .02;reindeer .01;huskies .002;personhike .003;igloo .001
+`),
+  // fields between the farms
+  wild_farm: T(`
+fm|1||1|grasstuft .5 x2;weeds .4 x2;hedgepiece .22;baleround .12;scarecrow .05;treeround .06;fieldgate .05;stile .03;irrigator .02;sprinkler .06;haystack .02;cropcrates .03;trough .03;rocks .12;wildflowers .4;rabbits .04;sheep .03;cow .03;plough .012;windpump .004;beehives .01;personwork .02
+`),
+  // the shore, per 64 m of waterline: where = the climate; and what floats off it, per 64 m cell of shallow water
+  wild_shore: T(`
+warmsand|2|warm|1|shells .8 x3;seaweed .5 x2;driftwood .4;treepalm .5;crab .3 x2;gulls .3;rocks .3;personlie .12;parasolbeach .15;personpair .08;hammockpalms .05;canoebeach .04;rowbeach .04;lifeguardchair .04;rockpool .1;agave .08;grasstuft .4 x2
+mildsand|1.6|mild|1|shells .7 x3;seaweed .8 x2;driftwood .5;gulls .5;crab .2;rocks .4 x2;rockpool .2;grassclump .6 x3;personpair .08;personfish .06;dog .04;rowbeach .05;beachhut .03;windbreak .04;lifebuoy .05;bench .05;catamaran .02
+coldshore|1.4|cool|1|rocks .8 x3;rock .5 x2;driftwood .6 x2;seaweed .8 x2;gulls .6;seals .12;rockpool .25;cairn .05;grasstuft .5 x2;personhike .03
+polarshore|4|cold|1|rocks .7 x3;rock .5;seals .3;penguins .3;gulls .4;snowpole .03;bones .05
+`),
+  wild_cliff: T(`
+rockcoast|1||1|rock .9 x3;rocks .9 x3;rockslab .5;seastack .05;gulls .5;rockpool .15;nest .04;bush .3;cairn .05;personhike .03;telescope .01;personphoto .02
+`),
+  wild_sea: T(`
+offwarm|1.6|warm|1|buoy .02;buoyline .04;dinghy .05;sailboat .04;motorboat .03;swimmer .07;paddler .05;kayaker .03;swimplatform .012;raft .01;fishingboat .025
+offcool|1|cool|1|buoy .03;dinghy .04;sailboat .03;fishingboat .05;fishfarm .02;kayaker .02;ducks .06;motorboat .015
+offcold|3|cold|1|buoy .015;fishingboat .02
 `),
   // ---------------------------------------------------------------- beside country roads, one at a time
   roadside: T(`
@@ -383,16 +413,16 @@ export const GRAVES = ['graveslab', 'graveround', 'graveledger', 'gravecross', '
 // ---------------------------------------------------------------- along the kerb: "key weight" by the kind of street
 const W8 = s => s.trim().split(/;\s*/).map(q => { const [k, w] = q.split(' '); return [k, +w]; });
 export const STREET = {
-  home: W8('bin 3; litterbin 1; bench 1; postbox .6; postboxleg .4; hydrant 1.2; utilbox 1.2; utilboxart .3; bikehoops .8; speedsign .6; parkingsign .8; telepole 1; planterstreet .4; bollard 1; dogbin .4; recyclebank .3; bins3 .6; stopsign .4; gritbin .2; moped .6; bike .6; bookcart .1; escooter .5; vending .1; treestaked .5'),
-  centre: W8('litterbin 3; litterbinopen .8; bigbelly .6; bench 1.6; benchback 1; bollard 2; bollardstone .6; bikehoops 1.6; bikerack .8; bikeshare .4; parkmeter 1.4; ticketmachine .8; adcolumn .5; adpanel .8; infototem .5; phonebox .3; postbox .7; kiosk .3; kioskflower .3; plantertub 1; planterstreet .8; hydrant .7; utilboxart .4; aboard 1.4; cafeset 1; clockpost .15; railing .8; moped 1.2; motorbike .7; escooter 1.2; cargobike .4; evcharger .5; atm .2; vending .3; fingerpost .3; parklet .15; shoeshine .1; buskerspot .15; manhole .1; toilet .08'),
-  works: W8('litterbin 1; hydrant 1.2; utilbox 2; speedsign 1; parkingsign .8; bollard 1.5; telepole 1.6; pallets .4; cone .8; smokeshelter .2; gritbin .6; bikehoops .5; warnsign .7; transformer .2; dumpster .6; roadworks .25; sosphone .15'),
-  green: W8('bench 2.5; litterbin 2; dogbin 1; bikehoops 1; noticeboard .4; infomap .5; drinkfountain .6; bollard 1; bikeshare .3; kioskicecream .3; fingerpost .5; hydrant .5; bench2sided .5'),
-  bazaar: W8('pushcart 2; moped 2.5; motorbike 1.5; autorick 1.4; rickshaw 1; plasticset 1.2; crates 1.4; sacks .8; barrel .3; gasbottles .5; litterbin .8; telepole 1.2; cratesplastic 1; bike 1.4; charpoy .4; shoeshine .3; baskets .6; watertank .3; utilbox .7; rubbishbags .8; bench .6; cartold .15'),
+  home: W8('bin 3; litterbin 1; bench 1; postbox .6; postboxleg .4; hydrant 1.2; utilbox 1.2; utilboxart .3; bikehoops .8; speedsign .6; parkingsign .8; telepole 1; planterstreet .4; bollard 1; dogbin .4; recyclebank .3; bins3 .6; stopsign .4; gritbin .2; moped .6; bike .6; bookcart .1; escooter .5; vending .1; treestaked .5; person .9; personpair .5; personchild .4; dog .2'),
+  centre: W8('person 2.4; personpair 1.4; personphoto .15; personguitar .12; litterbin 3; litterbinopen .8; bigbelly .6; bench 1.6; benchback 1; bollard 2; bollardstone .6; bikehoops 1.6; bikerack .8; bikeshare .4; parkmeter 1.4; ticketmachine .8; adcolumn .5; adpanel .8; infototem .5; phonebox .3; postbox .7; kiosk .3; kioskflower .3; plantertub 1; planterstreet .8; hydrant .7; utilboxart .4; aboard 1.4; cafeset 1; clockpost .15; railing .8; moped 1.2; motorbike .7; escooter 1.2; cargobike .4; evcharger .5; atm .2; vending .3; fingerpost .3; parklet .15; shoeshine .1; buskerspot .15; manhole .1; toilet .08'),
+  works: W8('personwork .9; person .4; litterbin 1; hydrant 1.2; utilbox 2; speedsign 1; parkingsign .8; bollard 1.5; telepole 1.6; pallets .4; cone .8; smokeshelter .2; gritbin .6; bikehoops .5; warnsign .7; transformer .2; dumpster .6; roadworks .25; sosphone .15'),
+  green: W8('person 1.2; personpair 1; personchild .6; bench 2.5; litterbin 2; dogbin 1; bikehoops 1; noticeboard .4; infomap .5; drinkfountain .6; bollard 1; bikeshare .3; kioskicecream .3; fingerpost .5; hydrant .5; bench2sided .5'),
+  bazaar: W8('person 3; personpair 1.8; personchild .8; personsit .5; pushcart 2; moped 2.5; motorbike 1.5; autorick 1.4; rickshaw 1; plasticset 1.2; crates 1.4; sacks .8; barrel .3; gasbottles .5; litterbin .8; telepole 1.2; cratesplastic 1; bike 1.4; charpoy .4; shoeshine .3; baskets .6; watertank .3; utilbox .7; rubbishbags .8; bench .6; cartold .15'),
 };
 export const STREET_TREES = { any: W8('treegrate 3; treeguard 2; treecolumn 2; treeplane 1.4; treeround 1; treestaked .4; treeblossom .6'), warm: W8('treepalmst 3; treegrate 1.5; treeolive .8; treeplane .8; treeplumeria .6; treecypress .3; treepine .5'), cold: W8('treebirch 2; treecolumn 1.5; treepoplar 1; treespruce .5; treeguard 1') };
 export const KERB_CARS = W8('carhatch 4; carsaloon 4; carestate 2.2; carsuv 2.6; carcity 1.2; carvan 1; carpickup .7; cartaxi .4; motorbike .6; moped .6; carcovered .15; camper .12; skip .08; minibus .1; foodtruck .04; carwreck .03; trailer .08');
 // what only grows or makes sense in some climates (same words as above)
-export const CLIMATE = Object.fromEntries('treepalm:warm treepalmst:warm bananaclump:hot treeplumeria:hot agave:warm saguaro:warm barrelcactus:warm pricklypear:warm bougainvillea:warm potcactus:warm treeolive:warm treecypress:warm potcitrus:warm camel:hot treebirch:cool treespruce:cool snowpole:cold gritbin:cool heatpump:cool oiltank:cool woodpile:cool gazebo:mild charpoy:warm autorick:warm rickshaw:warm pottulsi:warm tandoor:warm handpump:warm spirithouse:warm termite:warm reeds:wet treewillow:wet hydrangea:mild fern:wet hammock:warm sandbags:any'.split(' ').map(q => q.split(':')));
+export const CLIMATE = Object.fromEntries('treepalm:warm treepalmst:warm bananaclump:hot treeplumeria:hot agave:warm saguaro:warm barrelcactus:warm pricklypear:warm bougainvillea:warm potcactus:warm treeolive:warm treecypress:warm potcitrus:warm camel:hot treebirch:cool treespruce:cool snowpole:cold gritbin:cool heatpump:cool oiltank:cool woodpile:cool gazebo:mild charpoy:warm autorick:warm rickshaw:warm pottulsi:warm tandoor:warm handpump:warm spirithouse:warm termite:warm reeds:wet treewillow:wet hydrangea:mild fern:wet hammock:warm sandbags:any parasolbeach:warm personlie:warm tikibar:warm tikitorch:mild penguins:cold seals:cool flamingos:hot turtlenest:warm hammockpalms:warm igloo:cold snowmobile:cold huskies:cool reindeer:cool zebra:hot elephant:hot giraffe:hot ostrich:hot antelope:warm kangaroo:warm beardark:cool swimmer:warm paddler:warm crab:mild volleynet:mild canoebeach:warm'.split(' ').map(q => q.split(':')));
 // scene lists of settlements: by the kind of building (letter in the layouts), and by the kind of settlement
 export const HOUSE_SCENE = { h: 'village', s: 'shopfront', t: 'hotel', c: 'civic', i: 'works', f: 'farm', g: 'farm' };
 export const PLACE_SCENE = { nomad: 'nomad', research: 'science', comms: 'science', military: 'military', border: 'guard', mining: 'works', quarry: 'works', industrial: 'works', logistics: 'works', waste: 'works', water: 'utility', river: 'works', greenhouse: 'farm', agri: 'farm', plantation: 'farm', camp: 'camping', beach: 'hotel', resort: 'hotel', truckstop: 'transit', rest: 'fuel', monastery: 'worship', toll: 'utility' };

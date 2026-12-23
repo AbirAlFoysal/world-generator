@@ -3,10 +3,11 @@
 // what belongs together: ../catalog/scenes.js. This part only decides where they stand; drawing them is up to the engine.
 //
 // Every prop is [id, x, y, ux, uy, scale, hash]: the item PROP_LIST[id] with its middle at world (x, y), its width along
-// (ux, uy) and its front towards (-uy, ux); propVariant(item, hash) gives its colours and its name.
+// (ux, uy) and its front towards (-uy, ux); propVariant(item, hash) gives its id, shape, colours and name.
 
 import { CL } from '../catalog/landcover.js';
 import { FAC } from '../catalog/buildings.js';
+import { GATHERINGS } from '../catalog/gatherings.js';
 import { PROPS } from '../catalog/props.js';
 import { CLIMATE, EXTRAS, GRAVES, GROUP_SCENE, HOUSE_SCENE, KERB_CARS, PLACE_SCENE, SCENES, STREET, STREET_TREES, TYPE_SCENE } from '../catalog/scenes.js';
 import { hash3, rng } from '../util/hash.js';
@@ -360,13 +361,35 @@ export class PropsMixin {
     return res;
   }
 
+  // ---------------------------------------------------------------- gatherings: camps, parties, stops, herds
+  // g laid out round (u, v) of the bed's ground, its +v turned to `ang`
+  _gather(bed, g, u, v, ang, R, rect) {
+    const co = Math.cos(ang), si = Math.sin(ang), n = bed.out.length;
+    for (const o of g.items) {
+      if (R() > o.p) continue;
+      const it = PROPS[o.key], N = o.n0 + Math.floor(R() * (o.n1 - o.n0 + 1)), th0 = R() * TAU;
+      for (let k = 0; k < N; k++) {
+        if (o.mode === 'c') { bed.put(it, u, v, ang, R, rect); continue; }
+        if (o.mode === 'p' || o.mode === 'q') { bed.put(it, u + o.a * co - o.b * si, v + o.a * si + o.b * co, ang + (o.mode === 'q' ? Math.PI : 0) + (R() - 0.5) * 0.12, R, rect); continue; }
+        for (let t = 0; t < 4; t++) {      // a few tries to find room
+          const a = o.mode === 'a' ? R() * TAU : th0 + (k + (R() - 0.5) * 0.3 + t * 0.35) / N * TAU, q = o.mode === 'a' ? Math.sqrt(o.a * o.a + (o.b * o.b - o.a * o.a) * R()) : o.a;
+          const fx = -Math.cos(a), fy = -Math.sin(a), rot = o.mode === 'a' && R() < 0.6 ? R() * TAU : Math.atan2(-fx, fy) + (o.mode === 'o' ? Math.PI : 0) + (R() - 0.5) * 0.3;
+          if (bed.put(it, u - fx * q, v - fy * q, rot, R, rect)) break;
+        }
+      }
+    }
+    return bed.out.length - n;
+  }
+  // the gatherings of a country cell: [x, y, radius, name, key]
+  gatherings(i, j) { return this.countryProps(i, j).sites; }
+
   // ---------------------------------------------------------------- settlements and farms
   // nothing on roads, rails, rivers or in the sea: a test for points in a world rectangle
   _propDry(x0, y0, x1, y1, m) {
     const S = [], add = (P, w) => { if (P) for (let k = 0; k + 3 < P.length; k += 2) if (Math.max(P[k], P[k + 2]) > x0 - 40 && Math.min(P[k], P[k + 2]) < x1 + 40 && Math.max(P[k + 1], P[k + 3]) > y0 - 40 && Math.min(P[k + 1], P[k + 3]) < y1 + 40) S.push([P[k], P[k + 1], P[k + 2], P[k + 3], w]); };
     for (const r of this.roadsInRect(x0 - 40, y0 - 40, x1 + 40, y1 + 40)) add(r.trim || r.pts, [18, 11.5, 7, 3.5, 1.6][r.cls] || 3);
     for (const r of this.railsInRect(x0 - 40, y0 - 40, x1 + 40, y1 + 40)) add(r.p, 6);
-    return (x, y, r) => !S.some(s => segDist(x, y, s[0], s[1], s[2], s[3]) < s[4] + r + m) && this.riverDist(x, y) > 5 + r && this.elev(x, y, 13) > 0.0002;
+    return (x, y, r, lo = 0.0002) => !S.some(s => segDist(x, y, s[0], s[1], s[2], s[3]) < s[4] + r + m) && this.riverDist(x, y) > 5 + r && this.elev(x, y, 13) > lo;
   }
   placeProps(p) {
     const C = this._propP || (this._propP = new WeakMap()); if (C.has(p)) return C.get(p);
@@ -397,6 +420,10 @@ export class PropsMixin {
       const g = b[6], own = g === 'h' ? kind === 'nomad' ? 'nomad' : 'village' : /church|mosque|temple|chapel|monaster|shrine|cloister/i.test(b[5]) ? 'worship' : /school/i.test(b[5]) ? 'school' : /fuel|pump/i.test(b[5]) ? 'fuel' : base || HOUSE_SCENE[g] || 'village', list = SCENES[own] ? own : 'village';
       bed.deal(taste.scene(list, R), grow(b, g === 'h' ? 9 : 8), R, { walls: [b], share: 0.9 });
     }
+    if (kind === 'camp') for (let k = 0; k < 2; k++) {
+      const g = pick(R, GATHERINGS, o => /camp$|^hikers$|^birthday$/.test(o.key) && o.r < 26 && o.where.some(w => w === 'grass' || w === 'land') && o.clim.every(c => c === 'near' || taste.is[c]) ? o.w : 0);
+      if (g && e[2] - e[0] > g.r && e[3] - e[1] > g.r) this._gather(bed, g, e[0] + g.r / 2 + R() * (e[2] - e[0] - g.r), e[1] + g.r / 2 + R() * (e[3] - e[1] - g.r), R() * TAU, R);
+    }
     if (kind === 'camp' || kind === 'nomad') bed.patches(base, e, R, 30, {});
     for (const a of X.lots) bed.deal(SCENES.parking[0], grow(a, 2), R, { share: 0.12 });
     C.set(p, out);
@@ -417,6 +444,71 @@ export class PropsMixin {
     return out;
   }
 
+  // The shore, and every gathering of a country cell. The rest of the country grows round them.
+  _outings(bed, X0, Y0, cities, dry, free, rect) {
+    const { taste, G } = bed, sites = [], S = PROP_CELL, R = rng(hash3(X0 / S, Y0 / S, this.S + 0x9ab)), H = (x, y) => this.elev(x, y, 12) * 5200;
+    const gap = Math.min(1e9, ...cities.map(c => Math.hypot(c.x - X0 - S / 2, c.y - Y0 - S / 2) - c.R)); taste.is.near = gap < 15000; taste.is.far = gap > 30000;
+    const busy = taste.is.near ? 1 : taste.is.far ? 0.5 : 0.75;
+    // one gathering for ground of these kinds at (x, y); aim(g) moves it to where it wants to be and gives [x, y, angle]
+    const settle = (words, x, y, aim) => {
+      const g = pick(R, GATHERINGS, o => o.where.some(w => words.includes(w)) && o.clim.every(c => taste.is[c]) ? o.w * taste.like(o.key, 2) : 0), P = g && aim(g); if (!P) return false;
+      const [a, b, ang, shore] = P, r = g.r; if (a < X0 + r + 1 || a > X0 + S - r - 1 || b < Y0 + r + 1 || b > Y0 + S - r - 1) return false;
+      if (!free(a, b) || !dry(a, b, Math.min(r * 0.4, g.front - 1.5), shore ? 0.00002 : undefined) || sites.some(s => Math.hypot(s[0] - a, s[1] - b) < s[2] + r + 12)) return false;
+      const h = [[r, 0], [-r, 0], [0, r], [0, -r], [0, 0]].map(([u, v]) => H(a + u * 0.7, b + v * 0.7)); if (Math.max(...h) - Math.min(...h) > r * 0.3) return false;      // too steep to sit down
+      bed.on = shore ? 'shore' : ''; const n = this._gather(bed, g, a - X0, b - Y0, ang, R, rect); bed.on = '';
+      if (n < 2) return false;
+      sites.push([a, b, r, g.label, g.key]); G.add(a - X0 - r * 0.75, b - Y0 - r * 0.75, a - X0 + r * 0.75, b - Y0 + r * 0.75); return true;
+    };
+    // the waterline, looked for in squares of 64 m
+    const E = []; for (let b = 0; b <= 8; b++) for (let a = 0; a <= 8; a++) E.push(this.elev(X0 + a * 64, Y0 + b * 64, 12));
+    const beach = [];
+    if (Math.min(...E) < 0) for (let b = 0; b < 8; b++) for (let a = 0; a < 8; a++) {
+      const C = [[a, b], [a + 1, b], [a, b + 1], [a + 1, b + 1]].map(([p, q]) => [X0 + p * 64, Y0 + q * 64, E[q * 9 + p]]), wet = C.filter(c => c[2] < 0), land = C.filter(c => c[2] >= 0);
+      if (!wet.length || !land.length) continue;
+      let p = land[Math.floor(R() * land.length)], q = wet[Math.floor(R() * wet.length)];
+      for (let k = 0; k < 8; k++) { const x = (p[0] + q[0]) / 2, y = (p[1] + q[1]) / 2; if (this.elev(x, y, 12) >= 0) p = [x, y]; else q = [x, y]; }
+      const gx = H(p[0] + 8, p[1]) - H(p[0] - 8, p[1]), gy = H(p[0], p[1] + 8) - H(p[0], p[1] - 8), l = Math.hypot(gx, gy); if (l < 1e-6) continue;
+      const nx = gx / l, ny = gy / l; let d = 1; while (d < 60 && H(p[0] + nx * d, p[1] + ny * d) < 0.35) d += 3;      // nx, ny: inland; d: where it is dry underfoot
+      beach.push({ x: p[0], y: p[1], nx, ny, d, steep: H(p[0] + nx * 30, p[1] + ny * 30) > 9, ang: Math.atan2(nx, -ny) });
+    }
+    for (const w of beach) if (!w.steep && R() < 0.28 * busy) settle(['shore'], w.x, w.y, g => [w.x + w.nx * (w.d + 2 + g.front), w.y + w.ny * (w.d + 2 + g.front), w.ang, true]);
+    // rivers and roads, then the open land
+    const roads = this.roadsInRect(X0 - 30, Y0 - 30, X0 + S + 30, Y0 + S + 30);
+    for (const rd of roads) {
+      const P = rd.trim || rd.pts, T = rd.trimTun; if (!P || rd.cls < 1 || rd.cls > 3) continue;
+      const hr = hash3(Math.round(rd.pts[0]), Math.round(rd.pts[1]), this.S + 0x9ac), hw = [0, 10.5, 6, 3.5][rd.cls];
+      for (let k = 0, s = 0; k + 3 < P.length; k += 2) {
+        const dx = P[k + 2] - P[k], dy = P[k + 3] - P[k + 1], l = Math.hypot(dx, dy), s0 = s; s += l; if (l < 0.01 || (T && T[k / 2])) continue;
+        if (Math.max(P[k], P[k + 2]) < X0 || Math.min(P[k], P[k + 2]) > X0 + S || Math.max(P[k + 1], P[k + 3]) < Y0 || Math.min(P[k + 1], P[k + 3]) > Y0 + S) continue;
+        for (let n = Math.ceil(s0 / 300); n * 300 < s; n++) {
+          const h = hash3(n, hr, 0x9ad); if ((h & 255) / 255 > 0.45 * busy) continue;
+          const f = (n * 300 - s0) / l, sd = h & 256 ? 1 : -1, nx = -dy / l * sd, ny = dx / l * sd, x = P[k] + dx * f, y = P[k + 1] + dy * f;
+          settle(['road'], x, y, g => [x + nx * (hw + 1.6 + g.front), y + ny * (hw + 1.6 + g.front), Math.atan2(nx, -ny)]);
+        }
+      }
+    }
+    const NAME = Object.fromEntries(Object.entries(CL).map(([k, v]) => [v, k.toLowerCase()]));
+    for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) {
+      const x = X0 + (a + 0.15 + R() * 0.7) * S / 2, y = Y0 + (b + 0.15 + R() * 0.7) * S / 2, D = this.riverDist(x, y);
+      if (D < 130 && R() < 0.7 * busy) settle(['river'], x, y, g => {
+        let u = x, v = y, gx = 0, gy = 0; const want = g.front + 6;
+        for (let k = 0; k < 5; k++) { const d = this.riverDist(u, v); gx = this.riverDist(u + 2, v) - this.riverDist(u - 2, v); gy = this.riverDist(u, v + 2) - this.riverDist(u, v - 2); const l = Math.hypot(gx, gy); if (l < 0.1) return null; gx /= l; gy /= l; u -= gx * (d - want); v -= gy * (d - want); }
+        return Math.abs(this.riverDist(u, v) - want) < 3 ? [u, v, Math.atan2(gx, -gy)] : null;
+      });
+      const c = this.landClass(x, y); if (c === CL.WATER || c === CL.MARSH || R() > 0.3 * busy) continue;
+      settle([NAME[c], 'land'], x, y, () => [x, y, R() * TAU]);
+    }
+    // what the sea leaves along the rest of the shore, and what floats off it
+    bed.on = 'shore'; const strand = taste.scene('wild_shore', R), cliff = SCENES.wild_cliff[0];
+    for (const w of beach) for (const [k, p, times] of (w.steep ? cliff : strand || cliff).items) for (let t = 0; t < times; t++) if (R() < p) {
+      const d = 0.6 + (w.d + 24) * R() ** 1.6, e = (R() - 0.5) * 64; bed.put(PROPS[k], w.x + w.nx * d - w.ny * e - X0, w.y + w.ny * d + w.nx * e - Y0, PROPS[k].natural ? R() * TAU : w.ang + (R() - 0.5) * 0.5, R, rect);
+    }
+    bed.on = 'sea'; const afloat = taste.scene('wild_sea', R);
+    if (afloat && Math.min(...E) < 0) for (let b = 0; b < 8; b++) for (let a = 0; a < 8; a++) { const e = E[b * 9 + a]; if (e < -0.0002 && e > -0.02) for (const [k, p, times] of afloat.items) for (let t = 0; t < times; t++) if (R() < p) bed.put(PROPS[k], (a + R()) * 64, (b + R()) * 64, R() * TAU, R, rect); }
+    bed.on = '';
+    return sites;
+  }
+
   // ---------------------------------------------------------------- open country: cell (i, j) of PROP_CELL metres
   countryProps(i, j) {
     const C = this._propC || (this._propC = new Map()), key = i * 65536 + j; if (C.has(key)) return C.get(key);
@@ -428,7 +520,8 @@ export class PropsMixin {
     for (const s of this.sitesInRect(X0 - 1500, Y0 - 1500, X1 + 1500, Y1 + 1500)) spots.push([s, -s.w / 2 - 10, -s.h / 2 - 10, s.w / 2 + 10, s.h / 2 + 10]);
     for (let b = Math.floor((Y0 - 100) / 3000); b <= Math.floor((Y1 + 100) / 3000); b++) for (let a = Math.floor((X0 - 100) / 3000); a <= Math.floor((X1 + 100) / 3000); a++) for (const fm of this.farmsteads(a, b)) { const y = this.farmLayout(fm).yard; spots.push([fm, y[0] - 4, y[1] - 4, y[2] + 4, y[3] + 4]); }
     const free = (x, y) => !spots.some(([p, a, b, d, e]) => { const dx = x - p.x, dy = y - p.y, u = dx * p.ca + dy * p.sa, v = -dx * p.sa + dy * p.ca; return u > a && u < d && v > b && v < e; }) && !(cities.length && this.inCity(x, y, cities));
-    const bed = this._propBed({ ox: X0, oy: Y0, cx: 0, cy: 0, ux: 1, uy: 0 }, taste, this.S, 1500, (x, y, r) => free(x, y) && (bed.kerb || dry(x, y, r))), rect = [0, 0, PROP_CELL, PROP_CELL];
+    const bed = this._propBed({ ox: X0, oy: Y0, cx: 0, cy: 0, ux: 1, uy: 0 }, taste, this.S, 2600, (x, y, r) => free(x, y) && (bed.on === 'kerb' || (bed.on === 'sea' ? this.elev(x, y, 12) < -0.0002 : dry(x, y, r, bed.on === 'shore' ? 0.00002 : undefined)))), rect = [0, 0, PROP_CELL, PROP_CELL];
+    const sites = bed.out.sites = this._outings(bed, X0, Y0, cities, dry, free, rect);
     // beside the roads, walked from their own start so that rows run on from cell to cell
     for (const rd of this.roadsInRect(X0 - 30, Y0 - 30, X1 + 30, Y1 + 30)) {
       const P = rd.trim || rd.pts, T = rd.trimTun; if (!P || rd.cls > 2) continue;
@@ -443,7 +536,7 @@ export class PropsMixin {
           if (x < 0 || y < 0 || x >= PROP_CELL || y >= PROP_CELL || this.riverDist(x + X0, y + Y0) < 9 || this.elev(x + X0, y + Y0, 12) <= 0.0005) continue;
           // boards and signs look along the road, benches and shrines at it
           const along = /sign|chevron|billboard|post$|totem|mile/.test(it.key), fx = along ? -dx / l * sd : -nx, fy = along ? -dy / l * sd : -ny;
-          bed.kerb = true; bed.put(it, x, y, Math.atan2(-fx, fy), r, rect); bed.kerb = false;
+          bed.on = 'kerb'; bed.put(it, x, y, Math.atan2(-fx, fy), r, rect); bed.on = '';
         }
       }
     }
@@ -451,7 +544,7 @@ export class PropsMixin {
     for (let b = 0; b < 8; b++) for (let a = 0; a < 8; a++) {
       const u0 = a * 64, v0 = b * 64, x = X0 + u0 + 32, y = Y0 + v0 + 32, e = this.elev(x, y, 12); if (e <= 0.0006) continue;
       const m = this.moist(x, y); this.cover(x, y, e, m, 8); const cl = this.classify(e, this._forest, this._farm, this._temp, m);
-      const L = cl === CL.FOREST ? 'wild_forest' : cl === CL.JUNGLE ? 'wild_jungle' : cl === CL.TAIGA ? 'wild_taiga' : cl === CL.DESERT ? 'wild_desert' : cl === CL.SAVANNA ? 'wild_savanna' : cl === CL.MARSH ? 'wild_marsh' : cl === CL.TUNDRA ? 'wild_tundra' : cl === CL.ROCK ? 'wild_rock' : cl === CL.SNOW ? 'wild_snow' : cl === CL.GRASS ? 'wild_grass' : null;
+      const L = cl === CL.FOREST ? 'wild_forest' : cl === CL.JUNGLE ? 'wild_jungle' : cl === CL.TAIGA ? 'wild_taiga' : cl === CL.DESERT ? 'wild_desert' : cl === CL.SAVANNA ? 'wild_savanna' : cl === CL.MARSH ? 'wild_marsh' : cl === CL.TUNDRA ? 'wild_tundra' : cl === CL.ROCK ? 'wild_rock' : cl === CL.SNOW ? 'wild_snow' : cl === CL.GRASS ? 'wild_grass' : cl === CL.FARM ? 'wild_farm' : null;
       if (!L) continue;
       for (const [k, p, times] of SCENES[L][0].items) for (let t = 0; t < times; t++) if (R() < p) bed.put(PROPS[k], u0 + R() * 64, v0 + R() * 64, R() * TAU, R, rect);
     }

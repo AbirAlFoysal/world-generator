@@ -103,7 +103,7 @@ export function open(opts) {
       for (let q = 0; q < o.surf.length; q += 4) { const key = Math.floor(o.surf[q] / 32) * 1e6 + Math.floor(o.surf[q + 1] / 32); let a = sb.get(key); if (!a) sb.set(key, a = []); a.push(q); }
       things.set(j.key, o.props);
       if (opts.debug) o.flat.keep = true;
-      chunks.set(j.key, { dbgFlat: opts.debug ? o.flat : null, ci: j.ci, cj: j.cj, step: j.step, meshes: { terrain: upload(o.terrain), flat: upload(o.flat), obj: upload(o.obj) }, blds: o.blds, surf: o.surf, sb, minH: o.minH, maxH: o.maxH });
+      chunks.set(j.key, { dbgFlat: opts.debug ? o.flat : null, ci: j.ci, cj: j.cj, step: j.step, sites: o.sites || [], meshes: { terrain: upload(o.terrain), flat: upload(o.flat), obj: upload(o.obj) }, blds: o.blds, surf: o.surf, sb, minH: o.minH, maxH: o.maxH });
     }
   }
 
@@ -126,8 +126,14 @@ export function open(opts) {
   function blocked(x, y, h, m) { for (const ch of nearChunks(x, y, 60)) for (const b of ch.blds) if (h < b.y1 && h > b.y0 - 3 && inBld(b, x, y, m)) return b; return bump(x, y, h, m); }
   // small things stop you too, unless you already stand in one
   const bump = (x, y, h, m) => { const p = things.solidAt(x, y, h, m), a = mode === 'car' ? car : cam; return p && !things.solidAt(a.x, a.y, h, m) ? p : null; };
-  function pick() {   // the building under the reticle
-    const fx = Math.sin(cam.yaw) * Math.cos(cam.pitch), fy = Math.sin(cam.pitch), fz = -Math.cos(cam.yaw) * Math.cos(cam.pitch);
+  // the thing under the mouse, or under the cross when the mouse steers; its variant id comes with it
+  function ray() {
+    const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch); if (!mouse || locked) return [sy * cp, sp, -cy * cp];
+    const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1, t = Math.tan(FOV / 2), a = (mouse.x / w * 2 - 1) * t * w / h, b = (1 - mouse.y / h * 2) * t, v = [sy * cp + a * cy - b * sy * sp, sp + b * cp, -cy * cp + a * sy + b * cy * sp], l = Math.hypot(...v);
+    return v.map(q => q / l);
+  }
+  function pick() {
+    const [fx, fy, fz] = ray();
     let best = null, bt = 600;
     for (const ch of nearChunks(cam.x, cam.y, 600)) for (const b of ch.blds) {
       const ox = cam.x - b.x, oy = cam.y - b.y;
@@ -142,7 +148,7 @@ export function open(opts) {
       }
       if (t0 <= t1 && t0 < bt) { bt = t0; best = b; }
     }
-    const it = things.pick(cam.x, cam.y, cam.h, fx, fy, fz, Math.min(bt, 150)); if (it) return `${variantOf(it.p).name} · ${Math.round(it.t)} m away`;
+    const it = things.pick(cam.x, cam.y, cam.h, fx, fy, fz, Math.min(bt, 150)); if (it) { const v = variantOf(it.p); return `${v.name} · ${Math.round(it.t)} m away  #${v.id}`; }
     return best ? `${best.label} · ${Math.round(bt)} m away` : '';
   }
 
@@ -195,7 +201,7 @@ export function open(opts) {
 
   // ---------------------------------------------------------------- input
   const keys = new Set();
-  let drag = null, locked = false, mapOn = true, tags = opts.labels !== false, closed = false;
+  let drag = null, mouse = null, locked = false, mapOn = true, tags = opts.labels !== false, closed = false;
   const HANDLED = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'Space', 'KeyE', 'KeyC', 'KeyQ', 'KeyF', 'KeyH', 'KeyL', 'Numpad8', 'Numpad2', 'Escape']);
   const onKeyDown = e => {
     if (closed) return;
@@ -216,6 +222,7 @@ export function open(opts) {
   const onDown = e => { if (e.button !== 0) return; drag = { x: e.clientX, y: e.clientY, moved: 0 }; canvas.setPointerCapture(e.pointerId); };
   const onMove = e => {
     if (locked) { look(e.movementX, e.movementY); return; }
+    const box = canvas.getBoundingClientRect(); mouse = { x: e.clientX - box.left, y: e.clientY - box.top }; placeRead();
     if (!drag) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
     look(dx, dy);
@@ -224,7 +231,10 @@ export function open(opts) {
     if (drag && drag.moved < 4 && canvas.requestPointerLock) { try { canvas.requestPointerLock(); } catch (er) { /* not allowed */ } }
     drag = null;
   };
-  const onLock = () => { locked = document.pointerLockElement === canvas; };
+  const onLeave = () => { mouse = null; placeRead(); };
+  // the text goes with the mouse, or sits below the cross
+  const placeRead = () => { const r = $('svRead'), m = !locked && mouse; r.classList.toggle('at', !!m); r.style.left = m ? clamp(m.x, 130, Math.max(130, canvas.clientWidth - 130)) + 'px' : ''; r.style.top = m ? m.y + 20 + 'px' : ''; };
+  const onLock = () => { locked = document.pointerLockElement === canvas; placeRead(); };
   const onWheel = e => { e.preventDefault(); moveSpeed = clamp(moveSpeed * (e.deltaY > 0 ? 1 / 1.2 : 1.2), 1, 400); flash(`Movement speed ${moveSpeed.toFixed(1)} m/s (sprint ${(moveSpeed * SPRINT).toFixed(0)} m/s)`); };
   const onResize = () => resize();
   const onLost = e => { e.preventDefault(); msg('The graphics context was lost — leaving Street View.'); setTimeout(close, 1200); };
@@ -235,6 +245,7 @@ export function open(opts) {
   canvas.addEventListener('pointerdown', onDown);
   canvas.addEventListener('pointermove', onMove);
   canvas.addEventListener('pointerup', onUp);
+  canvas.addEventListener('pointerleave', onLeave);
   canvas.addEventListener('wheel', onWheel, { passive: false });
   canvas.addEventListener('webglcontextlost', onLost);
   window.addEventListener('resize', onResize);
@@ -384,10 +395,11 @@ export function open(opts) {
   let tagged = false;
   function drawTags() {
     if (!tags) { if (tagged) tctx.clearRect(0, 0, tagCv.width, tagCv.height); tagged = false; return; }
-    const w = tagCv.width, h = tagCv.height, R = 24, L = [], cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), k = h / 2 / Math.tan(FOV / 2), used = [];
+    const w = tagCv.width, h = tagCv.height, R = 24, far = [], L = [], cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), k = h / 2 / Math.tan(FOV / 2), used = [];
     tctx.clearRect(0, 0, w, h); tagged = true;
     things.around(cam.x, cam.y, R, (p, it) => { const d = Math.hypot(p[1] - cam.x, p[2] - cam.y); if (d < R && d > 0.8) L.push([d, p, it]); });
     L.sort((a, b) => a[0] - b[0]);
+    for (const ch of chunks.values()) for (const s of ch.sites) { const d = Math.hypot(s[0] - cam.x, s[1] - cam.y); if (d < 450 && d > 6) far.push([d, s]); }      // camps, parties: seen from further off
     const walls = []; for (const ch of nearChunks(cam.x, cam.y, R + 60)) for (const b of ch.blds) if (b.ha > 1.5 && b.hc > 1.5 && Math.hypot(b.x - cam.x, b.y - cam.y) < R + b.ha + b.hc) walls.push(b);
     const hidden = p => walls.some(b => { for (let f = 0.1; f < 0.95; f += 0.1) if (inBld(b, cam.x + (p[1] - cam.x) * f, cam.y + (p[2] - cam.y) * f, 0) && cam.h + (p[7] + 1 - cam.h) * f < b.y1) return true; return false; });      // behind a house
     tctx.font = '12px system-ui, sans-serif'; tctx.textAlign = 'center'; tctx.textBaseline = 'middle';
@@ -398,6 +410,14 @@ export function open(opts) {
       used.push([X, Y, m]); tctx.globalAlpha = clamp((R - d) / 8, 0.25, 1);
       tctx.fillStyle = 'rgba(20,24,32,.66)'; tctx.beginPath(); tctx.roundRect(X - m, Y - 9, m * 2, 18, 6); tctx.fill(); tctx.fillStyle = '#fff'; tctx.fillText(s, X, Y);
       if (used.length >= 22) break;
+    }
+    tctx.font = '600 13px system-ui, sans-serif';
+    for (const [d, s] of far.sort((a, b) => a[0] - b[0]).slice(0, 8)) {
+      const x = s[0] - cam.x, z = s[1] - cam.y, y = Math.max(0, meshH(s[0], s[1])) + 7 + d * 0.02 - cam.h, a = x * cy + z * sy, f = x * sy - z * cy, depth = f * cp + y * sp; if (depth < 2) continue;
+      const X = w / 2 + a / depth * k, Y = h / 2 - (y * cp - f * sp) / depth * k, t = `${s[3]} · ${Math.round(d / 5) * 5} m`, m = tctx.measureText(t).width / 2 + 8;
+      if (X + m < 0 || X - m > w || Y < 10 || Y > h - 10 || used.some(u => Math.abs(u[0] - X) < u[2] + m && Math.abs(u[1] - Y) < 22)) continue;
+      used.push([X, Y, m]); tctx.globalAlpha = clamp((450 - d) / 120, 0.3, 1);
+      tctx.fillStyle = 'rgba(214,92,30,.86)'; tctx.beginPath(); tctx.roundRect(X - m, Y - 11, m * 2, 22, 7); tctx.fill(); tctx.fillStyle = '#fff'; tctx.fillText(t, X, Y);
     }
     tctx.globalAlpha = 1;
   }
@@ -416,6 +436,8 @@ export function open(opts) {
       const t = tiles.get(i + '/' + j); if (!t) continue;
       mctx.drawImage(t, S / 2 + (i * MTW - cam.x) * sc, S / 2 + (j * MTW - cam.y) * sc, MTW * sc + 0.5, MTW * sc + 0.5);
     }
+    mctx.strokeStyle = '#fff'; mctx.lineWidth = 1; mctx.fillStyle = '#d65c1e';      // camps and parties about here
+    for (const ch of chunks.values()) for (const s of ch.sites) { mctx.beginPath(); mctx.arc(S / 2 + (s[0] - cam.x) * sc, S / 2 + (s[1] - cam.y) * sc, 3, 0, 6.2832); mctx.fill(); mctx.stroke(); }
     const hx = S / 2 + (home.x - cam.x) * sc, hy = S / 2 + (home.y - cam.y) * sc;
     mctx.fillStyle = '#e53935'; mctx.beginPath(); mctx.arc(hx, hy, 3.5, 0, 6.2832); mctx.fill();
     const yaw = mode === 'car' ? car.yaw : cam.yaw, px = mode === 'car' ? S / 2 + (car.x - cam.x) * sc : S / 2, py = mode === 'car' ? S / 2 + (car.y - cam.y) * sc : S / 2;
@@ -442,7 +464,7 @@ export function open(opts) {
       $('svXYZ').textContent = `📍 x ${Math.round(cam.x)} · y ${Math.round(cam.y)} · z ${Math.round(mode === 'car' ? car.h : cam.h)} m`;
       $('svInfo').textContent = `ground ${Math.round(g)} m · ${mode}${mode !== 'car' ? ' · speed ' + moveSpeed.toFixed(1) + ' m/s' : ''} · chunks ${chunks.size} (${drawn} drawn${jobs.length ? ', ' + jobs.length + ' loading' : ''})`;
       $('svSpeed').textContent = mode === 'car' ? `🚗 ${Math.round(Math.abs(car.v) * 3.6)} km/h (${Math.abs(car.v).toFixed(1)} m/s) · cap ${Math.round(car.cap)} m/s (${Math.round(car.cap * 3.6)} km/h)` : '';
-      $('svRead').textContent = mode === 'car' ? '' : pick();
+      const [say, id] = (mode === 'car' ? '' : pick()).split('  #'), rd = $('svRead'); if (rd.dataset.k !== say + id) { rd.dataset.k = say + id; rd.textContent = say; if (id) { const c = document.createElement('code'); c.textContent = id; rd.append(c); } }
       drawMini();
     }
     if (now > flashT) $('svMsg').style.opacity = 0;
@@ -475,7 +497,7 @@ export function open(opts) {
     window.removeEventListener('blur', onBlur);
     window.removeEventListener('resize', onResize);
     document.removeEventListener('pointerlockchange', onLock);
-    canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove); canvas.removeEventListener('pointerup', onUp);
+    canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove); canvas.removeEventListener('pointerup', onUp); canvas.removeEventListener('pointerleave', onLeave);
     canvas.removeEventListener('wheel', onWheel); canvas.removeEventListener('webglcontextlost', onLost);
     for (const ch of chunks.values()) dropChunk(ch);
     things.clear(); chunks.clear(); jobs = []; keys.clear();

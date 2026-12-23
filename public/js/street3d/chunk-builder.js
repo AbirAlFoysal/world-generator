@@ -106,6 +106,8 @@ export function createChunkBuilder(world, R2D) {
     if (step <= 16 && marks.sites.length + marks.ports.length + marks.places.length) for (let k = 0; k < 4096; k++)      // no crops or wild trees there
       if (!out.occ[k] && marks.taken(X0 + (k % 64 + 0.5) * 8, Y0 + ((k >> 6) + 0.5) * 8)) out.occ[k] = 1;
     yield;
+    if (step === 8) for (const s of out.sites = world.gatherings(ci, cj)) occMark(out.occ, X0, Y0, s[0], s[1], s[2] * 0.8);      // no tree in the middle of a camp
+    yield;
     yield* landmarks.build(out, X0, Y0, step, marks, cities);
     if (step === 8) lamps.roads(out, X0, Y0, marks);
     if (step <= 16) yield* paths.country(out, X0, Y0, step, marks);
