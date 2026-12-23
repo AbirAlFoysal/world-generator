@@ -113,14 +113,55 @@ export function straighten(P, tol) {
   }
   return out;
 }
-// move every edge inwards by its own distance d(cls); null when nothing sensible is left
+// move every edge inwards by its own distance d(cls); null when nothing sensible is left.
+// Where a street stops inside the land (the next edge's class has tip = that street) it is closed off: by half a turning
+// circle (cls.bulb) or, where that does not fit, square across. Round a hub (cls.hub) the corner becomes the arc of its circle.
 export function inset(P, d) {
+  return insetAs(P, d, 2) || insetAs(P, d, 1) || insetAs(P, d, 0) || insetAs(P, d, 0, true);
+}
+// a polygon that crosses itself (a thin block pinched between two streets): its largest simple part
+function mainPart(V, depth = 0) {
+  const n = V.length;
+  if (n < 3 || depth > 12) return null;
+  for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) {
+    if (i === 0 && j === n - 1) continue;
+    const h = cross(V[i], V[i + 1], V[j], V[(j + 1) % n]);
+    if (!h) continue;
+    const x = V[i][0] + (V[i + 1][0] - V[i][0]) * h[0], y = V[i][1] + (V[i + 1][1] - V[i][1]) * h[0];
+    const a = mainPart(tidy([[x, y, V[j][2]], ...V.slice(j + 1), ...V.slice(0, i + 1)]), depth + 1), b = mainPart(tidy([[x, y, V[i][2]], ...V.slice(i + 1, j + 1)]), depth + 1);
+    return !a || (b && area(b) > area(a)) ? b : a;
+  }
+  return area(V) > 1 ? V : null;
+}
+// the edges along a circle round T, clockwise from angle a0 to a1 (the land lies on the left of the way round)
+function arcEdges(E, T, r, a0, a1, cls) {
+  let sweep = a0 - a1; while (sweep < 0) sweep += Math.PI * 2; while (sweep >= Math.PI * 2) sweep -= Math.PI * 2;
+  const n = Math.max(2, Math.ceil(sweep / 0.42));
+  for (let k = 0; k < n; k++) {
+    const s = a0 - sweep * k / n, t = a0 - sweep * (k + 1) / n;
+    const x = T[0] + Math.cos(s) * r, y = T[1] + Math.sin(s) * r, dx = T[0] + Math.cos(t) * r - x, dy = T[1] + Math.sin(t) * r - y, l = Math.hypot(dx, dy) || 1;
+    E.push({ x, y, ux: dx / l, uy: dy / l, cls });
+  }
+}
+// ends: 2 round street ends, 1 square ones, 0 none; part: the largest part will do
+function insetAs(P, d, ends, part = false) {
   let E = [];
+  const S = [];
   for (let i = 0; i < P.length; i++) {
     const a = P[i], b = P[(i + 1) % P.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (l < 0.05) continue;
-    const ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l, k = d(a[2]);
-    E.push({ x: a[0] - uy * k, y: a[1] + ux * k, ux, uy, cls: a[2] });
+    if (l >= 0.05) S.push({ a, ux: (b[0] - a[0]) / l, uy: (b[1] - a[1]) / l, k: d(a[2]), cls: a[2] });
+  }
+  for (let i = 0; i < S.length; i++) {
+    const e = S[(i + S.length - 1) % S.length], f = S[i], T = f.a, stops = f.cls.tip === e.cls, starts = e.cls.tip === f.cls, hub = f.cls.hub;
+    const st = stops ? e : f, r = st.cls.bulb || 0, none = { w: 0, id: -1 };
+    if (stops || starts) {
+      const dir = Math.atan2(st.uy, st.ux), g = r > st.k ? Math.asin(st.k / r) : 0;
+      if (ends === 2 && g) arcEdges(E, T, r, stops ? dir + Math.PI - g : Math.atan2(-e.uy, -e.ux), stops ? Math.atan2(f.uy, f.ux) : dir + g, none);
+      else if (ends) { const q = stops ? 1 : -1, x = st.uy * q, y = -st.ux * q; E.push({ x: T[0], y: T[1], ux: x, uy: y, cls: none }); }
+    } else if (hub && hub === e.cls.hub && Math.hypot(T[0] - hub.x, T[1] - hub.y) < 0.1 && hub.r > Math.max(e.k, f.k)) {
+      if (ends === 2) arcEdges(E, T, hub.r, Math.atan2(-e.uy, -e.ux) - Math.asin(e.k / hub.r), Math.atan2(f.uy, f.ux) + Math.asin(f.k / hub.r), none);
+    }
+    E.push({ x: T[0] - f.uy * f.k, y: T[1] + f.ux * f.k, ux: f.ux, uy: f.uy, cls: f.cls });
   }
   while (E.length >= 3) {
     const n = E.length, V = [];
@@ -133,7 +174,7 @@ export function inset(P, d) {
     // an edge that has turned round has shrunk to nothing: remove the worst one and try again
     let worst = -1, wv = -1e-6;
     for (let i = 0; i < n; i++) { const a = V[i], b = V[(i + 1) % n], v = (b[0] - a[0]) * E[i].ux + (b[1] - a[1]) * E[i].uy; if (v < wv) { wv = v; worst = i; } }
-    if (worst < 0) { const R = tidy(V); return R.length >= 3 && area(R) > 1 && isSimple(R) ? R : null; }
+    if (worst < 0) { const R = part ? mainPart(tidy(V)) : tidy(V); return R && R.length >= 3 && area(R) > 1 && isSimple(R) ? R : null; }
     E.splice(worst, 1);
   }
   return null;

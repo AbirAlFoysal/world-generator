@@ -8,7 +8,9 @@
 //
 // An engine gets one polygon (a street cell inside its main roads) and returns { blocks, circles, greens }.
 // blocks: polygons up to the street centre lines; the class of an edge is { w: half width of that street, id: its number },
-// w = 0 with no id for a line between neighbours that is not a street. circles: { x, y, r, kind } turning circles, roundabouts.
+// w = 0 with no id for a line between neighbours that is not a street (tip: the street that stops where the line begins).
+// A street class may carry bulb (radius of the turning circle at its end) and hub (the roundabout it starts from); inset() in
+// geom.js shapes the blocks round both. circles: { x, y, r, kind: 'round' } the roundabouts.
 // Pure functions of (polygon, random numbers).
 
 import { area, centroid, chord, cutPath, inside, isSimple, orientedBox, tidy } from './geom.js';
@@ -21,35 +23,52 @@ class Layout {
   constructor(r) { this.r = r; this.blocks = []; this.circles = []; this.greens = []; this.ids = 0; }
   street(w) { return { w, id: ++this.ids }; }
   // cut P by a street through (x, y) along (dx, dy).
-  // o: { w, bend (sideways swing as a share of its length), smooth (a curve instead of kinks), dead (0..1: where it stops), bulb }
+  // o: { w, bend (sideways swing as a share of its length), smooth (a curve instead of kinks), dead (stops inside the land),
+  //      bulb (radius of the turning circle where it stops) }
+  // Every street starts at another street. Where its far end would meet only a line between neighbours it stops short of it.
   cut(P, x, y, dx, dy, o) {
     const h = chord(P, x, y, dx, dy);
     if (!h) return null;
-    const r = this.r, st = this.street(o.w);
-    const flip = r() < 0.5, [A, B] = flip ? [h[1], h[0]] : h, L = Math.hypot(B.x - A.x, B.y - A.y);
+    const r = this.r, st = this.street(o.w), street = q => P[q.i][2].w > 0 || P[q.i][2].main;
+    let flip = r() < 0.5;
+    const s0 = street(h[0]), s1 = street(h[1]);
+    if (!s0 && !s1) return null;
+    if (s0 !== s1) flip = !s0;
+    const [A, B] = flip ? [h[1], h[0]] : h, L = Math.hypot(B.x - A.x, B.y - A.y);
     if (L < 8) return null;
     const ux = (B.x - A.x) / L, uy = (B.y - A.y) / L;
-    const dead = o.dead && L > 50 ? 0.5 + r() * 0.28 : 0;
+    if (s0 !== s1 && L < 70) return null;
+    const dead = (o.dead || s0 !== s1) && L >= 70 ? Math.min(0.5 + r() * 0.28, 1 - 26 / L) : 0;
+    // street ends already on the outline: keep clear of their turning circles
+    const ends = [];
+    P.forEach((v, i) => { const e = P[(i + P.length - 1) % P.length][2], f = v[2]; if (f.tip === e || e.tip === f) ends.push([v, (f.tip === e ? e : f)]); });
+    const party = dead ? { ...PARTY, tip: st } : null;
     let sw = (r() - 0.5) * 2 * (o.bend || 0);
-    for (let tries = 0; tries < 3; tries++, sw *= 0.4) {
-      const mids = [], cls = [], n = o.smooth ? Math.max(3, Math.min(9, Math.round(L / 28))) : sw || dead ? 3 : 1;
+    for (let tries = 0; tries < 4; tries++, sw *= tries < 3 ? 0.4 : 0) {
+      const mids = [], cls = [], n = tries === 3 ? (dead ? 2 : 1) : o.smooth ? Math.max(3, Math.min(9, Math.round(L / 28))) : sw || dead ? 3 : 1;
       const ts = []; for (let k = 1; k < n; k++) ts.push(o.smooth ? k / n : k / n + (r() - 0.5) * 0.14);
       if (dead) { let k = 0; for (let q = 1; q < ts.length; q++) if (Math.abs(ts[q] - dead) < Math.abs(ts[k] - dead)) k = q; ts[k] = dead; }
-      let end = null, live = true;
+      let end = null;
       cls.push(st);
       for (const t of ts) {
         const s = (o.smooth ? Math.sin(Math.PI * t) : (1 - Math.abs(2 * t - 1)) + (r() - 0.5) * 0.7) * sw * L;
         const p = [A.x + ux * L * t - uy * s, A.y + uy * L * t + ux * s];
         mids.push(p);
-        if (dead && t === dead) { live = false; end = p; }
-        cls.push(live ? st : PARTY);
+        if (dead && t === dead) end = p;
+        cls.push(end ? party : st);
       }
+      const way = [[A.x, A.y], ...mids, [B.x, B.y]];
+      if (ends.some(([v, q]) => way.some((p, k) => k && segDist(v[0], v[1], way[k - 1], p) < (q.bulb || q.w) + o.w + 7))) continue;
       const R = cutPath(P, A, B, mids, cls);
       if (!R) continue;
-      if (end && o.bulb) this.circles.push({ x: end[0], y: end[1], r: o.bulb, kind: 'turn' });
+      if (end) {      // a turning circle as large as there is room for
+        let room = 1e9; for (let i = 0; i < P.length; i++) room = Math.min(room, segDist(end[0], end[1], P[i], P[(i + 1) % P.length]) - P[i][2].w);
+        const q = Math.min(o.bulb || 0, room - 7);
+        if (q > o.w * 1.35) st.bulb = q;
+      }
       return R;
     }
-    return cutPath(P, A, B, [], [st]);
+    return null;
   }
 }
 
@@ -76,7 +95,7 @@ function subdivide(L, P, o, lvl = 0) {
 
 const ENGINES = {
   lanes(L, P, k) {
-    subdivide(L, P, { min: 2600 * k, max: 7200 * k, w: 2.6, wide: 4.6, thin: 34, uneven: 0.42, skew: 0.42, bend: 0.13, dead: 0.45, smooth: false });
+    subdivide(L, P, { min: 2600 * k, max: 7200 * k, w: 2.6, wide: 4.6, thin: 34, uneven: 0.42, skew: 0.42, bend: 0.13, dead: 0.3, smooth: false, bulb: 6 });
   },
   planned(L, P, k, o) {
     const r = L.r, box = orientedBox(P);
@@ -148,8 +167,12 @@ const ENGINES = {
     }
     const W = wedges(L, P, O, dirs);
     if (!W) { ENGINES.lanes(L, P, k); return; }
-    if (r() < 0.6 || (o && o.grand)) L.circles.push({ x: O[0], y: O[1], r: 24 + r() * 12, kind: 'round' });
-    for (const Q of W) subdivide(L, Q, { min: 4200 * k, max: 10500 * k, w: 4.4, wide: 5.4, thin: 42, uneven: 0.36, skew: 0.24, bend: 0.03, dead: 0.06, smooth: false });
+    if (r() < 0.6 || (o && o.grand)) {
+      const hub = { x: O[0], y: O[1], r: 24 + r() * 12, kind: 'round' };
+      L.circles.push(hub);
+      for (const Q of W) Q[0][2].hub = hub;
+    }
+    for (const Q of W) subdivide(L, Q, { min: 4200 * k, max: 10500 * k, w: 4.4, wide: 5.4, thin: 42, uneven: 0.36, skew: 0.24, bend: 0.03, dead: 0.06, smooth: false, bulb: 8 });
   },
   closes(L, P, k) {
     subdivide(L, P, { min: 10000 * k, max: 23000 * k, w: 4.2, wide: 5, thin: 66, uneven: 0.24, skew: 0.3, bend: 0.19, dead: 0.7, smooth: true, bulb: 12 });

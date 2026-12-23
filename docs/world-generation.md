@@ -105,6 +105,8 @@ The engines are in `public/js/world/streets/engines.js`. Each neighbourhood take
 
 An engine makes polygons. Buildings need straight walls, so straight plot areas are cut from each polygon along its streets (`streets/plots.js`). Each plot area is an ordinary block with its own angle, which is why floor plans, fences and addresses work the same everywhere.
 
+Every street starts at another street and either joins one at its far end or is properly closed: with a turning circle where there is room, square across where there is not. A street never ends at the line between two neighbours' plots. The ends are part of the block polygons (`inset` in `streets/geom.js`), so the map, the 3D view and the plots all follow the same shape.
+
 ## Dependencies
 
 A change flows downwards: the higher the step, the more of the world it moves. An arrow means "is needed by".

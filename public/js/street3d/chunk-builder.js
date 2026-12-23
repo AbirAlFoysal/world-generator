@@ -602,13 +602,35 @@ export function createChunkBuilder(world, R2D) {
     for (const v of G) out.surf.push(v[0], v[2], 9, v[1]);
   }
 
+  // a simple polygon [[x, y]] as convex pieces: itself, or triangles when some corner turns inwards (round a turning circle)
+  function convexParts(K) {
+    const turn = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]), bent = V => V.some((v, i) => turn(V[(i + V.length - 1) % V.length], v, V[(i + 1) % V.length]) < -1e-6);
+    let A = 0; for (let i = 1; i + 1 < K.length; i++) A += turn(K[0], K[i], K[i + 1]);
+    const V = A < 0 ? K.slice().reverse() : K.slice(), out = [];
+    while (V.length > 3 && bent(V)) {
+      const n = V.length;
+      let ear = -1, best = -1;      // the plumpest ear: long thin triangles cost more tiles
+      for (let i = 0; i < n; i++) {
+        const a = V[(i + n - 1) % n], b = V[i], c = V[(i + 1) % n], t = turn(a, b, c);
+        if (t < 0 || V.some(p => p !== a && p !== b && p !== c && turn(a, b, p) >= 0 && turn(b, c, p) >= 0 && turn(c, a, p) >= 0)) continue;
+        const q = t / ((c[0] - a[0]) ** 2 + (c[1] - a[1]) ** 2 + 1); if (q > best) { best = q; ear = i; }
+      }
+      if (ear < 0) break;
+      const T = [V[(ear + n - 1) % n], V[ear], V[(ear + 1) % n]];
+      if (turn(...T) > 1e-6) out.push(T);
+      V.splice(ear, 1);
+    }
+    out.push(V);
+    return out;
+  }
   // the ground of irregular blocks: every polygon laid on the street surface, a low kerb above it (yards, gardens, pavements,
   // and the greens in the middle of roundabouts). Clipped to the surface's own triangles, so it follows the slopes exactly.
   function blockPads(out, X0, Y0, c, cl, sg) {
     const F = out.flat, { nx, ny, G } = sg, W1 = nx + 1, net = cl.net, lift = 0.11, ox = c.x, oy = c.y;
-    const pads = net.polys.map(b => [b.K, mix(hex(BLOCK[b.type] || (SW.FAC[b.type] && SW.FAC[b.type].ground) || BLOCK.res), [184, 180, 172], /park|cemetery|vacant|suburb/.test(b.type) ? 0 : 0.25)]);
+    let pads = net.polys.map(b => [b.K, mix(hex(BLOCK[b.type] || (SW.FAC[b.type] && SW.FAC[b.type].ground) || BLOCK.res), [184, 180, 172], /park|cemetery|vacant|suburb/.test(b.type) ? 0 : 0.25)]);
     for (const K of net.open) pads.push([K, cl.nearRiver ? OPENRIVER : RAILLAND]);
     for (const o of net.circles) if (o.kind === 'round') pads.push([Array.from({ length: 14 }, (_, k) => [o.x + Math.cos(k / 14 * 6.2832) * o.r * 0.5, o.y + Math.sin(k / 14 * 6.2832) * o.r * 0.5]), hex(BLOCK.park)]);
+    pads = pads.flatMap(([K, col]) => convexParts(K).map(T => [T, col]));
     const boxes = pads.map(([K]) => { let a = 1e9, b = 1e9, d = -1e9, e = -1e9; for (const q of K) { a = Math.min(a, q[0]); b = Math.min(b, q[1]); d = Math.max(d, q[0]); e = Math.max(e, q[1]); } return [a, b, d, e]; });
     for (let b = 0; b < ny; b++) for (let a = 0; a < nx; a++) {
       const iA = b * W1 + a, Q = [G[iA], G[iA + 1], G[iA + W1 + 1], G[iA + W1]].map(v => [v[0] - ox, v[2] - oy, v[1]]);
