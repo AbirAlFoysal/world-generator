@@ -61,7 +61,7 @@ export function details() {
       const { c, cl } = P, bl = world.blocks(c, cl);
       const t = {}; for (const b of bl) { const n = world.blockName(c, b) || (BLOCK_DESC[b.type] || b.type).split(' – ')[0]; t[n] = (t[n] || 0) + 1; }
       return list('Blocks along this street (this side)', Object.entries(t).map(([n, k]) => li(k + ' ×', n)))
-        + list('Street furniture', [li('', 'pavements both sides, street lights every ≈ 30 m, drains, bus stops on main roads, trees on wider streets')]);
+        + list('Street furniture', [li('', 'pavements both sides, street lights every ≈ 60 m, drains, bus stops on main roads, trees on wider streets')]);
     }
     case 'city': {
       const { c } = P, ds = world.districts(c);

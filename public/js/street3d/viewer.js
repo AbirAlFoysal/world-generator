@@ -6,6 +6,7 @@ import { KIND, ROAD } from './palette.js';
 import { M4 } from './gl/matrix.js';
 import { MB } from './gl/mesh-builder.js';
 import { FS, SKY_FS, SKY_VS, VS } from './gl/shaders.js';
+import { createPropTiles, variantOf } from './props.js';
 
 // ------------------------------------------------------------------ the viewer
 export let active = null;
@@ -17,12 +18,12 @@ export function open(opts) {
   root.id = 'sv3d';
   root.innerHTML = `
     <canvas id="sv3dCanvas" tabindex="0"></canvas>
-    <div class="sv-ret"></div><div class="sv-read" id="svRead"></div>
-    <div class="sv-hud"><b id="svName">Street View</b><span id="svInfo"></span><span id="svSpeed"></span></div>
+    <canvas id="svLabels"></canvas><div class="sv-ret"></div><div class="sv-read" id="svRead"></div>
+    <div class="sv-hud"><b id="svName">Street View</b><span id="svXYZ"></span><span id="svInfo"></span><span id="svSpeed"></span></div>
     <div class="sv-bar">
       <button data-m="walk" class="on" title="Walk (F toggles walk/fly)">🚶 Walk</button><button data-m="fly" title="Fly (F)">🕊 Fly</button><button data-m="car" title="Drive">🚗 Car</button>
       <span class="sv-sep"></span>
-      <button id="svReset" title="Back to the drop point (H)">⟲ Reset</button><button id="svMini" title="Minimap">🗺 Map</button><button id="svExit" title="Exit (Esc)">✕ Exit 3D</button>
+      <button id="svReset" title="Back to the drop point (H)">⟲ Reset</button><button id="svMini" title="Minimap">🗺 Map</button><button id="svTags" class="on" title="Names of the things around you (L)">🏷 Labels</button><button id="svExit" title="Exit (Esc)">✕ Exit 3D</button>
     </div>
     <div class="sv-help" id="svHelp"></div>
     <canvas id="svMap" width="200" height="200"></canvas>
@@ -53,6 +54,8 @@ export function open(opts) {
 
   const { meshH, buildChunk, cityList, box } = createChunkBuilder(world, R2D);
 
+  const things = createPropTiles({ upload, free: freeMesh });      // benches, bins, garden sheds, parked cars...
+
   // ---------------------------------------------------------------- chunks
   const chunks = new Map();      // key -> { ci, cj, step, meshes:{terrain, flat, obj}, blds:[], surf:[], occ }
   let jobs = [];                 // { key, ci, cj, step, gen, d }
@@ -72,7 +75,7 @@ export function open(opts) {
       if (d > R_VIEW) continue;
       want.set(ci + ',' + cj, { ci, cj, step: lodFor(Math.hypot(d, alt * 0.6)), d });
     }
-    for (const [k, ch] of chunks) if (!want.has(k)) { dropChunk(ch); chunks.delete(k); }
+    for (const [k, ch] of chunks) if (!want.has(k)) { dropChunk(ch); things.drop(k); chunks.delete(k); }
     jobs = jobs.filter(j => { const w = want.get(j.key); return w && w.step === j.step; });
     for (const [k, w] of want) {
       const ch = chunks.get(k);
@@ -98,8 +101,9 @@ export function open(opts) {
       if (old) dropChunk(old);
       const sb = new Map();   // 32 m buckets over the surface points
       for (let q = 0; q < o.surf.length; q += 4) { const key = Math.floor(o.surf[q] / 32) * 1e6 + Math.floor(o.surf[q + 1] / 32); let a = sb.get(key); if (!a) sb.set(key, a = []); a.push(q); }
+      things.set(j.key, o.props);
       if (opts.debug) o.flat.keep = true;
-      chunks.set(j.key, { dbgFlat: opts.debug ? o.flat : null, ci: j.ci, cj: j.cj, step: j.step, meshes: { terrain: upload(o.terrain), flat: upload(o.flat), obj: upload(o.obj) }, blds: o.blds, surf: o.surf, sb, minH: o.minH, maxH: o.maxH });
+      chunks.set(j.key, { dbgFlat: opts.debug ? o.flat : null, ci: j.ci, cj: j.cj, step: j.step, sites: o.sites || [], meshes: { terrain: upload(o.terrain), flat: upload(o.flat), obj: upload(o.obj) }, blds: o.blds, surf: o.surf, sb, minH: o.minH, maxH: o.maxH });
     }
   }
 
@@ -113,15 +117,23 @@ export function open(opts) {
       const S = ch.surf;
       for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
         const a = ch.sb.get((bi + di) * 1e6 + bj + dj); if (!a) continue;
-        for (const k of a) { const dx = S[k] - x, dy = S[k + 1] - y, r = S[k + 2]; if (dx * dx + dy * dy < r * r && S[k + 3] > g - 0.2 && S[k + 3] < g + 8) h = Math.max(h, S[k + 3]); }
+        for (const k of a) { const dx = S[k] - x, dy = S[k + 1] - y, r = S[k + 2]; if (dx * dx + dy * dy < r * r && S[k + 3] > g - 0.2 && S[k + 3] < Math.max(g, 0) + 8) h = Math.max(h, S[k + 3]); }
       }
     }
     return h;
   }
   const inBld = (b, x, y, m) => { const dx = x - b.x, dy = y - b.y, u = dx * b.ux + dy * b.uy, v = -dx * b.uy + dy * b.ux; return Math.abs(u) < b.ha + m && Math.abs(v) < b.hc + m; };
-  function blocked(x, y, h, m) { for (const ch of nearChunks(x, y, 60)) for (const b of ch.blds) if (h < b.y1 && h > b.y0 - 3 && inBld(b, x, y, m)) return b; return null; }
-  function pick() {   // the building under the reticle
-    const fx = Math.sin(cam.yaw) * Math.cos(cam.pitch), fy = Math.sin(cam.pitch), fz = -Math.cos(cam.yaw) * Math.cos(cam.pitch);
+  function blocked(x, y, h, m) { for (const ch of nearChunks(x, y, 60)) for (const b of ch.blds) if (h < b.y1 && h > b.y0 - 3 && inBld(b, x, y, m)) return b; return bump(x, y, h, m); }
+  // small things stop you too, unless you already stand in one
+  const bump = (x, y, h, m) => { const p = things.solidAt(x, y, h, m), a = mode === 'car' ? car : cam; return p && !things.solidAt(a.x, a.y, h, m) ? p : null; };
+  // the thing under the mouse, or under the cross when the mouse steers; its variant id comes with it
+  function ray() {
+    const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch); if (!mouse || locked) return [sy * cp, sp, -cy * cp];
+    const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1, t = Math.tan(FOV / 2), a = (mouse.x / w * 2 - 1) * t * w / h, b = (1 - mouse.y / h * 2) * t, v = [sy * cp + a * cy - b * sy * sp, sp + b * cp, -cy * cp + a * sy + b * cy * sp], l = Math.hypot(...v);
+    return v.map(q => q / l);
+  }
+  function pick() {
+    const [fx, fy, fz] = ray();
     let best = null, bt = 600;
     for (const ch of nearChunks(cam.x, cam.y, 600)) for (const b of ch.blds) {
       const ox = cam.x - b.x, oy = cam.y - b.y;
@@ -136,6 +148,7 @@ export function open(opts) {
       }
       if (t0 <= t1 && t0 < bt) { bt = t0; best = b; }
     }
+    const it = things.pick(cam.x, cam.y, cam.h, fx, fy, fz, Math.min(bt, 150)); if (it) { const v = variantOf(it.p); return `${v.name} · ${Math.round(it.t)} m away  #${v.id}`; }
     return best ? `${best.label} · ${Math.round(bt)} m away` : '';
   }
 
@@ -188,8 +201,8 @@ export function open(opts) {
 
   // ---------------------------------------------------------------- input
   const keys = new Set();
-  let drag = null, locked = false, mapOn = true, closed = false;
-  const HANDLED = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'Space', 'KeyE', 'KeyC', 'KeyQ', 'KeyF', 'KeyH', 'Numpad8', 'Numpad2', 'Escape']);
+  let drag = null, mouse = null, locked = false, mapOn = true, tags = opts.labels !== false, closed = false;
+  const HANDLED = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'Space', 'KeyE', 'KeyC', 'KeyQ', 'KeyF', 'KeyH', 'KeyL', 'Numpad8', 'Numpad2', 'Escape']);
   const onKeyDown = e => {
     if (closed) return;
     e.stopPropagation();
@@ -199,6 +212,7 @@ export function open(opts) {
     keys.add(e.code);
     if (e.code === 'KeyF') setMode(mode === 'fly' ? 'walk' : 'fly');
     if (e.code === 'KeyH') goHome(false);
+    if (e.code === 'KeyL') setTags(!tags);
     if (e.code === 'Numpad8') { car.cap += 10; flash(`Car speed cap ${car.cap} m/s (${Math.round(car.cap * 3.6)} km/h)`); }
     if (e.code === 'Numpad2') { car.cap = Math.max(moveSpeed, car.cap - 10); flash(`Car speed cap ${Math.round(car.cap)} m/s (${Math.round(car.cap * 3.6)} km/h)`); }
   };
@@ -208,6 +222,7 @@ export function open(opts) {
   const onDown = e => { if (e.button !== 0) return; drag = { x: e.clientX, y: e.clientY, moved: 0 }; canvas.setPointerCapture(e.pointerId); };
   const onMove = e => {
     if (locked) { look(e.movementX, e.movementY); return; }
+    const box = canvas.getBoundingClientRect(); mouse = { x: e.clientX - box.left, y: e.clientY - box.top }; placeRead();
     if (!drag) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
     look(dx, dy);
@@ -216,7 +231,10 @@ export function open(opts) {
     if (drag && drag.moved < 4 && canvas.requestPointerLock) { try { canvas.requestPointerLock(); } catch (er) { /* not allowed */ } }
     drag = null;
   };
-  const onLock = () => { locked = document.pointerLockElement === canvas; };
+  const onLeave = () => { mouse = null; placeRead(); };
+  // the text goes with the mouse, or sits below the cross
+  const placeRead = () => { const r = $('svRead'), m = !locked && mouse; r.classList.toggle('at', !!m); r.style.left = m ? clamp(m.x, 130, Math.max(130, canvas.clientWidth - 130)) + 'px' : ''; r.style.top = m ? m.y + 20 + 'px' : ''; };
+  const onLock = () => { locked = document.pointerLockElement === canvas; placeRead(); };
   const onWheel = e => { e.preventDefault(); moveSpeed = clamp(moveSpeed * (e.deltaY > 0 ? 1 / 1.2 : 1.2), 1, 400); flash(`Movement speed ${moveSpeed.toFixed(1)} m/s (sprint ${(moveSpeed * SPRINT).toFixed(0)} m/s)`); };
   const onResize = () => resize();
   const onLost = e => { e.preventDefault(); msg('The graphics context was lost — leaving Street View.'); setTimeout(close, 1200); };
@@ -227,6 +245,7 @@ export function open(opts) {
   canvas.addEventListener('pointerdown', onDown);
   canvas.addEventListener('pointermove', onMove);
   canvas.addEventListener('pointerup', onUp);
+  canvas.addEventListener('pointerleave', onLeave);
   canvas.addEventListener('wheel', onWheel, { passive: false });
   canvas.addEventListener('webglcontextlost', onLost);
   window.addEventListener('resize', onResize);
@@ -235,11 +254,14 @@ export function open(opts) {
   $('svExit').addEventListener('click', () => close());
   $('svMini').addEventListener('click', () => { mapOn = !mapOn; $('svMap').style.display = mapOn ? '' : 'none'; });
 
+  const setTags = on => { tags = on; $('svTags').classList.toggle('on', on); };
+  $('svTags').addEventListener('click', () => setTags(!tags));
+
   let flashT = 0;
   const flash = s => { $('svMsg').textContent = s; $('svMsg').style.opacity = 1; flashT = performance.now() + 1800; };
   const msg = s => { $('svMsg').textContent = s; $('svMsg').style.opacity = 1; flashT = 1e18; };
   const HELP = {
-    walk: 'W A S D / arrows move · drag or click to look · Shift sprint · Space/E rise · C/Q lower · wheel speed · F fly · H home · Esc exit',
+    walk: 'W A S D / arrows move · drag or click to look · Shift sprint · Space/E rise · C/Q lower · wheel speed · F fly · L labels · H home · Esc exit',
     fly: 'W A S D fly where you look · Space/E up · C/Q down · Shift fast · wheel speed · F walk · H home · Esc exit',
     car: 'W drive · S brake / reverse · A D steer · Shift accelerate to the cap · Numpad 8 / 2 cap ±10 m/s · H home · Esc exit',
   };
@@ -313,18 +335,19 @@ export function open(opts) {
   }
 
   // ---------------------------------------------------------------- render
-  let W = 1, H = 1;
+  let W = 1, H = 1; const tagCv = $('svLabels'), tctx = tagCv.getContext('2d'), FOV = 1.15;
   function resize() {
     const r = root.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     const sc = Math.min(dpr, Math.sqrt(2.4e6 / Math.max(1, r.width * r.height)));   // cap the backing resolution
     W = Math.max(1, Math.round(r.width * sc)); H = Math.max(1, Math.round(r.height * sc));
     canvas.width = W; canvas.height = H;
+    tagCv.width = Math.round(r.width); tagCv.height = Math.round(r.height);
   }
   resize();
   function draw() {
     gl.viewport(0, 0, W, H);
     gl.clearColor(FOG[0], FOG[1], FOG[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const fov = 1.15, alt = Math.max(1, cam.h - meshH(cam.x, cam.y, 16)), near = clamp(alt * 0.004, 0.3, 6);
+    const fov = FOV, alt = Math.max(1, cam.h - meshH(cam.x, cam.y, 16)), near = clamp(alt * 0.004, 0.3, 6);
     // sky
     gl.disable(gl.DEPTH_TEST); gl.useProgram(sky.p);
     gl.bindBuffer(gl.ARRAY_BUFFER, skyBuf); gl.enableVertexAttribArray(skyA); gl.vertexAttribPointer(skyA, 2, gl.FLOAT, false, 0, 0);
@@ -357,11 +380,46 @@ export function open(opts) {
       if (m.obj) { bind(m.obj); gl.drawArrays(gl.TRIANGLES, 0, m.obj.n); }
       drawn++;
     }
+    for (const t of things.tiles) {
+      if (!t.mesh) continue; const tx = t.x0 + 32 - cam.x, ty = t.y0 + 32 - cam.y; if (tx * fx + ty * fy < -60 && cam.pitch > -0.9) continue;
+      gl.uniformMatrix4fv(U.model, false, M4.model(t.x0 - cam.x, -cam.h, t.y0 - cam.y)); bind(t.mesh); gl.drawArrays(gl.TRIANGLES, 0, t.mesh.n);
+    }
     if (mode === 'car' && carMesh) {
       gl.uniformMatrix4fv(U.model, false, M4.model(car.x - cam.x, car.h - cam.h, car.y - cam.y, -car.yaw, car.pitch));
       bind(carMesh); gl.drawArrays(gl.TRIANGLES, 0, carMesh.n);
     }
     return drawn;
+  }
+
+  // the names of the things nearby, written above them; the nearest first, none on top of another
+  let tagged = false;
+  function drawTags() {
+    if (!tags) { if (tagged) tctx.clearRect(0, 0, tagCv.width, tagCv.height); tagged = false; return; }
+    const w = tagCv.width, h = tagCv.height, R = 24, far = [], L = [], cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), k = h / 2 / Math.tan(FOV / 2), used = [];
+    tctx.clearRect(0, 0, w, h); tagged = true;
+    things.around(cam.x, cam.y, R, (p, it) => { const d = Math.hypot(p[1] - cam.x, p[2] - cam.y); if (d < R && d > 0.8) L.push([d, p, it]); });
+    L.sort((a, b) => a[0] - b[0]);
+    for (const ch of chunks.values()) for (const s of ch.sites) { const d = Math.hypot(s[0] - cam.x, s[1] - cam.y); if (d < 450 && d > 6) far.push([d, s]); }      // camps, parties: seen from further off
+    const walls = []; for (const ch of nearChunks(cam.x, cam.y, R + 60)) for (const b of ch.blds) if (b.ha > 1.5 && b.hc > 1.5 && Math.hypot(b.x - cam.x, b.y - cam.y) < R + b.ha + b.hc) walls.push(b);
+    const hidden = p => walls.some(b => { for (let f = 0.1; f < 0.95; f += 0.1) if (inBld(b, cam.x + (p[1] - cam.x) * f, cam.y + (p[2] - cam.y) * f, 0) && cam.h + (p[7] + 1 - cam.h) * f < b.y1) return true; return false; });      // behind a house
+    tctx.font = '12px system-ui, sans-serif'; tctx.textAlign = 'center'; tctx.textBaseline = 'middle';
+    for (const [d, p, it] of L) {
+      const x = p[1] - cam.x, z = p[2] - cam.y, y = p[7] + Math.min(it.h * p[5], 2.6) + 0.25 - cam.h, a = x * cy + z * sy, f = x * sy - z * cy, depth = f * cp + y * sp; if (depth < 0.6) continue;
+      const X = w / 2 + a / depth * k, Y = h / 2 - (y * cp - f * sp) / depth * k, s = variantOf(p).name, m = tctx.measureText(s).width / 2 + 6;
+      if (X + m < 0 || X - m > w || Y < 8 || Y > h - 8 || used.some(u => Math.abs(u[0] - X) < u[2] + m && Math.abs(u[1] - Y) < 19) || hidden(p)) continue;
+      used.push([X, Y, m]); tctx.globalAlpha = clamp((R - d) / 8, 0.25, 1);
+      tctx.fillStyle = 'rgba(20,24,32,.66)'; tctx.beginPath(); tctx.roundRect(X - m, Y - 9, m * 2, 18, 6); tctx.fill(); tctx.fillStyle = '#fff'; tctx.fillText(s, X, Y);
+      if (used.length >= 22) break;
+    }
+    tctx.font = '600 13px system-ui, sans-serif';
+    for (const [d, s] of far.sort((a, b) => a[0] - b[0]).slice(0, 8)) {
+      const x = s[0] - cam.x, z = s[1] - cam.y, y = Math.max(0, meshH(s[0], s[1])) + 7 + d * 0.02 - cam.h, a = x * cy + z * sy, f = x * sy - z * cy, depth = f * cp + y * sp; if (depth < 2) continue;
+      const X = w / 2 + a / depth * k, Y = h / 2 - (y * cp - f * sp) / depth * k, t = `${s[3]} · ${Math.round(d / 5) * 5} m`, m = tctx.measureText(t).width / 2 + 8;
+      if (X + m < 0 || X - m > w || Y < 10 || Y > h - 10 || used.some(u => Math.abs(u[0] - X) < u[2] + m && Math.abs(u[1] - Y) < 22)) continue;
+      used.push([X, Y, m]); tctx.globalAlpha = clamp((450 - d) / 120, 0.3, 1);
+      tctx.fillStyle = 'rgba(214,92,30,.86)'; tctx.beginPath(); tctx.roundRect(X - m, Y - 11, m * 2, 22, 7); tctx.fill(); tctx.fillStyle = '#fff'; tctx.fillText(t, X, Y);
+    }
+    tctx.globalAlpha = 1;
   }
 
   // ---------------------------------------------------------------- minimap (2D atlas tiles, rendered on demand)
@@ -378,6 +436,8 @@ export function open(opts) {
       const t = tiles.get(i + '/' + j); if (!t) continue;
       mctx.drawImage(t, S / 2 + (i * MTW - cam.x) * sc, S / 2 + (j * MTW - cam.y) * sc, MTW * sc + 0.5, MTW * sc + 0.5);
     }
+    mctx.strokeStyle = '#fff'; mctx.lineWidth = 1; mctx.fillStyle = '#d65c1e';      // camps and parties about here
+    for (const ch of chunks.values()) for (const s of ch.sites) { mctx.beginPath(); mctx.arc(S / 2 + (s[0] - cam.x) * sc, S / 2 + (s[1] - cam.y) * sc, 3, 0, 6.2832); mctx.fill(); mctx.stroke(); }
     const hx = S / 2 + (home.x - cam.x) * sc, hy = S / 2 + (home.y - cam.y) * sc;
     mctx.fillStyle = '#e53935'; mctx.beginPath(); mctx.arc(hx, hy, 3.5, 0, 6.2832); mctx.fill();
     const yaw = mode === 'car' ? car.yaw : cam.yaw, px = mode === 'car' ? S / 2 + (car.x - cam.x) * sc : S / 2, py = mode === 'car' ? S / 2 + (car.y - cam.y) * sc : S / 2;
@@ -395,14 +455,16 @@ export function open(opts) {
     update(dt);
     if (Math.hypot(cam.x - lastPlan.x, cam.y - lastPlan.y) > 48 || Math.abs(cam.h - lastPlan.h) > 60 || now - lastPlan.t > 1500) planChunks();
     runJobs(jobs.length && chunks.size < 9 ? 30 : 9);
-    const drawn = draw();
+    things.update(cam.x, cam.y, Math.max(0, cam.h - meshH(cam.x, cam.y, 16)), now, jobs.length ? 5 : 8);
+    const drawn = draw(); drawTags();
     if (now > hudT) {
       hudT = now + 150;
       if (now > nameT) { nameT = now + 1500; place = placeName(cam.x, cam.y); $('svName').textContent = place; }
       const g = mode === 'car' ? car.h : surfaceH(cam.x, cam.y);
+      $('svXYZ').textContent = `📍 x ${Math.round(cam.x)} · y ${Math.round(cam.y)} · z ${Math.round(mode === 'car' ? car.h : cam.h)} m`;
       $('svInfo').textContent = `ground ${Math.round(g)} m · ${mode}${mode !== 'car' ? ' · speed ' + moveSpeed.toFixed(1) + ' m/s' : ''} · chunks ${chunks.size} (${drawn} drawn${jobs.length ? ', ' + jobs.length + ' loading' : ''})`;
       $('svSpeed').textContent = mode === 'car' ? `🚗 ${Math.round(Math.abs(car.v) * 3.6)} km/h (${Math.abs(car.v).toFixed(1)} m/s) · cap ${Math.round(car.cap)} m/s (${Math.round(car.cap * 3.6)} km/h)` : '';
-      $('svRead').textContent = mode === 'car' ? '' : pick();
+      const [say, id] = (mode === 'car' ? '' : pick()).split('  #'), rd = $('svRead'); if (rd.dataset.k !== say + id) { rd.dataset.k = say + id; rd.textContent = say; if (id) { const c = document.createElement('code'); c.textContent = id; rd.append(c); } }
       drawMini();
     }
     if (now > flashT) $('svMsg').style.opacity = 0;
@@ -435,10 +497,10 @@ export function open(opts) {
     window.removeEventListener('blur', onBlur);
     window.removeEventListener('resize', onResize);
     document.removeEventListener('pointerlockchange', onLock);
-    canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove); canvas.removeEventListener('pointerup', onUp);
+    canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove); canvas.removeEventListener('pointerup', onUp); canvas.removeEventListener('pointerleave', onLeave);
     canvas.removeEventListener('wheel', onWheel); canvas.removeEventListener('webglcontextlost', onLost);
     for (const ch of chunks.values()) dropChunk(ch);
-    chunks.clear(); jobs = []; keys.clear();
+    things.clear(); chunks.clear(); jobs = []; keys.clear();
     for (const b of buffers) gl.deleteBuffer(b);
     buffers.clear(); gl.deleteBuffer(skyBuf);
     for (const P of [prog, sky]) { for (const s of P.sh) gl.deleteShader(s); gl.deleteProgram(P.p); }
@@ -448,7 +510,7 @@ export function open(opts) {
     if (opts.onClose) opts.onClose();
   }
   active = {
-    close, setMode, keys,
+    close, setMode, keys, things, labels: on => setTags(on),
     get state() { return { mode, cam: { ...cam }, car: { ...car }, chunks: chunks.size, jobs: jobs.length, moveSpeed, fps }; },
     place(o) { Object.assign(cam, o); planChunks(); },
     // debug audit: lowest clearance of road / rail surfaces over the terrain they are drawn on

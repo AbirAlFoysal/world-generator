@@ -46,9 +46,21 @@ export class CityBuildingsMixin {
       return true;
     };
     this._fitFn = fits; blk._B = BB;
-    const push = (a, b, cc, d, floors, use, front, biz = -1) => {
+    // room: how far back a building in a row may move on its own plot
+    const push = (a, b, cc, d, floors, use, front, biz = -1, room = 0) => {
       if (cc - a < 3 || d - b < 3) return;
-      if (!fits(a, b, cc, d)) {
+      let whole = fits(a, b, cc, d);
+      if (!whole && room > 0) {
+        // on a bent street the front of the plot can lie over the pavement: the building stands further back, a little shallower if need be
+        const dx = front === 3 ? 1 : front === 1 ? -1 : 0, dy = front === 0 ? 1 : front === 2 ? -1 : 0, D = dx ? cc - a : d - b;
+        for (let s = 1.5; s <= room + D - 7 && s < 24 && !whole; s += 1.5) {
+          const near = s, far = Math.min(s, room);         // the front moves by s, the back only as far as the plot goes
+          const na = a + (dx > 0 ? near : dx < 0 ? -far : 0), nc = cc + (dx > 0 ? far : dx < 0 ? -near : 0);
+          const nb = b + (dy > 0 ? near : dy < 0 ? -far : 0), nd = d + (dy > 0 ? far : dy < 0 ? -near : 0);
+          if (fits(na, nb, nc, nd)) { a = na; b = nb; cc = nc; d = nd; whole = true; }
+        }
+      }
+      if (!whole) {
         // try a smaller footprint pulled toward the block centre before giving up on this lot
         const bx = (BB[0] + BB[2]) / 2, by = (BB[1] + BB[3]) / 2;
         let ok = false;
@@ -137,17 +149,17 @@ export class CityBuildingsMixin {
         return out;
       }
       case 'industrial': {
-        const n = 1 + Math.floor(r() * 3), horiz = w > h;
-        const len = horiz ? w : h; let pos = 0;
+        const horiz = w > h, len = horiz ? w : h, deep = horiz ? h : w; let pos = 0;
+        const n = Math.max(1, Math.min(1 + Math.floor(r() * 3), Math.floor(len / 30)));
         const lots = this.plotLots(blk, []);
         for (let k = 0; k < n; k++) {
-          const seg = len / n, m = 8 + r() * 10;
+          const seg = len / n, m = Math.min(8 + r() * 10, seg * 0.2);
           const a = pos + m, b = pos + seg - m; pos += seg;
           // each works is its own plot (compound), the full depth of the block
           const lot = { rect: horiz ? [x0 + pos - seg, y0, x0 + pos, y1] : [x0, y0 + pos - seg, x1, y0 + pos], front: horiz ? 0 : 3, row: 0, bi: -1 };
           lots.push(lot);
           if (b - a < 10) continue;
-          const dm = 10 + r() * 14, use = r() < 0.5 ? U.WAREHOUSE : U.FACTORY, n0 = out.length;
+          const dm = Math.min(10 + r() * 14, deep * 0.2), use = r() < 0.5 ? U.WAREHOUSE : U.FACTORY, n0 = out.length;
           if (horiz) push(x0 + a, y0 + dm, x0 + b, y1 - dm * (0.6 + r()), 1 + Math.floor(r() * 3), use, 0);
           else push(x0 + dm, y0 + a, x1 - dm * (0.6 + r()), y0 + b, 1 + Math.floor(r() * 3), use, 3);
           if (out.length > n0) lot.bi = n0;
@@ -283,14 +295,17 @@ export class CityBuildingsMixin {
     const builtP = P ? P.built : down ? 0.95 : 0.9;
     const lotMin = P ? P.lot[0] * (P.pair ? 2 : 1) : down ? 20 : 16, lotMax = P ? P.lot[1] * (P.pair ? 2 : 1) : down ? 42 : 28;
     const lots = this.plotLots(blk, []);
+    // gardens and gaps give way to the house where a plot is small
+    const back = Math.max(1, Math.min(P ? P.back || 4 : 3, rowD - 9)), garden = f0 => Math.min(f0, Math.max(0.6, rowD - back - 7.5));
     for (let row = 0; row < rows; row++) {
-      let u = 0;
+      let u = 0, gap = false;           // gap: the plot before this one was left empty; never two side by side by chance
       const fr = horiz ? (row === 0 ? 0 : 2) : (row === 0 ? 3 : 1);
       const put = (ua, ub, front, depth, fl, use, biz) => {
         let va, vb;
         if (row === 0) { va = front; vb = front + depth; } else { vb = V - front; va = vb - depth; }
-        if (horiz) push(x0 + ua, y0 + va, x0 + ub, y0 + vb, fl, use, fr, biz);
-        else push(x0 + va, y0 + ua, x0 + vb, y0 + ub, fl, use, fr, biz);
+        const room = Math.max(0, rowD - front - depth - 1);
+        if (horiz) push(x0 + ua, y0 + va, x0 + ub, y0 + vb, fl, use, fr, biz, room);
+        else push(x0 + va, y0 + ua, x0 + vb, y0 + ub, fl, use, fr, biz, room);
       };
       const lotRect = (ua, ub) => horiz ? [x0 + ua, y0 + row * rowD, x0 + ub, y0 + (row + 1) * rowD] : [x0 + row * rowD, y0 + ua, x0 + (row + 1) * rowD, y0 + ub];
       while (u < Ul - 8) {
@@ -298,8 +313,9 @@ export class CityBuildingsMixin {
         if (Ul - (u + lw) < lotMin * 0.7) lw = Ul - u;
         if (P && P.pair && lw >= lotMin * 0.8) {
           // a pair of semi-detached houses sharing their middle wall, each on its own plot
-          const half = lw / 2, sd = between(P.sd), front = between(P.fr), depth = Math.min(rowD - front - (P.back || 4), between(P.dp)), fl = Math.floor(between(P.fl));
-          const built = r() < builtP && half - sd > 5 && depth > 5;
+          const half = lw / 2, sd = Math.min(between(P.sd), Math.max(0, half - 5.5)), front = garden(between(P.fr)), depth = Math.min(rowD - front - back, between(P.dp)), fl = Math.floor(between(P.fl));
+          const built = (r() < builtP || gap) && half - sd > 4.5 && depth > 5;
+          gap = !built;
           for (const [a, b2, bA, bB] of [[u, u + half, u + sd, u + half], [u + half, u + lw, u + half, u + lw - sd]]) {
             const lot = { rect: lotRect(a, b2), front: fr, row, bi: -1 };
             lots.push(lot);
@@ -314,12 +330,12 @@ export class CityBuildingsMixin {
         const lot = { rect: lotRect(u, u + lw), front: fr, row, bi: -1 };
         lots.push(lot);
         const n0 = out.length;
-        const front = P ? between(P.fr) : wall ? 0.6 : down ? 1 + r() * 3 : 3 + r() * 3;
-        const sd = P ? between(P.sd) : wall ? (r() < 0.85 ? 0.1 : 1.5) : down ? 1 + r() * 2 : 2 + r() * 2;
+        const front = garden(P ? between(P.fr) : wall ? 0.6 : down ? 1 + r() * 3 : 3 + r() * 3);
+        const sd = Math.min(P ? between(P.sd) : wall ? (r() < 0.85 ? 0.1 : 1.5) : down ? 1 + r() * 2 : 2 + r() * 2, Math.max(0, (lw - 6) / 2));
         let bw = lw - 2 * sd;
         if (P && P.bw) bw = Math.min(bw, between(P.bw));
-        const depth = P ? Math.min(rowD - front - (P.back || 4), between(P.dp)) : Math.min(rowD - front - 3, (down ? 0.75 : 0.5) * rowD + r() * rowD * 0.25);
-        if (r() < builtP && bw > 4.5 && depth > 5) {
+        const depth = P ? Math.min(rowD - front - back, between(P.dp)) : Math.min(rowD - front - back, (down ? 0.75 : 0.5) * rowD + r() * rowD * 0.25);
+        if ((r() < builtP || gap) && bw > 4.5 && depth > 5) {
           const ua = u + (lw - bw) / 2, ub = ua + bw;
           let fl, use, biz = -1;
           if (down) { fl = Math.max(3, Math.round((4 + dens * (8 + 40 * c.tall)) * (0.4 + r() * 0.8))); use = office(fl); }
@@ -333,6 +349,7 @@ export class CityBuildingsMixin {
           put(ua, ub, front, depth, fl, use, biz);
         }
         if (out.length > n0) lot.bi = n0;
+        gap = lot.bi < 0;
         u += lw;
       }
     }

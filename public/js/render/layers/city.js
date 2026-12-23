@@ -72,8 +72,8 @@ export function cityGround(ctx, world, z, X0, Y0, TW, res, info) {
     const nets = cells.filter(cl => cl.net), grid = blocks.filter(b => !b.own);
     const openCells = cells.filter(cl => !cl.net && (cl.nearRiver || cl.nearRail));
     fillAll(openCells, S.arterial, cl => rect(c, cl.x0, cl.y0, cl.x1, cl.y1, segStep));
-    fillAll(openCells.filter(cl => cl.nearRiver), '#d6e9cc', cl => rect(c, cl.x0 + ART, cl.y0 + ART, cl.x1 - ART, cl.y1 - ART, segStep));
-    fillAll(openCells.filter(cl => !cl.nearRiver), '#e4e1dc', cl => rect(c, cl.x0 + ART, cl.y0 + ART, cl.x1 - ART, cl.y1 - ART, segStep));
+    fillAll(openCells.filter(cl => cl.nearRiver), '#d6e9cc', cl => rect(c, cl.x0 + world.mainHalf(c, true, cl.i, cl.j), cl.y0 + world.mainHalf(c, false, cl.j, cl.i), cl.x1 - world.mainHalf(c, true, cl.i + 1, cl.j), cl.y1 - world.mainHalf(c, false, cl.j + 1, cl.i), segStep));
+    fillAll(openCells.filter(cl => !cl.nearRiver), '#e4e1dc', cl => rect(c, cl.x0 + world.mainHalf(c, true, cl.i, cl.j), cl.y0 + world.mainHalf(c, false, cl.j, cl.i), cl.x1 - world.mainHalf(c, true, cl.i + 1, cl.j), cl.y1 - world.mainHalf(c, false, cl.j + 1, cl.i), segStep));
     fillAll(grid, S.arterial, b => rect(c, b.pad[0], b.pad[1], b.pad[2], b.pad[3], segStep));
     fillAll(grid, S.street, b => rect(c, b.L[0], b.L[1], b.L[2], b.L[3], segStep));
     const byType = {};

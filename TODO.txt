@@ -11,6 +11,14 @@ whenever a task is complete immediately wirte [done] on the begining of that tas
 [done] 5. rail lines that are going across the road, there rail crossing signal post is needed. gen it
 
 
-6. /home/abir/Desktop/test./seedmap/images/Pasted image.png look at this image, i have seen houseless areas like this which has well walls that looks bad, one or two cna have but whole area no house full of border looks bad, fix such things
+[done] 6. /home/abir/Desktop/test./seedmap/images/Pasted image.png look at this image, i have seen houseless areas like this which has well walls that looks bad, one or two cna have but whole area no house full of border looks bad, fix such things
 
-7. look at this aerea: /home/abir/Desktop/test./seedmap/images/Pasted image (2).png in 3d there is no existance of it, fix it, find more areas like it which doesnt have 3d existance if there is, fix such all
+[done] 7. look at this aerea: /home/abir/Desktop/test./seedmap/images/Pasted image (2).png in 3d there is no existance of it, fix it, find more areas like it which doesnt have 3d existance if there is, fix such all
+
+
+[done] 8. its time to add more items, this is settalite view: /home/abir/Desktop/test./seedmap/images/gmap/image.png  and this is map view: /home/abir/Desktop/test./seedmap/images/gmap/image copy.png
+see the difference? the 2d shows only buildings as our app does, its absolutely okay but 3d engine need more, this application is all about variations. you r wokr is to find things that fills the empty space.
+like garden, sitting bench etc items, make a big list of items that can be put around, see the catagory of buildings or plots, then research catagory of such areas across the world, then list up the item that can stay
+then make list of all sort of variations there can be, current application is an engineof generation, its not meant to create high detail item, its objective is to make simlpe light renderable minimal items whihc i will be able to see in 3d,
+later it will be taken to godot, so for now you can make just geomatric shapes, text lebeled identity of variations, as simple as possible but larrge amount of variety such that the city look real, expolarable, real life like meatured, realistic items.
+go on do it,

@@ -1,7 +1,7 @@
 // City blocks: what fills each street-grid cell.
 // Mixed into World (see ../World.js): `this` is the World instance.
 
-import { ART, STR } from '../config.js';
+import { STR } from '../config.js';
 import { FAC } from '../catalog/buildings.js';
 import { QUARTERS } from '../catalog/settlements.js';
 import { hash3, rnd3, rng } from '../util/hash.js';
@@ -78,7 +78,7 @@ export class CityBlocksMixin {
     if (cell.blocks) return cell.blocks;
     const mode = this.streetMode(c, cell);
     if (mode) return this.netBlocks(c, cell, mode);      // an irregular street plan (city-streets.js)
-    const ix0 = cell.x0 + ART, iy0 = cell.y0 + ART, ix1 = cell.x1 - ART, iy1 = cell.y1 - ART;
+    const { i: ci, j: cj } = cell, ix0 = cell.x0 + this.mainHalf(c, true, ci, cj), iy0 = cell.y0 + this.mainHalf(c, false, cj, ci), ix1 = cell.x1 - this.mainHalf(c, true, ci + 1, cj), iy1 = cell.y1 - this.mainHalf(c, false, cj + 1, ci);
     const r = rng(hash3(cell.i, cell.j, c.ns + 31));
     const leaves = [];
     let stLeaf = null;
@@ -173,9 +173,18 @@ export class CityBlocksMixin {
       let q = 0;
       for (const t of cell.plan2) { while (q < order.length && !viable(leaves[order[q][0]], true)) q++; if (q < order.length) extra.set(order[q++][0], t); }
     }
-    leaves.forEach((L, k) => {
+    // homes on land that was cut large (works, farms): streets divide it into blocks two rows of plots deep
+    const homes = (L, lr) => {
+      const w = L[2] - L[0], h = L[3] - L[1], lo = Math.min(w, h), hi = Math.max(w, h);
+      if (lo <= 140 && hi <= 300) return [L];
+      const wide = lo > 140 ? (hi > 300 && hi > lo * 1.8 ? w > h : w <= h) : w > h, len = wide ? w : h;       // across the short side first, so the pieces are long
+      const m = (wide ? L[0] : L[1]) + len * (0.42 + lr() * 0.16);
+      const [a, b] = wide ? [[L[0], L[1], m, L[3]], [m, L[1], L[2], L[3]]] : [[L[0], L[1], L[2], m], [L[0], m, L[2], L[3]]];
+      return [...homes(a, lr), ...homes(b, lr)];
+    };
+    const place = (L, k, part) => {
       const cx = (L[0] + L[2]) / 2, cy = (L[1] + L[3]) / 2;
-      const rr = r();
+      const rr = part ? part.rr : r();
       const isPlan = k === planLeaf || extra.has(k);
       if (!viable(L, isPlan)) return;
       // what the block becomes depends on its quarter: offices downtown, works in the industrial zone, houses in the suburbs...
@@ -186,7 +195,12 @@ export class CityBlocksMixin {
       if (cell.kind !== 'urban') type = cell.kind;
       else if (isPlan) type = extra.has(k) ? extra.get(k) : cell.plan;
       else {
-        type = this.blockType(c, cell, q, dens, big, rr);
+        type = part ? part.type : this.blockType(c, cell, q, dens, big, rr);
+        if (!part && (type === 'suburb' || type === 'res') && (Math.min(w, h) > 150 || Math.max(w, h) > 330)) {
+          const lr = rng(hash3(Math.round(cx), Math.round(cy), c.ns + 0x40e));
+          for (const H of homes(L, lr)) { const x = lr(); place(H, k, { rr: x, type: x < 0.07 ? 'park' : type }); }
+          return;
+        }
       }
       const tch = (a, b) => Math.abs(a - b) < 0.01;
       const pad = [tch(L[0], ix0) ? cell.x0 : L[0], tch(L[1], iy0) ? cell.y0 : L[1], tch(L[2], ix1) ? cell.x1 : L[2], tch(L[3], iy1) ? cell.y1 : L[3]];
@@ -196,10 +210,11 @@ export class CityBlocksMixin {
       out.push({
         L, pad, type, dens, front, cell, q, form: this.blockForm(c, type, q, cx, cy, dens), seed: hash3(Math.round(cx), Math.round(cy), c.ns),
         central: cell.i === 0 && cell.j === 0 && isPlan, planned: isPlan || !!(FAC[cell.kind] && FAC[cell.kind].big),
-        B: [L[0] + STR, L[1] + STR, L[2] - STR, L[3] - STR],
+        B: [L[0] + (tch(L[0], ix0) ? STR : this.sideHalf(c, true, L[0])), L[1] + (tch(L[1], iy0) ? STR : this.sideHalf(c, false, L[1])), L[2] - (tch(L[2], ix1) ? STR : this.sideHalf(c, true, L[2])), L[3] - (tch(L[3], iy1) ? STR : this.sideHalf(c, false, L[3]))],
         bld: null, trees: null, name: null, frame: null, extra: null,
       });
-    });
+    };
+    leaves.forEach((L, k) => place(L, k, null));
     cell.blocks = out;
     return out;
   }

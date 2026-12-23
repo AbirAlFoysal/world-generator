@@ -39,10 +39,11 @@ World.js            the World class: constructor (generation order), network cac
 parts/              one file per feature, each a mixin of World methods (`this` is the world)
   terrain  countries  rivers  cities  farmland  sites  roads  road-guard  scenic-roads  level-crossings  countryside
   railways  directions  transit  ports  discover  nature
-  city-grid  city-quarters  city-blocks  city-buildings  interiors  city-people  boundaries
+  city-grid  city-quarters  city-blocks  city-buildings  interiors  city-people  boundaries  props
 catalog/            building uses & facility types (buildings.js), land-cover classes (landcover.js),
                     settlement tiers & city quarters (settlements.js),
-                    walls, fences, hedges, toppings & gates (boundaries.js)
+                    walls, fences, hedges, toppings & gates (boundaries.js),
+                    small things and which of them belong together (props.js, scenes.js), camps, parties & herds (gatherings.js)
 util/               hash & seeded random, noise, heaps, polyline geometry, spatial index
 names.js            procedural languages and place names
 config.js           world size and tuning constants
@@ -136,17 +137,40 @@ A plot therefore always gets the same boundary, whatever order things are genera
 
 The 3D view draws the patterns procedurally in the shader (kind 5). Gaps are cut out, and thin wire fades with distance.
 
+### Props (gardens, streets, yards, parks)
+
+Everything small that stands around: benches, bins, sheds, barbecues, playgrounds, parked cars, street trees, market stalls, pallets, graves, tractors, boulders. The 2D map does not draw them, only the 3D view does.
+
+- **`catalog/props.js`** is the list: 628 items in 23 categories, people and animals included. Each is one line of text with a name, how it stands (in the open, against an edge, against a wall, growing wild, or afloat), up to three palettes, and its parts. Parts are boxes, cylinders, cones, blobs, gables, wheels and bars in real metres, so any engine can build them. A `+|name|parts` line below an item gives it another shape. Items times shapes and colours make about 9,650 variations.
+- **`catalog/scenes.js`** says what belongs together. A scene is a short list of items with chances: a cottage front, a vegetable garden, a scrapyard, a skate corner, a churchyard. Tables link scenes to block types, special buildings (`EXTRAS`), streets, settlements and land cover, and `CLIMATE` limits what grows where.
+- **`catalog/gatherings.js`** holds 92 small scenes with a plan, for the country outside the cities: a camp round its fire, a beach party, a wedding, a picnic stop, a dig, a herd at a water hole. A line gives the ground it wants (shore, river, road or a land cover), the climate, and a place for every item: in the middle, in a ring, scattered, or at an exact spot.
+- **`parts/props.js`** decides where things stand. Country and city each like some scenes and items more than others; wealth and climate tilt the choice, so two cities do not furnish their gardens alike. Nothing is placed in a building, on a driveway, a path to a door, a river or a railway.
+
+| Method | Gives the props of |
+|---|---|
+| `blockProps(city, block)` | the plots of one city block |
+| `streetProps(city, cell)` | pavements (`pave`), carriageways with parked cars (`road`) and leftover ground (`verge`) of one street cell |
+| `placeProps(place)`, `farmProps(farm)` | a settlement, a farmyard |
+| `countryProps(i, j)` | a 512 m cell of open country, its shore, shallow water and roadsides |
+| `gatherings(i, j)` | the gatherings of that cell: `[x, y, radius, name, key]` |
+
+A prop is `[id, x, y, ux, uy, scale, hash]`: the item `PROP_LIST[id]` at world `(x, y)`, its width along `(ux, uy)`, its front towards `(-uy, ux)`. `propVariant(item, hash)` returns its id, shape, colours and name.
+
+**Variant ids.** Every prop has a variant number from 0 to 999, and its id is the item and that number: `bench-417`. The number alone decides shape and colours, so the same id always looks the same. Two different ids may look alike for now, and can differ once the item gets more shapes or colours. The id of a placed prop never changes when that happens, only its look. Point at a prop in the 3D view to see its id.
+
+To add an item, add a line to `props.js` and name it in a scene or a gathering. To give an item a new look, add a `+` line under it. `test/props.test.mjs` checks all three files in under a second.
+
 ### app/
 
 `context.js` is the shared base: canvas, view, tile cache, zoom levels, constants. It imports no other UI module, so every module can use it while loading. `state.js` holds the UI state that several modules write (animation targets, hover, selection). `main.js` is the entry point. It loads every UI module and boots the map.
 
 ### street3d/
 
-`chunk-builder.js` turns world data into plain vertex arrays (`gl/mesh-builder.js`) and does not touch WebGL. `viewer.js` does the WebGL work: streaming chunks around the camera, controls and the HUD. A port to a game engine would reuse the generator and the chunk-builder logic and replace the viewer.
+`chunk-builder.js` turns world data into plain vertex arrays (`gl/mesh-builder.js`) and does not touch WebGL. `viewer.js` does the WebGL work: streaming chunks around the camera, controls and the HUD. `props.js` builds the small things in tiles of 64 m around the camera: everything within 160 m, only big items up to 430 m. Their names float above the nearest ones (**Labels** button or `L`), and gatherings are named from 450 m away and dotted on the minimap. A port to a game engine would reuse the generator and the chunk-builder logic and replace the viewer.
 
 ## Determinism and the golden tests
 
-Worlds must be identical for the same seed: same code, same world. `test/golden.json` stores fingerprints (hashes) of two complete worlds: terrain, countries, cities, roads, railways, buildings, interiors, routes, and so on. It also stores a fingerprint of about 12,000 floor-plan values. `npm test` (about 2–3 min) fails if any of them change.
+Worlds must be identical for the same seed: same code, same world. `test/golden.json` stores fingerprints (hashes) of two complete worlds: terrain, countries, cities, roads, railways, buildings, interiors, routes, and so on. It also stores a fingerprint of about 12,000 floor-plan values. `npm test` (about 6–10 min) fails if any of them change. It also checks the props catalogue.
 
 - **An unintended change** is a bug. Find it before committing.
 - **An intended change** (a new feature, a tweak): run `npm run golden:update` and commit the new `golden.json` with the change. If road or rail generation changed, also bump `World.NETV` in `world/World.js`, so that road networks cached in visitors' browsers (IndexedDB) are rebuilt.

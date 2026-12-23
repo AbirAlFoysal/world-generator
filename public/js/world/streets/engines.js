@@ -13,6 +13,7 @@
 // geom.js shapes the blocks round both. circles: { x, y, r, kind: 'round' } the roundabouts.
 // Pure functions of (polygon, random numbers).
 
+import { rnd3 } from '../util/hash.js';
 import { area, centroid, chord, cutPath, inside, isSimple, orientedBox, tidy } from './geom.js';
 
 export const PARTY = { w: 0, id: -1 };       // a line between neighbours that is not a street
@@ -24,11 +25,12 @@ class Layout {
   street(w) { return { w, id: ++this.ids }; }
   // cut P by a street through (x, y) along (dx, dy).
   // o: { w, bend (sideways swing as a share of its length), smooth (a curve instead of kinks), dead (stops inside the land),
-  //      bulb (radius of the turning circle where it stops) }
+  //      bulb (radius of a turning circle where it stops), turn (the share of such ends that have one) }
   // Every street starts at another street. Where its far end would meet only a line between neighbours it stops short of it.
   cut(P, x, y, dx, dy, o) {
     const h = chord(P, x, y, dx, dy);
     if (!h) return null;
+    o = { ...o, w: o.w * (0.78 + rnd3(Math.round(x), Math.round(y), 0x51d) * 0.62) };      // no two streets are quite as wide
     const r = this.r, st = this.street(o.w), street = q => P[q.i][2].w > 0 || P[q.i][2].main;
     let flip = r() < 0.5;
     const s0 = street(h[0]), s1 = street(h[1]);
@@ -61,10 +63,10 @@ class Layout {
       if (ends.some(([v, q]) => way.some((p, k) => k && segDist(v[0], v[1], way[k - 1], p) < (q.bulb || q.w) + o.w + 7))) continue;
       const R = cutPath(P, A, B, mids, cls);
       if (!R) continue;
-      if (end) {      // a turning circle as large as there is room for
+      if (end) {      // some have a turning circle, as large as there is room for; the others just stop, square across
         let room = 1e9; for (let i = 0; i < P.length; i++) room = Math.min(room, segDist(end[0], end[1], P[i], P[(i + 1) % P.length]) - P[i][2].w);
         const q = Math.min(o.bulb || 0, room - 7);
-        if (q > o.w * 1.35) st.bulb = q;
+        if (q > o.w * 1.35 && rnd3(Math.round(end[0]), Math.round(end[1]), 0x7a21) < o.turn) st.bulb = q;
       }
       return R;
     }
@@ -85,7 +87,7 @@ function subdivide(L, P, o, lvl = 0) {
     const co = Math.cos(a), si = Math.sin(a);
     const big = A > o.max * 6, last = A < o.max * 2.6;
     const R = L.cut(P, box.cx + ux * s, box.cy + uy * s, ux * co - uy * si, ux * si + uy * co,
-      { w: big ? o.wide : o.w, bend: o.bend * (big ? 0.7 : 1), smooth: o.smooth, dead: last && r() < o.dead, bulb: o.bulb });
+      { w: big ? o.wide : o.w, bend: o.bend * (big ? 0.7 : 1), smooth: o.smooth, dead: last && r() < o.dead, bulb: o.bulb, turn: o.turn });
     if (!R || Math.min(area(R[0]), area(R[1])) < o.min * 0.45) continue;
     subdivide(L, R[0], o, lvl + 1); subdivide(L, R[1], o, lvl + 1);
     return;
@@ -95,7 +97,7 @@ function subdivide(L, P, o, lvl = 0) {
 
 const ENGINES = {
   lanes(L, P, k) {
-    subdivide(L, P, { min: 2600 * k, max: 7200 * k, w: 2.6, wide: 4.6, thin: 34, uneven: 0.42, skew: 0.42, bend: 0.13, dead: 0.3, smooth: false, bulb: 6 });
+    subdivide(L, P, { min: 2600 * k, max: 7200 * k, w: 2.6, wide: 4.6, thin: 34, uneven: 0.42, skew: 0.42, bend: 0.13, dead: 0.3, smooth: false, bulb: 6, turn: 0.2 });
   },
   planned(L, P, k, o) {
     const r = L.r, box = orientedBox(P);
@@ -140,11 +142,11 @@ const ENGINES = {
     }
     for (const Q of parts) {
       const inner = r() < 0.62 ? loop(L, Q, centroid(Q), (56 + r() * 12) * Math.sqrt(k)) : null;
-      if (!inner) { subdivide(L, Q, { min: 7000 * k, max: 15000 * k, w: 4, wide: 4.8, thin: 58, uneven: 0.2, skew: 0.14, bend: 0.13, dead: 0.16, smooth: true, bulb: 10, long: 4.2 }); continue; }
+      if (!inner) { subdivide(L, Q, { min: 7000 * k, max: 15000 * k, w: 4, wide: 4.8, thin: 58, uneven: 0.2, skew: 0.14, bend: 0.13, dead: 0.16, smooth: true, bulb: 10, turn: 0.45, long: 4.2 }); continue; }
       const A = area(inner);
       if (A < 9000 * k) { (r() < 0.7 ? L.greens : L.blocks).push(inner); continue; }
       const n0 = L.blocks.length, C = centroid(inner);
-      subdivide(L, inner, { min: 6000 * k, max: 12000 * k, w: 4, wide: 4.6, thin: 52, uneven: 0.25, skew: 0.2, bend: 0.16, dead: 0.25, smooth: true, bulb: 10 });
+      subdivide(L, inner, { min: 6000 * k, max: 12000 * k, w: 4, wide: 4.6, thin: 52, uneven: 0.25, skew: 0.2, bend: 0.16, dead: 0.25, smooth: true, bulb: 10, turn: 0.45 });
       if (L.blocks.length - n0 > 2 && r() < 0.6) {      // the block nearest the middle is the green
         let bi = -1, bd = 1e30;
         for (let i = n0; i < L.blocks.length; i++) { const c = centroid(L.blocks[i]), e = Math.hypot(c[0] - C[0], c[1] - C[1]); if (e < bd) { bd = e; bi = i; } }
@@ -172,10 +174,10 @@ const ENGINES = {
       L.circles.push(hub);
       for (const Q of W) Q[0][2].hub = hub;
     }
-    for (const Q of W) subdivide(L, Q, { min: 4200 * k, max: 10500 * k, w: 4.4, wide: 5.4, thin: 42, uneven: 0.36, skew: 0.24, bend: 0.03, dead: 0.06, smooth: false, bulb: 8 });
+    for (const Q of W) subdivide(L, Q, { min: 4200 * k, max: 10500 * k, w: 4.4, wide: 5.4, thin: 42, uneven: 0.36, skew: 0.24, bend: 0.03, dead: 0.06, smooth: false, bulb: 8, turn: 0.35 });
   },
   closes(L, P, k) {
-    subdivide(L, P, { min: 10000 * k, max: 23000 * k, w: 4.2, wide: 5, thin: 66, uneven: 0.24, skew: 0.3, bend: 0.19, dead: 0.7, smooth: true, bulb: 12 });
+    subdivide(L, P, { min: 10000 * k, max: 23000 * k, w: 4.2, wide: 5, thin: 66, uneven: 0.24, skew: 0.3, bend: 0.19, dead: 0.7, smooth: true, bulb: 12, turn: 0.5 });
   },
 };
 

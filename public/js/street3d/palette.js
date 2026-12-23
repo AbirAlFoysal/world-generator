@@ -1,6 +1,6 @@
 // 3D palette: biome, ground, road and block colours (more saturated than the pale 2D atlas, same identities).
 
-import { CL, hex } from './config.js';
+import { CL, SW, hex } from './config.js';
 
 // ------------------------------------------------------------------ palette (3D: more saturated than the pale 2D atlas, same biome identities)
 export const BIO = [];
@@ -19,5 +19,7 @@ export const ROAD = [   // half width (m), colour, shoulder colour, markings
   { hw: 12, col: hex('#4a4d52'), sh: hex('#8b8578'), mark: true }, { hw: 5.5, col: hex('#54575c'), sh: hex('#958e80'), mark: true },
   { hw: 3.5, col: hex('#5e6166'), sh: hex('#9c9585'), mark: true }, { hw: 2, col: hex('#a48e6a'), sh: null, mark: false }, { hw: 0.8, col: hex('#b39c76'), sh: null, mark: false },
 ];
+// half the width of a country road as built: motorways and high roads are broad, local roads each a little different
+export const roadHalf = r => { const h = SW.hash3(Math.round(r.pts[0]), Math.round(r.pts[1]), 0x21d) / 4294967296; return r.cls === 0 ? 14.5 + h * 2.5 : r.cls === 1 ? 7.5 + h * 3 : r.cls === 2 ? 3.8 + h * 2.2 : r.cls === 3 ? 1.8 + h : 0.8; };
 export const KIND = { NONE: 0, FACADE: 1, WATER: 2, ROAD: 3, RAIL: 4, FENCE: 5 };
 
