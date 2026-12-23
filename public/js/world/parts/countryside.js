@@ -289,7 +289,12 @@ export class CountrysideMixin {
         }
     }
   }
+  // every place in the rectangle: the countryside's own, and once the world is built the hinterland's too (parts/hinterland.js)
   placesInRect(x0, y0, x1, y1) {
+    const base = this.basePlacesInRect(x0, y0, x1, y1);
+    return this._hinterReady ? base.concat(this.hinterInRect(x0, y0, x1, y1)) : base;
+  }
+  basePlacesInRect(x0, y0, x1, y1) {
     const PB = 16384, set = new Set();
     for (let j = Math.floor(y0 / PB); j <= Math.floor(y1 / PB); j++)
       for (let i = Math.floor(x0 / PB); i <= Math.floor(x1 / PB); i++) {
@@ -300,7 +305,7 @@ export class CountrysideMixin {
   }
   reserveR(p, th) { return p.rad * (0.8 + 0.32 * noise2(Math.cos(th) * 1.4 + p.id * 3.1, Math.sin(th) * 1.4, this.S + 77)); }
   reserveAt(x, y) {
-    for (const p of this.placesInRect(x, y, x, y)) {
+    for (const p of this.basePlacesInRect(x, y, x, y)) {
       if (p.type !== 'reserve') continue;
       const d = Math.hypot(x - p.x, y - p.y);
       if (d < this.reserveR(p, Math.atan2(y - p.y, x - p.x))) return p;
@@ -308,7 +313,7 @@ export class CountrysideMixin {
     return null;
   }
   groundsAt(x, y) {
-    for (const p of this.placesInRect(x, y, x, y)) {
+    for (const p of this.basePlacesInRect(x, y, x, y)) {
       if (p.type !== 'grounds') continue;
       const dx = x - p.x, dy = y - p.y, u = dx * p.ca + dy * p.sa, v = -dx * p.sa + dy * p.ca;
       if ((u / p.rad) ** 2 + (v / (p.rad * 0.6)) ** 2 < 1) return p;
@@ -330,6 +335,7 @@ export class CountrysideMixin {
   // buildings & grounds of a small place, in its local frame (u, v): [u0,v0,u1,v1,floors,use,group]
   placeLayout(p) {
     if (p.lay) return p.lay;
+    if (p.type === 'hl') return this.hinterLayout(p);
     const r = rng(p.seed), B = [], X = { lanes: [], lots: [], sand: [], paved: [], umbrellas: [], boats: [], pier: [], racks: [], cages: [], tents: [], round: [], green: [] };
     let ext;
     const lang = this.countries[this.countryAt(p.x, p.y)].lang, word = () => cap(makeWord(lang, r, r() < 0.6 ? 1 : 2));
@@ -396,7 +402,9 @@ export class CountrysideMixin {
         if (Math.hypot(u, v + 150) > 175 + r() * 30 || r() < 0.45 || (Math.abs(u) < 50 && v > -175)) continue;
         B.push([u, v, u + 9 + r() * 3, v + 8 + r() * 3, r() < 0.3 ? 2 : 1, 'House', 'h']);
       }
-      B.push([-60, -110, -40, -85, 2, ['Harbour chapel', 'Fishermen’s mosque', 'Sea temple'][Math.floor(r() * 3)], 'c'], [52, -110, 74, -92, 1, `${word()} Seafood Restaurant`, 's']);
+      const keyB = [[-60, -110, -40, -85, 2, ['Harbour chapel', 'Fishermen’s mosque', 'Sea temple'][Math.floor(r() * 3)], 'c'], [52, -110, 74, -92, 1, `${word()} Seafood Restaurant`, 's']];
+      for (let q = B.length - 1; q >= 0; q--) if (B[q][5] === 'House' && keyB.some(k => B[q][0] < k[2] + 2 && B[q][2] > k[0] - 2 && B[q][1] < k[3] + 2 && B[q][3] > k[1] - 2)) B.splice(q, 1);   // no house inside the chapel
+      B.push(...keyB);
       X.lots.push([-28, -160, 28, -115]);
       X.lanes.push([0, -160, 0, -48], [-150, -80, 150, -80]);
       if (p.farm) for (let a = 0; a < 3; a++) for (let b = 0; b < 4; b++) X.cages.push([-60 + b * 30 + 140, 260 + a * 30, 10]);

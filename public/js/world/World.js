@@ -25,6 +25,7 @@ import { RoadGuardMixin } from './parts/road-guard.js';
 import { RoadsMixin } from './parts/roads.js';
 import { ScenicRoadsMixin } from './parts/scenic-roads.js';
 import { LevelCrossingsMixin } from './parts/level-crossings.js';
+import { HinterlandMixin } from './parts/hinterland.js';
 import { SitesMixin } from './parts/sites.js';
 import { TerrainMixin } from './parts/terrain.js';
 import { TransitMixin } from './parts/transit.js';
@@ -57,6 +58,7 @@ export class World {
     this.genStops();
     this.genFerries();
     for (const c of this.cities) { c.cells = new Map(); }   // recompute layouts now rails exist
+    this._hinterReady = true;  // the hinterland (parts/hinterland.js) is placed lazily from here on, around everything above
   }
 
   // network cache: one Float32Array of all points + an index, small enough for IndexedDB
@@ -77,7 +79,7 @@ export class World {
 World.NETV = 'net-6';      // bump whenever road / rail generation changes, so stale caches are ignored
 
 // copy every feature's methods onto World.prototype (a method defined twice is a bug)
-for (const M of [TerrainMixin, CountriesMixin, RiversMixin, CitiesMixin, FarmlandMixin, SitesMixin, RoadsMixin, RoadGuardMixin, ScenicRoadsMixin, LevelCrossingsMixin, CountrysideMixin,
+for (const M of [TerrainMixin, CountriesMixin, RiversMixin, CitiesMixin, FarmlandMixin, SitesMixin, RoadsMixin, RoadGuardMixin, ScenicRoadsMixin, LevelCrossingsMixin, HinterlandMixin, CountrysideMixin,
   RailwaysMixin, DirectionsMixin, TransitMixin, PortsMixin, DiscoverMixin, NatureMixin, CityGridMixin, CityQuartersMixin, CityStreetsMixin, CityBlocksMixin, CityBuildingsMixin, InteriorsMixin, CityPeopleMixin, BoundariesMixin]) {
   for (const k of Object.getOwnPropertyNames(M.prototype)) {
     if (k === 'constructor') continue;

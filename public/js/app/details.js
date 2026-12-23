@@ -5,7 +5,7 @@ import { SeedRender } from '../render/index.js';
 import { SeedWorld } from '../world/index.js';
 import { detailBody, detailBox, mppAt, view } from './context.js';
 import { planTip } from './floorplans.js';
-import { BLOCK_DESC, PLACE_KIND, hash, inspect } from './inspector.js';
+import { BLOCK_DESC, PLACE_KIND, hash, inspect, placeKind } from './inspector.js';
 import { ch, cw, world } from './map.js';
 import { state } from './state.js';
 import { enterStreetView } from './streetview.js';
@@ -76,7 +76,7 @@ export function details() {
       const { rd } = P, on = world.places.filter(p => p.road === rd.id);
       const links = world.roads.filter(r => r !== rd && (r.a.name === 'junction with ' + rd.ref || r.b.name === 'junction with ' + rd.ref));
       let tn = 0; for (let q = 1; q < rd.tun.length; q++) if (rd.tun[q] && !rd.tun[q - 1]) tn++;
-      return list('Along this road', [li('From', rd.a.name), ...on.map(p => li(PLACE_KIND[p.type] || p.type, p.name)), li('To', rd.b.name)])
+      return list('Along this road', [li('From', rd.a.name), ...on.map(p => li(placeKind(p), p.name)), li('To', rd.b.name)])
         + list('Junctions & structures', [li('Side roads', links.length ? links.map(r => r.name || r.access || 'lane').slice(0, 8).join(', ') : 'none'), li('Tunnels', tn), ...(rd.hairpins ? [li('Hairpin bends', `${rd.hairpins} – climbs the hillside in switchbacks to keep the gradient ≤ ${[6, 8, 12, 18][rd.cls]} %`)] : []), li('Surface', rd.cls <= 2 ? 'asphalt, white lane markings, crash barriers on bends' : 'gravel / dirt')]);
     }
     case 'river': {
@@ -148,7 +148,7 @@ export function details() {
     }
     case 'reserve': {
       const { rs } = P, inside = world.places.filter(p => p.parent === rs.id || p.id === rs.visitor);
-      return list('Inside the park', inside.map(p => li(PLACE_KIND[p.type] || p.type, p.name))) + list('Wildlife', rs.animals.map(a => li('', a)));
+      return list('Inside the park', inside.map(p => li(placeKind(p), p.name))) + list('Wildlife', rs.animals.map(a => li('', a)));
     }
     case 'station': {
       const { st } = P;
@@ -166,7 +166,7 @@ export function details() {
       }
       const near = world.placesInRect(wx - 8000, wy - 8000, wx + 8000, wy + 8000).filter(p => PLACE_KIND[p.type]).sort((a, b) => Math.hypot(a.x - wx, a.y - wy) - Math.hypot(b.x - wx, b.y - wy));
       const farms = world.farmsteads(Math.floor(wx / 3000), Math.floor(wy / 3000));
-      return list('Nearby', near.slice(0, 10).map(p => li(`${(Math.hypot(p.x - wx, p.y - wy) / 1000).toFixed(1)} km`, `${p.name} <small>${(PLACE_KIND[p.type] || '').toLowerCase()}</small>`)).concat(farms.slice(0, 5).map(f => li(`${(Math.hypot(f.x - wx, f.y - wy) / 1000).toFixed(1)} km`, `${f.name} <small>farmstead</small>`))));
+      return list('Nearby', near.slice(0, 10).map(p => li(`${(Math.hypot(p.x - wx, p.y - wy) / 1000).toFixed(1)} km`, `${p.name} <small>${placeKind(p).toLowerCase()}</small>`)).concat(farms.slice(0, 5).map(f => li(`${(Math.hypot(f.x - wx, f.y - wy) / 1000).toFixed(1)} km`, `${f.name} <small>farmstead</small>`))));
     }
     default: return '';
   }

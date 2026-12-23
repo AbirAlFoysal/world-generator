@@ -328,6 +328,7 @@ export function inspect(mx, my) {
     row('Avg. temperature', Math.round(world._temp * 38 - 4) + ' °C'),
     row('Rainfall', m > 0.15 ? 'high' : m > 0 ? 'moderate' : m > -0.1 ? 'low' : 'very low'),
     row('Country', country.name),
+    ...(world.regionAt(wx, wy) ? [row('Region', `${world.regionAt(wx, wy).name} · ${world.regionAt(wx, wy).label}`)] : []),
     ...(cls === SeedWorld.CL.FARM ? [row('Crops', crops(world._temp)), row('Land use', 'fields, pastures, orchards & farmsteads')] : []),
   ]);
 }
@@ -376,7 +377,25 @@ const crops = T => T > 0.55 ? 'cotton, millet, sorghum, dates' : T > 0.35 ? 'ric
 const fishCatch = T => T > 0.45 ? 'tuna, snapper, prawns, squid' : T > 0.2 ? 'sardines, sea bass, mackerel, octopus' : 'cod, herring, haddock, crab';
 export const PLACE_KIND = { village: 'Village', rest: 'Motorway service area', beach: 'Public beach', resort: 'Seaside resort town', fishing: 'Fishing village & harbour',
   lighthouse: 'Lighthouse', visitor: 'Park visitor centre', lodge: 'Lodge', camp: 'Campsite', viewpoint: 'Viewpoint', hut: 'Mountain hut',
-  hotel: 'Hotel', toll: 'Motorway toll plaza', lookout: 'Fire lookout' };
+  hotel: 'Hotel', toll: 'Motorway toll plaza', lookout: 'Fire lookout', hl: 'Settlement' };
+// what a place is called in lists and cards (hinterland places carry their own kind)
+export const placeKind = p => p.type === 'hl' ? SeedWorld.HINTER_KINDS[p.kind].label : PLACE_KIND[p.type] || p.type;
+function hinterCard(p, L) {
+  const K = SeedWorld.HINTER_KINDS[p.kind], B = L.B, rg = p.region, tr = world.hinterTrack(p);
+  const svc = [...new Set(B.filter(b => b[6] !== 'h' && b[6] !== 'f').map(b => b[5]))];
+  const econ = typeof K.econ === 'function' ? (p.kind === 'mining' ? `${p.product} mining` : p.kind === 'quarry' ? `quarrying ${p.product}` : p.kind === 'research' ? `${p.product} research`
+    : p.kind === 'plantation' ? `${p.product.toLowerCase()} growing and processing` : `growing ${p.product}`) : K.econ;
+  const rows = [row('Kind', K.label + (K.seasonal ? ' (seasonal – moves with the herds)' : '')), row('Region', rg ? `${rg.name} · ${rg.label}` : '–'),
+    K.res ? row('Population', '≈ ' + p.pop.toLocaleString() + (p.houses ? ` in ${p.houses} ${p.kind === 'nomad' ? 'tents' : 'households'}` : '')) : row('Workforce', p.pop ? '≈ ' + p.pop.toLocaleString() : 'unmanned'),
+    row('Living from', econ), row('Life here', K.life)];
+  if (svc.length) rows.push(row(K.res ? 'Has' : 'Buildings', svc.slice(0, 7).join(', ')));
+  if (p.built) rows.push(row('Founded', String(p.built)));
+  if (K.res && p.faith) rows.push(row('Faith', { church: 'Christian (parish church)', mosque: 'Muslim (village mosque)', temple: 'temple worship', shrine: 'shrine worship' }[p.faith]));
+  rows.push(row('Elevation', Math.round(world.elev(p.x, p.y, 12) * 5200).toLocaleString() + ' m'));
+  if (K.road) { const rd = world.roads[p.road]; rows.push(row('On road', rd ? `${rd.ref || ''} ${rd.a.name} – ${rd.b.name}`.trim() : '–')); }
+  else rows.push(row('Getting there', tr ? `${(p.trackLen / 1000).toFixed(1)} km gravel track to ${p.trackTo ? (p.trackTo.name || p.trackTo.ref || 'the road') : 'the next village'}` : 'no road – on foot, by 4×4 or by air'));
+  return card(p.name, K.label, rows);
+}
 function placeCard(wx, wy, z) {
   const q = [0, 0];
   // farm buildings
@@ -409,7 +428,7 @@ function placeCard(wx, wy, z) {
     if (z >= 12) for (const b of L.B) if (q[0] >= b[0] && q[0] <= b[2] && q[1] >= b[1] && q[1] <= b[3]) {
       state.hoverShape = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].map(([a, c]) => [p.x + a * p.ca - c * p.sa, p.y + a * p.sa + c * p.ca]);
       state.pick = { k: 'placebld', p, b };
-      return card(b[5], `${PLACE_KIND[p.type]} · ${p.name}`, [row('Address', ruralAddr(p.x, p.y, p.name, p.type === 'village' || p.type === 'rest' ? 'on the main road' : 'by the lane')), row('Floors', b[4]), row('Height', Math.round([...Array(b[4])].reduce((h, _, q) => h + world.placeStoreyH(b[5], q, b[4]), 1)) + ' m'), row('Footprint', `${Math.round(b[2] - b[0])} × ${Math.round(b[3] - b[1])} m`),
+      return card(b[5], `${placeKind(p)} · ${p.name}`, [row('Address', ruralAddr(p.x, p.y, p.name, p.type === 'village' || p.type === 'rest' ? 'on the main road' : 'by the lane')), row('Floors', b[4]), row('Height', Math.round([...Array(b[4])].reduce((h, _, q) => h + world.placeStoreyH(b[5], q, b[4]), 1)) + ' m'), row('Footprint', `${Math.round(b[2] - b[0])} × ${Math.round(b[3] - b[1])} m`),
         row('Entrance', p.type === 'village' || p.type === 'rest' ? 'from the main road' : 'from the lane')]);
     }
     state.hoverShape = [[e[0], e[1]], [e[2], e[1]], [e[2], e[3]], [e[0], e[3]]].map(([a, c]) => [p.x + a * p.ca - c * p.sa, p.y + a * p.sa + c * p.ca]);
@@ -417,6 +436,7 @@ function placeCard(wx, wy, z) {
     const names = t => B.filter(b => b[6] === t).map(b => b[5]);
     state.pick = { k: 'place', p, L };
     switch (p.type) {
+      case 'hl': return hinterCard(p, L);
       case 'hotel': {
         const desc = { forest: 'Forest retreat – walking trails, lake, sauna', mountain: 'Mountain hotel – spa, ski & hiking base', roadside: 'Roadside motel – parking at your door, 24 h diner', country: 'Country house hotel – restaurant, gardens, events' }[p.kind];
         const ar = world.roads.find(q => q.access === p.name);

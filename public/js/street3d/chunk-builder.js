@@ -265,6 +265,15 @@ export function createChunkBuilder(world, R2D) {
         portals(out.obj, X0, Y0, run, st.hw + 1, H);
       }
     }
+    // gravel tracks out to the hinterland's hamlets, mines and outposts
+    if (s <= 16) for (const pl of world.placesInRect(X0 - 9000, Y0 - 9000, X0 + CS + 9000, Y0 + CS + 9000)) {
+      if (pl.type !== 'hl') continue;
+      const tr = world.hinterTrack(pl); if (!tr) continue;
+      let bx0 = 1e9, by0 = 1e9, bx1 = -1e9, by1 = -1e9;
+      for (let q = 0; q < tr.length; q += 2) { bx0 = Math.min(bx0, tr[q]); bx1 = Math.max(bx1, tr[q]); by0 = Math.min(by0, tr[q + 1]); by1 = Math.max(by1, tr[q + 1]); }
+      if (bx1 < X0 - 5 || bx0 > X0 + CS + 5 || by1 < Y0 - 5 || by0 > Y0 + CS + 5) continue;
+      for (const run of pieces(tr, null)) ribbon(F, X0, Y0, s, run.pts, 2.2, { st: Math.max(6, s / 2), lift: 0.18, col: hex('#b9a47e'), kind: 0, occ: out.occ, surf: s === 8 ? out.surf : null });
+    }
     // farm tracks from farmyards to the road
     if (s <= 16) {
       const FR = 3000;
@@ -550,12 +559,13 @@ export function createChunkBuilder(world, R2D) {
     }
     // villages and small places along the roads
     for (const pl of world.placesInRect(X0, Y0, X0 + CS, Y0 + CS)) {
-      if (pl.x < X0 || pl.x >= X0 + CS || pl.y < Y0 || pl.y >= Y0 + CS || !/^(village|fishing|resort|rest|lodge|beach|hut)$/.test(pl.type)) continue;
+      if (pl.x < X0 || pl.x >= X0 + CS || pl.y < Y0 || pl.y >= Y0 + CS || !/^(village|fishing|resort|rest|lodge|beach|hut|hl)$/.test(pl.type)) continue;
       let Lay; try { Lay = world.placeLayout(pl); } catch (e) { continue; }
       for (const B of Lay.B) {
         const u = (B[0] + B[2]) / 2, v = (B[1] + B[3]) / 2, x = pl.x + u * pl.ca - v * pl.sa, y = pl.y + u * pl.sa + v * pl.ca;
         const ha = (B[2] - B[0]) / 2, hc = (B[3] - B[1]) / 2, g = drape(x, y, 8, Math.max(ha, hc)), H = (B[4] || 1) * 3.2 + 1.2;
-        const wall = B[6] === 'h' ? hex('#e8dcc6') : B[6] === 'c' ? hex('#efe9dc') : hex('#d9d4cb'), roof = B[6] === 'h' ? hex('#a9472f') : hex('#6a6c70');
+        const PW = { h: '#e8dcc6', c: '#efe9dc', f: '#b8a27c', i: '#c9c7c2', g: '#dfeef0', t: '#efe2cc', s: '#eadbc2' }, PR = { h: '#a9472f', f: '#7a4a32', g: '#cfe3e6', i: '#8d9196', t: '#8a4b38' };
+        const wall = hex(PW[B[6]] || '#d9d4cb'), roof = hex(PR[B[6]] || '#6a6c70');
         building(out, X0, Y0, x, y, pl.ca, pl.sa, ha, hc, g - 1.5, g + H, wall, roof, null, `${B[5] || 'Building'} · ${B[4] || 1} floor${(B[4] || 1) > 1 ? 's' : ''} · ${Math.round(H)} m`, g, { floors: B[4] || 1, style: B[6] === 'h' ? 0 : B[6] === 'c' ? 1 : 0, front: -1, gable: B[6] === 'h' });
       }
       yield;

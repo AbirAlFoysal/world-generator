@@ -159,6 +159,14 @@ export function drawLabels(left, top, mpp) {
         if (!fits(x - 6, y - 8, x + 10 + w, y + 8)) continue;
         ctx.beginPath(); ctx.moveTo(x - 6, y + 4); ctx.lineTo(x, y - 5); ctx.lineTo(x + 6, y + 4); ctx.strokeStyle = '#7a6448'; ctx.lineWidth = 2; ctx.stroke();
         text(label, x + 9, y, font, '#7a6448', 'left', 3);
+      } else if (p.type === 'hl') {
+        const K = SeedWorld.HINTER_KINDS[p.kind];
+        if (z < K.minZ) continue;
+        if (K.res) {
+          const font = `${p.kind === 'hamlet' || p.kind === 'nomad' ? 500 : 600} ${p.kind === 'hamlet' || p.kind === 'nomad' ? 10.5 : 11}px system-ui, sans-serif`;
+          ctx.font = font; const w = ctx.measureText(p.name).width;
+          if (fits(x - w / 2 - 2, y - 8, x + w / 2 + 2, y + 8)) text(p.name, x, y, font, p.kind === 'hamlet' ? '#6f6973' : '#5b5560', 'center', 3);
+        } else { const ic = SeedWorld.HINTER_ICON[p.kind] || ['#6f6a7a', '•']; icon(x, y, ic[0], ic[1], p.name, 7.5); }
       } else {
         const st = PL[p.type];
         if (!st || z < st[2]) continue;
@@ -167,6 +175,15 @@ export function drawLabels(left, top, mpp) {
           ctx.font = font; const w = ctx.measureText(p.name).width;
           if (fits(x - w / 2 - 2, y - 8, x + w / 2 + 2, y + 8)) text(p.name, x, y, font, '#5b5560', 'center', 3);
         } else icon(x, y, st[0], st[1], p.name, 7.5);
+      }
+    }
+    if (z >= 7.6 && z < 10.4) {   // regional identities: the farming plains, mining districts, forests and deserts between the towns
+      for (const g of world.regionsInRect(left, top, left + cw * mpp, top + ch * mpp)) {
+        if (world.elev(g.x, g.y, 8) <= 0.004) continue;   // not on a lake or the sea
+        const [x, y] = S(g.x, g.y), label = g.name.toUpperCase(), font = 'italic 600 10.5px system-ui, sans-serif';
+        ctx.font = font; ctx.letterSpacing = '1.5px'; const w = ctx.measureText(label).width;
+        if (fits(x - w / 2, y - 7, x + w / 2, y + 7)) text(label, x, y, font, 'rgba(110,96,80,0.85)', 'center', 3);
+        ctx.letterSpacing = '0px';
       }
     }
     if (z >= 13.3) {   // farm names
