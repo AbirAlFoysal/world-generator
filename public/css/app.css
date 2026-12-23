@@ -30,6 +30,8 @@ button.primary:hover { background:#3d5ae6; }
 #zoom button { border:0; border-radius:0; width:38px; height:38px; font-size:20px; }
 #zoom button + button { border-top:1px solid var(--line); }
 #hud { left:14px; bottom:14px; padding:7px 12px; font-size:12.5px; color:#45414f; max-width:calc(100vw - 200px); }
+#hud .xyz { margin-top:2px; font-variant-numeric:tabular-nums; }
+#hud .dim { opacity:.6; }
 #hud .busy { color:var(--acc); }
 #tip { display:none; padding:9px 12px; font-size:12.5px; pointer-events:none; min-width:200px; max-width:360px; z-index:5; }
 #tip .t { font-weight:650; font-size:13.5px; }
@@ -98,6 +100,7 @@ body.svdrop #map { cursor:crosshair; }
 body.svdrop #svTip, #svTip.show { display:block; }
 #sv3d { position:fixed; inset:0; z-index:1000; background:#bcd3ec; overflow:hidden; font:13px/1.35 system-ui, sans-serif; color:#1f2430; user-select:none; }
 #sv3d canvas#sv3dCanvas { position:absolute; inset:0; width:100%; height:100%; display:block; outline:none; cursor:grab; touch-action:none; }
+#sv3d #svLabels { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
 #sv3d .sv-ret { position:absolute; left:50%; top:50%; width:18px; height:18px; margin:-9px 0 0 -9px; pointer-events:none;
   background:linear-gradient(#fff,#fff) center/2px 18px no-repeat, linear-gradient(#fff,#fff) center/18px 2px no-repeat; filter:drop-shadow(0 0 1.5px rgba(0,0,0,.8)); }
 #sv3d .sv-read { position:absolute; left:50%; top:calc(50% + 18px); transform:translateX(-50%); padding:3px 9px; border-radius:6px; background:rgba(20,24,32,.62); color:#fff;

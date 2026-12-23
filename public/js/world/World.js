@@ -19,6 +19,7 @@ import { FarmlandMixin } from './parts/farmland.js';
 import { InteriorsMixin } from './parts/interiors.js';
 import { NatureMixin } from './parts/nature.js';
 import { PortsMixin } from './parts/ports.js';
+import { PropsMixin } from './parts/props.js';
 import { RailwaysMixin } from './parts/railways.js';
 import { RiversMixin } from './parts/rivers.js';
 import { RoadGuardMixin } from './parts/road-guard.js';
@@ -76,11 +77,11 @@ export class World {
   }
 }
 
-World.NETV = 'net-7';      // bump whenever road / rail generation changes, so stale caches are ignored
+World.NETV = 'net-8';      // bump whenever road / rail generation changes, so stale caches are ignored
 
 // copy every feature's methods onto World.prototype (a method defined twice is a bug)
 for (const M of [TerrainMixin, CountriesMixin, RiversMixin, CitiesMixin, FarmlandMixin, SitesMixin, RoadsMixin, RoadGuardMixin, ScenicRoadsMixin, LevelCrossingsMixin, HinterlandMixin, CountrysideMixin,
-  RailwaysMixin, DirectionsMixin, TransitMixin, PortsMixin, DiscoverMixin, NatureMixin, CityGridMixin, CityQuartersMixin, CityStreetsMixin, CityBlocksMixin, CityBuildingsMixin, InteriorsMixin, CityPeopleMixin, BoundariesMixin]) {
+  RailwaysMixin, DirectionsMixin, TransitMixin, PortsMixin, DiscoverMixin, NatureMixin, CityGridMixin, CityQuartersMixin, CityStreetsMixin, CityBlocksMixin, CityBuildingsMixin, InteriorsMixin, CityPeopleMixin, BoundariesMixin, PropsMixin]) {
   for (const k of Object.getOwnPropertyNames(M.prototype)) {
     if (k === 'constructor') continue;
     if (Object.prototype.hasOwnProperty.call(World.prototype, k)) throw new Error(`World.${k} is defined twice (${M.name})`);

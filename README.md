@@ -39,10 +39,11 @@ World.js            the World class: constructor (generation order), network cac
 parts/              one file per feature, each a mixin of World methods (`this` is the world)
   terrain  countries  rivers  cities  farmland  sites  roads  road-guard  scenic-roads  level-crossings  countryside
   railways  directions  transit  ports  discover  nature
-  city-grid  city-quarters  city-blocks  city-buildings  interiors  city-people  boundaries
+  city-grid  city-quarters  city-blocks  city-buildings  interiors  city-people  boundaries  props
 catalog/            building uses & facility types (buildings.js), land-cover classes (landcover.js),
                     settlement tiers & city quarters (settlements.js),
-                    walls, fences, hedges, toppings & gates (boundaries.js)
+                    walls, fences, hedges, toppings & gates (boundaries.js),
+                    small things and which of them belong together (props.js, scenes.js)
 util/               hash & seeded random, noise, heaps, polyline geometry, spatial index
 names.js            procedural languages and place names
 config.js           world size and tuning constants
@@ -136,17 +137,36 @@ A plot therefore always gets the same boundary, whatever order things are genera
 
 The 3D view draws the patterns procedurally in the shader (kind 5). Gaps are cut out, and thin wire fades with distance.
 
+### Props (gardens, streets, yards, parks)
+
+Everything small that stands around: benches, bins, sheds, barbecues, playgrounds, parked cars, street trees, market stalls, pallets, graves, tractors, boulders. The 2D map does not draw them, only the 3D view does.
+
+- **`catalog/props.js`** is the list: 487 items in 18 categories. Each is one line of text with a name, how it stands (in the open, against an edge, against a wall, or growing wild), up to three palettes, and its parts. Parts are boxes, cylinders, cones, blobs, gables, wheels and bars in real metres, so any engine can build them. An item times its colours is a named variation ("Bistro table and chairs, teal"); there are about 3,800.
+- **`catalog/scenes.js`** says what belongs together. A scene is a short list of items with chances: a cottage front, a vegetable garden, a scrapyard, a skate corner, a churchyard. Tables link scenes to block types, special buildings (`EXTRAS`), streets, settlements and land cover, and `CLIMATE` limits what grows where.
+- **`parts/props.js`** decides where things stand. Country and city each like some scenes and items more than others; wealth and climate tilt the choice, so two cities do not furnish their gardens alike. Nothing is placed in a building, on a driveway, a path to a door, a river or a railway.
+
+| Method | Gives the props of |
+|---|---|
+| `blockProps(city, block)` | the plots of one city block |
+| `streetProps(city, cell)` | pavements (`pave`), carriageways with parked cars (`road`) and leftover ground (`verge`) of one street cell |
+| `placeProps(place)`, `farmProps(farm)` | a settlement, a farmyard |
+| `countryProps(i, j)` | a 512 m cell of open country and its roadsides |
+
+A prop is `[id, x, y, ux, uy, scale, hash]`: the item `PROP_LIST[id]` at world `(x, y)`, its width along `(ux, uy)`, its front towards `(-uy, ux)`. `propVariant(item, hash)` returns its colours and name.
+
+To add an item, add a line to `props.js` and name it in a scene. `test/props.test.mjs` checks both files in under a second.
+
 ### app/
 
 `context.js` is the shared base: canvas, view, tile cache, zoom levels, constants. It imports no other UI module, so every module can use it while loading. `state.js` holds the UI state that several modules write (animation targets, hover, selection). `main.js` is the entry point. It loads every UI module and boots the map.
 
 ### street3d/
 
-`chunk-builder.js` turns world data into plain vertex arrays (`gl/mesh-builder.js`) and does not touch WebGL. `viewer.js` does the WebGL work: streaming chunks around the camera, controls and the HUD. A port to a game engine would reuse the generator and the chunk-builder logic and replace the viewer.
+`chunk-builder.js` turns world data into plain vertex arrays (`gl/mesh-builder.js`) and does not touch WebGL. `viewer.js` does the WebGL work: streaming chunks around the camera, controls and the HUD. `props.js` builds the small things in tiles of 64 m around the camera: everything within 160 m, only big items up to 430 m. Their names float above the nearest ones (**Labels** button or `L`). A port to a game engine would reuse the generator and the chunk-builder logic and replace the viewer.
 
 ## Determinism and the golden tests
 
-Worlds must be identical for the same seed: same code, same world. `test/golden.json` stores fingerprints (hashes) of two complete worlds: terrain, countries, cities, roads, railways, buildings, interiors, routes, and so on. It also stores a fingerprint of about 12,000 floor-plan values. `npm test` (about 2–3 min) fails if any of them change.
+Worlds must be identical for the same seed: same code, same world. `test/golden.json` stores fingerprints (hashes) of two complete worlds: terrain, countries, cities, roads, railways, buildings, interiors, routes, and so on. It also stores a fingerprint of about 12,000 floor-plan values. `npm test` (about 2–3 min) fails if any of them change. It also checks the props catalogue.
 
 - **An unintended change** is a bug. Find it before committing.
 - **An intended change** (a new feature, a tweak): run `npm run golden:update` and commit the new `golden.json` with the change. If road or rail generation changed, also bump `World.NETV` in `world/World.js`, so that road networks cached in visitors' browsers (IndexedDB) are rebuilt.

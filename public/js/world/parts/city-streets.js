@@ -12,7 +12,6 @@
 // lanes can stand beside a planned estate. The blocks an engine makes are polygons; buildings stand on straight plot areas
 // cut from them (../streets/plots.js), each an ordinary block object with a frame of its own (blk.own).
 
-import { ART } from '../config.js';
 import { FAC } from '../catalog/buildings.js';
 import { QUARTERS } from '../catalog/settlements.js';
 import { cap, makeWord } from '../names.js';
@@ -65,13 +64,16 @@ export class CityStreetsMixin {
   // half the width of a main road: vertical / horizontal line number `line` of the net, beside cell number `along`
   mainHalf(c, vertical, line, along) {
     const f = c.form;
-    if (f === 'grid' || !f) return ART;
-    const third = line % 3 === 0, h = rnd3(line * 2 + (vertical ? 1 : 0), Math.floor(along / 2), c.ns + 0x3a1);
-    if (f === 'planned') return third ? 12 : 9;
-    if (f === 'radial') return line === 0 ? 14 : third ? 11 : 8;
-    if (f === 'organic') return third ? 8 : h < 0.3 ? 5.5 : 3.4;
-    return third ? 10 : h < 0.4 ? 7.5 : 5;
+    // every third line is a high road, one width along its whole length; the others change from stretch to stretch
+    const id = line * 2 + (vertical ? 1 : 0), third = line % 3 === 0, h = rnd3(id, Math.floor(along / 2), c.ns + 0x3a1), g = rnd3(id, 0, c.ns + 0x3a2);
+    if (f === 'grid' || !f) return third ? 15 + g * 4 : h < 0.4 ? 11 : 7.5;
+    if (f === 'planned') return third ? 14 + g * 4 : h < 0.4 ? 10.5 : 8;
+    if (f === 'radial') return line === 0 ? 18 : third ? 12.5 + g * 3 : h < 0.4 ? 9 : 7;
+    if (f === 'organic') return third ? 9.5 + g * 3 : h < 0.3 ? 6.5 : 4;
+    return third ? 12 + g * 3.5 : h < 0.4 ? 8.5 : 5.5;
   }
+  // half the width of a side street of the rectangular grid, on the line u (vertical) or v = at of the city's net
+  sideHalf(c, vertical, at) { return 4.5 + 4 * rnd3(Math.round(at * 4), vertical ? 1 : 0, c.ns + 0x3a3); }
   // the engine a street cell is laid out by, null = the rectangular grid
   streetMode(c, cell) {
     const f = c.form, q = cell.q.type, x = (cell.i + 0.5) * c.S, y = (cell.j + 0.5) * c.S;

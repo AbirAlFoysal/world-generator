@@ -85,5 +85,10 @@ export function fingerprint(SW, seed) {
   }
   bnd.push(Array.from({ length: 40 }, (_, k) => w.farmsteads(300 + k * 17, 500 + k * 11).map(f => { const F = w.farmBoundary(f); return F.st ? [F.st.name, F.segs.map(s => s.gates.map(g => [g.s0, g.g.id]))] : null; })));
   out.boundaries = H(bnd);
+  // the small things: on plots, along the streets, in settlements, on farms and in the open country
+  const props = [];
+  for (const c of pick) for (const [i, j] of [[0, 0], [1, 0], [0, -1]]) { const cl = w.cell(c, i, j); if (cl) props.push(w.blocks(c, cl).slice(0, 25).map(b => w.blockProps(c, b)), w.streetProps(c, cl)); }
+  props.push(w.places.slice(0, 12).map(p => w.placeProps(p)), w.farmsteads(300, 500).map(f => w.farmProps(f)), pick.map(c => w.countryProps(Math.floor((c.x + c.R * 2) / 512), Math.floor(c.y / 512))));
+  out.props = H(props);
   return out;
 }

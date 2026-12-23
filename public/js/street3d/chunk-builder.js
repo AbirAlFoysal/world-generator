@@ -2,8 +2,12 @@
 // Pure geometry, no WebGL: this is the layer to port when moving to a game engine.
 
 import { CL, CS, EH, OCT, SW, USES, clamp, hash2, hex, mix } from './config.js';
-import { ARTERIAL, ASPHALT, BIO, BLOCK, DRYGRASS, HILL, KIND, MEADOW, MOUNT, OPENRIVER, RAILLAND, RIVER, ROAD, SAND, SEABED, SIDEWALK, URBAN, WATER } from './palette.js';
+import { ARTERIAL, ASPHALT, BIO, BLOCK, DRYGRASS, HILL, KIND, MEADOW, MOUNT, OPENRIVER, RAILLAND, RIVER, ROAD, roadHalf, SAND, SEABED, SIDEWALK, URBAN, WATER } from './palette.js';
 import { MB } from './gl/mesh-builder.js';
+import { createLamps } from './lamps.js';
+import { createLandmarks } from './landmarks.js';
+import { createPaths } from './paths.js';
+import { createProps } from './props.js';
 
 // ------------------------------------------------------------------ chunk geometry: world data -> meshes (no WebGL here)
 export function createChunkBuilder(world, R2D) {
@@ -29,8 +33,9 @@ export function createChunkBuilder(world, R2D) {
 
   // biome colour & materials at a terrain node
   const cityList = (x0, y0, x1, y1) => world.citiesInRect(x0 - 40000, y0 - 40000, x1 + 40000, y1 + 40000).filter(c => c.x + c.R * 1.6 > x0 && c.x - c.R * 1.6 < x1 && c.y + c.R * 1.6 > y0 && c.y - c.R * 1.6 < y1);
-  function ground(x, y, cities) {
-    const e = world.elev(x, y, 12);
+  function ground(x, y, cities, marks) {
+    const e = world.elev(x, y, 12), own = marks && e > 0 ? marks.groundAt(x, y) : null;
+    if (own) return { c: own, farm: 0, dune: 0 };       // inside the fence of an airport, a base, a power station
     if (e <= 0) return { c: mix(SAND, SEABED, clamp(-e / 0.02, 0, 1)), farm: 0, dune: 0 };
     const m = world.moist(x, y);
     world.cover(x, y, e, m, 8);
@@ -50,8 +55,8 @@ export function createChunkBuilder(world, R2D) {
 
   function* buildChunk(ci, cj, step) {
     const X0 = ci * CS, Y0 = cj * CS, n = CS / step, bx = Math.floor(X0 / 1024) * 1024, by = Math.floor(Y0 / 1024) * 1024;
-    const out = { terrain: new MB(n * n * 6 + 64), flat: new MB(4096), obj: new MB(4096), blds: [], surf: [], minH: 1e9, maxH: -1e9 };
-    const cities = cityList(X0, Y0, X0 + CS, Y0 + CS);
+    const out = { terrain: new MB(n * n * 6 + 64), flat: new MB(4096), obj: new MB(4096), blds: [], surf: [], props: [], minH: 1e9, maxH: -1e9 };
+    const cities = cityList(X0, Y0, X0 + CS, Y0 + CS), marks = landmarks.around(X0, Y0);
     // heights
     const N1 = n + 1, H = new Float32Array((n + 3) * (n + 3));
     for (let j = -1; j <= n + 1; j++) {
@@ -61,7 +66,7 @@ export function createChunkBuilder(world, R2D) {
     const hh = (i, j) => H[(j + 1) * (n + 3) + i + 1];
     // colours on a grid of at least 16 m
     const cs = Math.max(step, 16), cn = CS / cs, CN1 = cn + 1, col = new Array(CN1 * CN1);
-    for (let j = 0; j <= cn; j++) { for (let i = 0; i <= cn; i++) col[j * CN1 + i] = ground(X0 + i * cs, Y0 + j * cs, cities); if (j % 4 === 3) yield; }
+    for (let j = 0; j <= cn; j++) { for (let i = 0; i <= cn; i++) col[j * CN1 + i] = ground(X0 + i * cs, Y0 + j * cs, cities, marks); if (j % 4 === 3) yield; }
     const colAt = (i, j) => {
       const fx = i * step / cs, fy = j * step / cs, a = Math.min(cn - 1, Math.floor(fx)), b = Math.min(cn - 1, Math.floor(fy)), tx = fx - a, ty = fy - b;
       const c00 = col[b * CN1 + a], c10 = col[b * CN1 + a + 1], c01 = col[(b + 1) * CN1 + a], c11 = col[(b + 1) * CN1 + a + 1];
@@ -98,7 +103,15 @@ export function createChunkBuilder(world, R2D) {
     }
     yield;
     yield* buildLines(out, X0, Y0, step);
+    if (step <= 16 && marks.sites.length + marks.ports.length + marks.places.length) for (let k = 0; k < 4096; k++)      // no crops or wild trees there
+      if (!out.occ[k] && marks.taken(X0 + (k % 64 + 0.5) * 8, Y0 + ((k >> 6) + 0.5) * 8)) out.occ[k] = 1;
+    yield;
+    yield* landmarks.build(out, X0, Y0, step, marks, cities);
+    if (step === 8) lamps.roads(out, X0, Y0, marks);
+    if (step <= 16) yield* paths.country(out, X0, Y0, step, marks);
     if (step <= 16 && R2D && R2D.forEachField) yield* buildFields(out, X0, Y0, step);
+    if (step === 8) paths.keepTrees(out, X0, Y0);
+    if (step === 8) yield* props.country(out, X0, Y0, marks);
     if (step === 8) yield* buildCity(out, X0, Y0, cities);
     if (step === 8) yield* buildTrees(out, X0, Y0, cities);
     return out;
@@ -257,7 +270,7 @@ export function createChunkBuilder(world, R2D) {
     const maxCls = s <= 16 ? 4 : s <= 32 ? 3 : 2, stp = Math.max(6, s / 2), near = s <= 16;
     for (const r of world.roadsInRect(X0 - 50, Y0 - 50, X0 + CS + 50, Y0 + CS + 50)) {
       if (r.cls > maxCls) continue;
-      const st = ROAD[Math.min(4, r.cls)], P = r.trim || r.pts;
+      const st = { ...ROAD[Math.min(4, r.cls)], hw: roadHalf(r) }, P = r.trim || r.pts;
       if (!P || P.length < 4) continue;
       for (const run of pieces(P, r.trimTun)) {
         const H = ribbon(F, X0, Y0, s, run.pts, st.hw, { st: stp, lift: r.cls <= 2 ? 0.32 : 0.22, col: st.col, kind: st.mark ? KIND.ROAD : 0, mw: st.hw, side: st.sh, sideW: 1.6, sideDrop: 0.18,
@@ -297,7 +310,8 @@ export function createChunkBuilder(world, R2D) {
     }
     // level crossings: a road-level deck over the track, signal posts with St Andrew's crosses and twin red lights,
     // barrier arms standing raised (no train coming)
-    if (s <= 16) for (const X of world.crossingsInRect(X0, Y0, X0 + CS, Y0 + CS)) {
+    if (s <= 16) for (const XC of world.crossingsInRect(X0, Y0, X0 + CS, Y0 + CS)) {
+      const X = XC.town || !XC.road ? XC : { ...XC, hw: roadHalf(XC.road) };      // as wide as the road is built
       const D = SW.CROSSING[X.kind], O = out.obj, sin = Math.max(0.35, Math.abs(X.ux * X.ry - X.uy * X.rx)), g0 = drape(X.x, X.y, s, X.hw);
       box(O, X.x - X0, X.y - Y0, X.rx, X.ry, (X.hw + 0.8) / sin, 1.9, g0 + 0.2, g0 + 0.62, hex('#57595d'), hex('#5b5d61'));
       for (const gq of [-0.72, 0.72]) box(O, X.x - X0 - X.ry * gq, X.y - Y0 + X.rx * gq, X.rx, X.ry, (X.hw + 0.8) / sin, 0.05, g0 + 0.62, g0 + 0.66, hex('#9a9894'));
@@ -351,7 +365,10 @@ export function createChunkBuilder(world, R2D) {
   function* buildFields(out, X0, Y0, s) {
     const F = out.flat, O = out.obj, occ = out.occ, near = s === 8;
     const own = (x, y) => x >= X0 && x < X0 + CS && y >= Y0 && y < Y0 + CS;
-    const free = (x, y) => own(x, y) && !(occ && occ[Math.floor((y - Y0) / 8) * 64 + Math.floor((x - X0) / 8)]);
+    // ground not taken by a road or building, and (free) not on a footpath either
+    const open = (x, y) => own(x, y) && !(occ && occ[Math.floor((y - Y0) / 8) * 64 + Math.floor((x - X0) / 8)]), T = out.trails || [];
+    const trail = (x, y, m) => { for (const [ax, ay, bx, by, l] of T) { if (Math.abs(x - ax) > m + l || Math.abs(y - ay) > m + l) continue; const dx = bx - ax, dy = by - ay, f = clamp(((x - ax) * dx + (y - ay) * dy) / (l * l), 0, 1); if (Math.hypot(x - ax - dx * f, y - ay - dy * f) < m) return true; } return false; };
+    const free = (x, y) => open(x, y) && !trail(x, y, 1.5);
     // highest ground any neighbouring detail level could show here
     const gH = (x, y) => Math.max(meshH(x, y, 8), meshH(x, y, 16), s === 16 ? meshH(x, y, 32) : -1e9);
     const fields = [];
@@ -369,7 +386,8 @@ export function createChunkBuilder(world, R2D) {
         for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
           const ua = a0 + (a1 - a0) * i / nu, ub = a0 + (a1 - a0) * (i + 1) / nu, va2 = b0 + (b1 - b0) * j / nv, vb2 = b0 + (b1 - b0) * (j + 1) / nv;
           const m = W((ua + ub) / 2, (va2 + vb2) / 2);
-          if (!free(m[0], m[1])) continue;
+          if (!open(m[0], m[1]) && !(st < 4 && own(m[0], m[1]))) continue;
+          if (trail(m[0], m[1], st < 4 ? 1.6 : st * 0.75 + 1.6)) { if (st >= 4) surface(ua, ub, va2, vb2, s === 8 ? 2 : 3.5, lift, col, mat); continue; }      // a path runs through: cut in small pieces along it
           const P = [W(ua, va2), W(ub, va2), W(ub, vb2), W(ua, vb2)], Hc = P.map(q => gH(q[0], q[1]));
           // terrain must not poke through the inside of the quad
           let need = 0;
@@ -401,10 +419,11 @@ export function createChunkBuilder(world, R2D) {
         // row crops / ploughed ridges: a prism per row, following the ground in 8 m steps
         const w = crop.sp * (crop.k === 'ridge' ? 0.45 : 0.4);
         for (let v = v0 + crop.sp / 2; v < v1; v += crop.sp) {
-          const n = Math.max(1, Math.ceil((u1 - u0) / 8));
+          const n = Math.max(1, Math.ceil((u1 - u0) / 8)), us = [u0];
+          for (let k = 0; k < n; k++) { const a = u0 + (u1 - u0) * k / n, e = u0 + (u1 - u0) * (k + 1) / n, q = W((a + e) / 2, v), m = T.length && trail(q[0], q[1], 6) ? 5 : 1; for (let i = 1; i <= m; i++) us.push(a + (e - a) * i / m); }
           let prev = null;
-          for (let k = 0; k <= n; k++) {
-            const u = u0 + (u1 - u0) * k / n, L = W(u, v - w), Rr = W(u, v + w), M = W(u, v);
+          for (const u of us) {
+            const L = W(u, v - w), Rr = W(u, v + w), M = W(u, v);
             const hg = Math.max(gH(L[0], L[1]), gH(Rr[0], Rr[1]), gH(M[0], M[1])) + 0.02;
             const hh = crop.h * (0.94 + R() * 0.12), tw = crop.k === 'ridge' ? 0.15 : 0.45;
             const TL = W(u, v - w * tw), TR = W(u, v + w * tw);
@@ -501,6 +520,7 @@ export function createChunkBuilder(world, R2D) {
           const base = makeBase((u, v, o) => world.rigid(f, u, v, o), (x, y, o) => world.unrigid(f, x, y, o), [ext[0] - 2, ext[1] - 2, ext[2] + 2, ext[3] + 2], null);
           drawBase(out, X0, Y0, base, () => hex('#c4b896'), hex('#9c8f74'));
           const onBase = (x, y) => { const q = world.unrigid(f, x, y, [0, 0]), r = base.rect; return q[0] >= r[0] && q[0] <= r[2] && q[1] >= r[1] && q[1] <= r[3]; };
+          props.farm(out, fm, (x, y) => onBase(x, y) ? base.top(x, y) : meshH(x, y, 8));
           const FB = world.farmBoundary(fm);
           if (FB.segs.length) {
             const R = FB.rect, cu = (R[0] + R[2]) / 2, cv = (R[1] + R[3]) / 2;
@@ -551,24 +571,15 @@ export function createChunkBuilder(world, R2D) {
         world.toWorld(c, (cl.x0 + cl.x1) / 2, (cl.y0 + cl.y1) / 2, p);
         if (p[0] < X0 || p[0] >= X0 + CS || p[1] < Y0 || p[1] >= Y0 + CS) continue;
         const sg = streetGrid(c, cl), blocks = world.blocks(c, cl), bases = blocks.map(b => blockBase(c, b, sg));
-        cellSurface(out, X0, Y0, sg, bases);
+        cellSurface(out, X0, Y0, sg, bases, cl.nearPort ? c.port : null);
         if (cl.net) blockPads(out, X0, Y0, c, cl, sg);
-        blocks.forEach((b, k) => { blockGeometry(out, X0, Y0, c, b, bases[k]); blockBoundaries(out, X0, Y0, c, b, bases[k]); });
+        blocks.forEach((b, k) => { blockGeometry(out, X0, Y0, c, b, bases[k], cl, sg); blockBoundaries(out, X0, Y0, c, b, bases[k]); });
+        paths.pavements(out, X0, Y0, c, cl, sg);
+        lamps.city(out, X0, Y0, c, cl, sg, blocks, bases);
+        yield;
+        yield* props.city(out, c, cl, sg, blocks, bases);
         yield;
       }
-    }
-    // villages and small places along the roads
-    for (const pl of world.placesInRect(X0, Y0, X0 + CS, Y0 + CS)) {
-      if (pl.x < X0 || pl.x >= X0 + CS || pl.y < Y0 || pl.y >= Y0 + CS || !/^(village|fishing|resort|rest|lodge|beach|hut|hl)$/.test(pl.type)) continue;
-      let Lay; try { Lay = world.placeLayout(pl); } catch (e) { continue; }
-      for (const B of Lay.B) {
-        const u = (B[0] + B[2]) / 2, v = (B[1] + B[3]) / 2, x = pl.x + u * pl.ca - v * pl.sa, y = pl.y + u * pl.sa + v * pl.ca;
-        const ha = (B[2] - B[0]) / 2, hc = (B[3] - B[1]) / 2, g = drape(x, y, 8, Math.max(ha, hc)), H = (B[4] || 1) * 3.2 + 1.2;
-        const PW = { h: '#e8dcc6', c: '#efe9dc', f: '#b8a27c', i: '#c9c7c2', g: '#dfeef0', t: '#efe2cc', s: '#eadbc2' }, PR = { h: '#a9472f', f: '#7a4a32', g: '#cfe3e6', i: '#8d9196', t: '#8a4b38' };
-        const wall = hex(PW[B[6]] || '#d9d4cb'), roof = hex(PR[B[6]] || '#6a6c70');
-        building(out, X0, Y0, x, y, pl.ca, pl.sa, ha, hc, g - 1.5, g + H, wall, roof, null, `${B[5] || 'Building'} · ${B[4] || 1} floor${(B[4] || 1) > 1 ? 's' : ''} · ${Math.round(H)} m`, g, { floors: B[4] || 1, style: B[6] === 'h' ? 0 : B[6] === 'c' ? 1 : 0, front: -1, gable: B[6] === 'h' });
-      }
-      yield;
     }
   }
   // the street surface of a city cell: a grid of nodes (every <= 8 m) draped over the terrain, shared by
@@ -598,15 +609,17 @@ export function createChunkBuilder(world, R2D) {
     return { nx, ny, G, heightAt };
   }
   // asphalt over the cell; quads hidden under a block base are left out
-  function cellSurface(out, X0, Y0, sg, bases) {
+  function cellSurface(out, X0, Y0, sg, bases, port = null) {
     const F = out.flat, { nx, ny, G } = sg, W1 = nx + 1;
     // the base a node is under (-1 none): a tile is left out only when one base hides all of it, never a lane between two
     const under = G.map(v => bases.findIndex(bs => { if (bs.covers) return bs.covers(v[0], v[2]); const r = bs.rect; return v[4] > r[0] + 0.5 && v[4] < r[2] - 0.5 && v[5] > r[1] + 0.5 && v[5] < r[3] - 0.5; }));
+    // beside a river or railway the ground between blocks is open land, but a street still runs along every block there is
+    const land = v => (v[3] === OPENRIVER || v[3] === RAILLAND) && bases.some(b => !b.covers && v[4] > b.rect[0] - 9 && v[4] < b.rect[2] + 9 && v[5] > b.rect[1] - 9 && v[5] < b.rect[3] + 9) ? ASPHALT : v[3];
     for (let b = 0; b < ny; b++) for (let a = 0; a < nx; a++) {
       const iA = b * W1 + a, iB = iA + 1, iC = iA + W1 + 1, iD = iA + W1;
       if (under[iA] >= 0 && under[iA] === under[iB] && under[iA] === under[iC] && under[iA] === under[iD]) continue;
       const A = G[iA], B = G[iB], C = G[iC], D = G[iD];
-      const col = [A, B, C, D].some(v => v[3] === ARTERIAL) ? ARTERIAL : A[3];
+      const col = [A, B, C, D].some(v => v[3] === ARTERIAL) ? ARTERIAL : port && landmarks.inPort(port, A[0], A[2]) ? PORTLAND : [A, B, C, D].some(v => land(v) === ASPHALT) ? ASPHALT : A[3];
       F.quad([A[0] - X0, A[1], A[2] - Y0], [B[0] - X0, B[1], B[2] - Y0], [C[0] - X0, C[1], C[2] - Y0], [D[0] - X0, D[1], D[2] - Y0], col);
     }
     for (const v of G) out.surf.push(v[0], v[2], 9, v[1]);
@@ -658,7 +671,8 @@ export function createChunkBuilder(world, R2D) {
           }
           if (R.length < 3) continue;
           const H = R.map(v => { const s = ((v[0] - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (v[1] - A[1])) / det, t = ((B[0] - A[0]) * (v[1] - A[1]) - (v[0] - A[0]) * (B[1] - A[1])) / det; return [v[0] + ox - X0, A[2] + (B[2] - A[2]) * s + (C[2] - A[2]) * t + lift, v[1] + oy - Y0]; });
-          for (let i = 1; i + 1 < H.length; i += 2) F.quad(H[0], H[i], H[i + 1], H[Math.min(i + 2, H.length - 1)], pads[k][1]);
+          const col = c.port && cl.nearPort && landmarks.inPort(c.port, H[0][0] + X0, H[0][2] + Y0) ? PORTLAND : pads[k][1];
+          for (let i = 1; i + 1 < H.length; i += 2) F.quad(H[0], H[i], H[i + 1], H[Math.min(i + 2, H.length - 1)], col);
         }
       }
     }
@@ -748,7 +762,7 @@ export function createChunkBuilder(world, R2D) {
       for (let t = 0; t <= 4; t++) { const u = ua + (ub - ua) * t / 4, v = va + (vb - va) * t / 4; map(u, v, p); low = Math.min(low, groundH(p[0], p[1]), streetH ? streetH(u, v) : 1e9); }
       edges.push([node(ua, va), node(ub, vb), low - 0.5]);
     }
-    return { rect, top, U, V, N, edges, level: flat && bx === 0 && by === 0, flat };
+    return { rect, top, unmap, U, V, N, edges, level: flat && bx === 0 && by === 0, flat };
   }
   // draw a base: side walls (obj mesh) and its top (flat mesh); colourAt(u, v) gives the colour of the top at a grid cell
   function drawBase(out, X0, Y0, base, colourAt, wallCol) {
@@ -784,14 +798,14 @@ export function createChunkBuilder(world, R2D) {
     const [x0, y0, x1, y1] = b.B, m = SIDEWALK_W;
     return makeBase((u, v, o) => world.toWorld(c, u, v, o), (x, y, o) => world.toLocal(c, x, y, o), [x0 - m, y0 - m, x1 + m, y1 + m], sg ? sg.heightAt : null, { u: [x0, x1], v: [y0, y1] });
   }
-  const KERB_COL = hex('#a9a59c');
+  const KERB_COL = hex('#a9a59c'), PORTLAND = hex('#aaa9a6');
   // the floor of a building or tree standing on a base, and how deep its walls go (below the base top and the ground)
   const footing = (base, x, y, corners) => {
     let low = 1e9;
     for (const [cx, cy] of corners) low = Math.min(low, base.top(cx, cy), meshH(cx, cy, 8));
     return { floor: base.top(x, y), bottom: low - 0.3 };
   };
-  function blockGeometry(out, X0, Y0, c, b, base) {
+  function blockGeometry(out, X0, Y0, c, b, base, cl, sg) {
     const f = world.frame(c, b), [x0, y0, x1, y1] = b.B;
     const gc = hex((BLOCK[b.type] || (SW.FAC[b.type] && SW.FAC[b.type].ground) || BLOCK.res));
     const inner = b.type === 'park' || b.type === 'cemetery' || b.type === 'suburb' ? gc : mix(gc, [184, 180, 172], 0.2);
@@ -813,9 +827,11 @@ export function createChunkBuilder(world, R2D) {
       if (B[9] && style <= 1) style = 3;                      // flats or offices over shops
       building(out, X0, Y0, p[0], p[1], f.ux, f.uy, ha, hc, ft.bottom, ft.floor + B[4], wall, roof, acc, label, ft.floor, { floors: B[6], style, front: B[7] === undefined ? -1 : B[7] });
     });
-    // trees in parks, cemeteries, gardens: on the base too
+    landmarks.blockGrounds(out, X0, Y0, c, b, base);      // courts, pools, stands, car parks, stalls
+    const onPath = paths.block(out, X0, Y0, c, b, base, cl, sg);
+    // trees in parks, cemeteries, gardens: on the base too, off the paths
     if (/^(park|cemetery|vacant|suburb|plaza)$/.test(b.type)) {
-      for (const t of world.trees(c, b)) { world.rigid(f, t[0], t[1], p); const sd = SW.hash3(Math.round(p[0]), Math.round(p[1]), 5); tree(out.obj, p[0] - X0, p[1] - Y0, base.top(p[0], p[1]), pickSp(SPECIES.park, (sd >>> 8) / 16777216), sd, clamp(t[2] / 3.2, 0.6, 1.3)); }
+      for (const t of world.trees(c, b)) { if (onPath && onPath(t[0], t[1], 0.5)) continue; world.rigid(f, t[0], t[1], p); const sd = SW.hash3(Math.round(p[0]), Math.round(p[1]), 5); tree(out.obj, p[0] - X0, p[1] - Y0, base.top(p[0], p[1]), pickSp(SPECIES.park, (sd >>> 8) / 16777216), sd, clamp(t[2] / 3.2, 0.6, 1.3)); }
     }
   }
   // ------------------------------------------------------------ plot boundaries: walls, fences, hedges, gates (see world/parts/boundaries.js)
@@ -1167,6 +1183,7 @@ export function createChunkBuilder(world, R2D) {
         const r1 = hash2(X0 / G + i, Y0 / G + j, 71), r2 = hash2(X0 / G + i, Y0 / G + j, 72), r3 = hash2(X0 / G + i, Y0 / G + j, 73);
         if (r1 > 0.75) continue;
         const x = X0 + (i + 0.15 + r2 * 0.7) * G, y = Y0 + (j + 0.15 + r3 * 0.7) * G;
+        if (x >= X0 + CS || y >= Y0 + CS) continue;       // past the edge: the neighbour's ground, unknown here
         if (occ && occ[Math.floor((y - Y0) / 8) * 64 + Math.floor((x - X0) / 8)]) continue;
         const e = world.elev(x, y, 12);
         if (e <= 0.002) continue;
@@ -1182,6 +1199,10 @@ export function createChunkBuilder(world, R2D) {
       if (j % 6 === 5) yield;
     }
   }
+  const lamps = createLamps({ world, meshH, drape, box });
+  const landmarks = createLandmarks({ world, meshH, nodeH, drape, box, building, tree, convexParts, lamps });
+  const paths = createPaths({ world, meshH, occMark, lamps, landmarks });
+  const props = createProps({ world, meshH, drape, lamps });
   return { meshH, buildChunk, cityList, box };
 }
 

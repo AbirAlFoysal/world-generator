@@ -217,6 +217,13 @@ export class BoundariesMixin {
       return { rect: L.rect, front: L.front, row: L.row, bi: L.bi, cls };
     });
     else plots = [{ rect: B.slice(), front: blk.front, row: 0, bi: bl.length ? 0 : -1, cls: TYPE_CLS[t] || 'none', whole: true }];
+    // an empty plot is open ground. Only a single gap between two built plots may be walled, and at most two in a block
+    let walled = 0;
+    const openLot = k => {
+      if (!lots || plots[k].bi >= 0) return false;
+      const by = j => plots[j] && plots[j].row === plots[k].row && plots[j].bi >= 0;
+      return !(by(k - 1) && by(k + 1)) || walled >= 2;
+    };
     // the estate: one developer's choice per row of plots
     const estate = {};
     const P_ENCL = {
@@ -243,7 +250,8 @@ export class BoundariesMixin {
         if (R() < cul.coh) es = estate[key];
       }
       const rEnc = R(), rSide = R();
-      pl.enclosed = es ? es.enclosed : rEnc < (P_ENCL[cls] || 0);
+      pl.enclosed = openLot(k) ? false : es ? es.enclosed : rEnc < (P_ENCL[cls] || 0);
+      if (lots && pl.bi < 0 && pl.enclosed) walled++;
       // a walled front always returns along the sides (a front wall alone would end in mid-air)
       const sided = pl.enclosed && pl.cls !== 'shop' && pl.cls !== 'tower' ? true
         : cls === 'house' ? (es ? es.sided : rSide < cul.sides) : cls === 'apt' ? rSide < cul.sides * 0.7 : false;

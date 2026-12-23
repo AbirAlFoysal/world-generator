@@ -1,7 +1,6 @@
 // Intercity roads.
 // Every draw* function paints one map tile: (ctx, world, z, X0, Y0, TW, res) = canvas, world, zoom, tile origin (m), tile width (m), pixels.
 
-import { ART } from '../../world/index.js';
 import { S } from '../palette.js';
 
 // ------------------------------------------------------------ intercity roads
@@ -104,7 +103,7 @@ export function drawLevelCrossings(ctx, world, z, X0, Y0, TW, res) {
   ctx.save(); ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
   for (const X of xs) {
     const { ux, uy, rx, ry } = X, vx = -uy, vy = ux;
-    const hw = X.town ? Math.max(ART, mpp * 0.9) : Math.max(XHW[X.road.cls], (X.road.cls === 2 ? 0.6 : 0.5) * k * mpp);
+    const hw = X.town ? Math.max(X.hw + 1, mpp * 0.9) : Math.max(XHW[X.road.cls], (X.road.cls === 2 ? 0.6 : 0.5) * k * mpp);
     const cr = ux * ry - uy * rx, sin = Math.max(0.35, Math.abs(cr)), sgn = cr < 0 ? -sin : sin;   // sine of the crossing angle (signed)
     const cx = sx(X.x), cy = sy(X.y);
     if (z < 14) {   // a small red-and-white crossing sign beside the road

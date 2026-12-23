@@ -1,7 +1,8 @@
 // HUD and side-panel controls: scale bar, zoom level list, seed box, dice, zoom buttons, city search, random city.
 
 import { W } from '../world/index.js';
-import { LODS, MINZ, clamp, ctx, lodIndex, mppAt, view } from './context.js';
+import { EH } from '../street3d/config.js';
+import { LODS, MINZ, canvas, clamp, ctx, lodIndex, mppAt, view } from './context.js';
 import { ch, cityZoom, cw, flyTo, queued, setSeed, world, zoomBy } from './map.js';
 
 export function drawScale(mpp) {
@@ -41,6 +42,15 @@ function nearestCity(x, y, within) {
   if (!best && within > 1e8) for (const c of world.cities) { const d = Math.hypot(c.x - x, c.y - y); if (d < bd) { bd = d; best = c; } }
   return best;
 }
+// world coordinates: x metres east and y metres south of the map's top-left corner, z metres above the sea (the 3D view's own)
+let mouse = null;      // pointer on the map, in pixels; without one the middle of the view is read
+canvas.addEventListener('pointermove', e => { mouse = [e.offsetX, e.offsetY]; });
+canvas.addEventListener('pointerleave', () => { mouse = null; });
+function coords(mpp) {
+  const x = view.x + (mouse ? mouse[0] - cw / 2 : 0) * mpp, y = view.y + (mouse ? mouse[1] - ch / 2 : 0) * mpp;
+  if (x < 0 || y < 0 || x > W || y > W) return 'outside the world';
+  return `x ${Math.round(x)} · y ${Math.round(y)} · z ${Math.round(world.elev(x, y, 16) * EH)} m <span class="dim">(${mouse ? 'pointer' : 'centre'})</span>`;
+}
 let lastHud = '', hashTimer = 0;
 export function updateHud() {
   const li = lodIndex(view.z);
@@ -53,7 +63,7 @@ export function updateHud() {
   } else where = 'Open sea';
   const mpp = mppAt(view.z);
   const s = `<b>${LODS[li].name}</b> · zoom ${view.z.toFixed(1)} · ${mpp >= 1000 ? (mpp / 1000).toFixed(1) + ' km' : mpp.toFixed(mpp < 10 ? 2 : 0) + ' m'}/px · ${where}` +
-    (queued ? ` · <span class="busy">rendering ${queued}</span>` : '');
+    (queued ? ` · <span class="busy">rendering ${queued}</span>` : '') + `<div class="xyz">📍 ${coords(mpp)}</div>`;
   if (s !== lastHud) { hud.innerHTML = s; lastHud = s; }
   clearTimeout(hashTimer);
   hashTimer = setTimeout(() => {

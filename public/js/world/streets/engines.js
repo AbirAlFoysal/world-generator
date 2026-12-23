@@ -30,6 +30,7 @@ class Layout {
   cut(P, x, y, dx, dy, o) {
     const h = chord(P, x, y, dx, dy);
     if (!h) return null;
+    o = { ...o, w: o.w * (0.78 + rnd3(Math.round(x), Math.round(y), 0x51d) * 0.62) };      // no two streets are quite as wide
     const r = this.r, st = this.street(o.w), street = q => P[q.i][2].w > 0 || P[q.i][2].main;
     let flip = r() < 0.5;
     const s0 = street(h[0]), s1 = street(h[1]);

@@ -296,7 +296,7 @@ export function inspect(mx, my) {
         return card(world.streetName(c, vertical, k === 0 ? cl.j : k === 1 ? cl.i + 1 : k === 2 ? cl.j + 1 : cl.i), half < 7 ? 'Street' : 'Main road (arterial)', [row('Width', `${Math.round(half * 2)} m, ${half >= 11 ? 4 : 2} lanes`), row('City', c.name)]);
       }
       if (cl.net) return cl.net.polys.some(b => inRing(b.K, wx - c.x, wy - c.y)) ? card('Yards and gardens', c.name, [row('Behind', 'the buildings of this block')]) : card(cl.net.mode === 'lanes' ? 'Lane' : 'Local street', c.name, [row('Street plan', MODE_NAME[cl.net.mode])]);
-      return card('Local street', c.name, [row('Width', `${SeedWorld.STR * 2} m, 2 lanes`)]);
+      return card('Local street', c.name, [row('Width', '9–17 m, 2 lanes')]);
     }
   }
   if (c) { state.pick = { k: 'city', c }; return cityCard(c); }
