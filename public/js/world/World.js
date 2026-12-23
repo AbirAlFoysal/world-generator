@@ -76,7 +76,7 @@ export class World {
   }
 }
 
-World.NETV = 'net-6';      // bump whenever road / rail generation changes, so stale caches are ignored
+World.NETV = 'net-7';      // bump whenever road / rail generation changes, so stale caches are ignored
 
 // copy every feature's methods onto World.prototype (a method defined twice is a bug)
 for (const M of [TerrainMixin, CountriesMixin, RiversMixin, CitiesMixin, FarmlandMixin, SitesMixin, RoadsMixin, RoadGuardMixin, ScenicRoadsMixin, LevelCrossingsMixin, HinterlandMixin, CountrysideMixin,
