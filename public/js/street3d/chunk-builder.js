@@ -1205,6 +1205,6 @@ export function createChunkBuilder(world, R2D) {
   const landmarks = createLandmarks({ world, meshH, nodeH, drape, box, building, tree, convexParts, lamps });
   const paths = createPaths({ world, meshH, occMark, lamps, landmarks });
   const props = createProps({ world, meshH, drape, lamps });
-  return { meshH, buildChunk, cityList, box };
+  return { meshH, buildChunk, cityList, box, kit: { tree, drawBoundaries, post: lamps.post, SPECIES, CROP } };      // kit: single things, for the pictures in docs/tenants
 }
 
