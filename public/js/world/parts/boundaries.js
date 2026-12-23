@@ -373,21 +373,21 @@ export class BoundariesMixin {
       const ax = side % 2 === 0 ? 1 : 0, T0 = target(side, ins), R2 = [0, 0];
       const at = x => side % 2 === 0 ? this.rigid(f, a, x, R2) : this.rigid(f, x, a, R2);
       let x = T0;
-      if (c.warpA) {       // without a warp the frame is the city's own grid and T0 is exact
+      if (!blk.own && (c.warpA || c.ring)) {       // without a warp the frame is the city's own grid and T0 is exact
         let d = 0;
         for (let k = 0; k < 6; k++) {
-          at(x); this.toLocal(c, R2[0], R2[1], q);
+          at(x); this.blkLocal(c, blk, R2[0], R2[1], q);
           const e = q[ax] - T0;
           if (Math.abs(e) < 0.003) break;
           if (!k) {          // the slope, once: the warp is smooth over a few metres
             const P2 = [0, 0]; side % 2 === 0 ? this.rigid(f, a, x + 0.5, P2) : this.rigid(f, x + 0.5, a, P2);
-            d = (this.toLocal(c, P2[0], P2[1], [0, 0])[ax] - q[ax]) / 0.5;
+            d = (this.blkLocal(c, blk, P2[0], P2[1], [0, 0])[ax] - q[ax]) / 0.5;
             if (Math.abs(d) < 0.2) d = 1;
           }
           x -= e / d;
         }
       }
-      at(x); this.toLocal(c, R2[0], R2[1], q);
+      at(x); this.blkLocal(c, blk, R2[0], R2[1], q);
       const L = [q[0], q[1]];
       if (corner) {        // a street wall's end at the block corner meets the wall along the other street
         const al = 1 - ax, lo = al === 0 ? B[0] + edgeIns[3] : B[1] + edgeIns[0], hi = al === 0 ? B[2] - edgeIns[1] : B[3] - edgeIns[2];
@@ -416,7 +416,7 @@ export class BoundariesMixin {
           const sd = sideAt(u, v);
           if (sd < 0) return this.rigid(f, u, v, [0, 0]);
           const L = kerbPt(sd, sd % 2 === 0 ? u : v, streetIns(sd, sd % 2 === 0 ? u : v), false);
-          return this.toWorld(c, L[0], L[1], [0, 0]);
+          return this.blkWorld(c, blk, L[0], L[1], [0, 0]);
         };
         sg.Wa = end(sg.a[0], sg.a[1]); sg.Wb = end(sg.b[0], sg.b[1]);
         // safety: the snap onto a curved kerb may only nudge an end, never fling it across the street or the block
@@ -434,7 +434,7 @@ export class BoundariesMixin {
       }
     }
     const worldAt = (sg, t, out) => {
-      if (sg.street) return this.toWorld(c, sg.La[0] + (sg.Lb[0] - sg.La[0]) * t, sg.La[1] + (sg.Lb[1] - sg.La[1]) * t, out);
+      if (sg.street) return this.blkWorld(c, blk, sg.La[0] + (sg.Lb[0] - sg.La[0]) * t, sg.La[1] + (sg.Lb[1] - sg.La[1]) * t, out);
       out[0] = sg.Wa[0] + (sg.Wb[0] - sg.Wa[0]) * t; out[1] = sg.Wa[1] + (sg.Wb[1] - sg.Wa[1]) * t;
       return out;
     };
@@ -446,7 +446,7 @@ export class BoundariesMixin {
     const inBld = (x, y) => bldW.some((Q, i) => x > bbox[i][0] && x < bbox[i][2] && y > bbox[i][1] && y < bbox[i][3] && inside(Q, x, y));
     // the last word: a wall stands inside its own block, so whatever went wrong above it can never cross a street,
     // run through a neighbour's block or float off into the countryside
-    const LQ = [0, 0], inBlock = (x, y) => { this.toLocal(c, x, y, LQ); return LQ[0] > B[0] - 0.8 && LQ[0] < B[2] + 0.8 && LQ[1] > B[1] - 0.8 && LQ[1] < B[3] + 0.8; };
+    const LQ = [0, 0], inBlock = (x, y) => { this.blkLocal(c, blk, x, y, LQ); return LQ[0] > B[0] - 0.8 && LQ[0] < B[2] + 0.8 && LQ[1] > B[1] - 0.8 && LQ[1] < B[3] + 0.8; };
     const out = [];
     for (const sg of segs) {
       const L = segLen(sg), n = Math.max(1, Math.ceil(L / 0.5));

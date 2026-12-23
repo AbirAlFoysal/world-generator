@@ -529,11 +529,11 @@ export function createChunkBuilder(world, R2D) {
 
   // city: street surface over each street cell, sidewalks, block grounds, buildings and park trees
   function* buildCity(out, X0, Y0, cities) {
-    const F = out.flat, O = out.obj, p = [0, 0], q = [0, 0];
+    const p = [0, 0];
     for (const c of cities) {
       // which cells have their centre in this chunk
       let lx0 = 1e9, ly0 = 1e9, lx1 = -1e9, ly1 = -1e9;
-      for (const [x, y] of [[X0, Y0], [X0 + CS, Y0], [X0 + CS, Y0 + CS], [X0, Y0 + CS]]) { world.toLocal(c, x, y, q); lx0 = Math.min(lx0, q[0]); lx1 = Math.max(lx1, q[0]); ly0 = Math.min(ly0, q[1]); ly1 = Math.max(ly1, q[1]); }
+      [lx0, ly0, lx1, ly1] = world.localBounds(c, X0, Y0, X0 + CS, Y0 + CS);
       const nR = world.cellRange(c);
       const i0 = Math.max(-nR, Math.floor((lx0 - c.S) / c.S)), i1 = Math.min(nR, Math.floor((lx1 + c.S) / c.S)), j0 = Math.max(-nR, Math.floor((ly0 - c.S) / c.S)), j1 = Math.min(nR, Math.floor((ly1 + c.S) / c.S));
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
@@ -543,6 +543,7 @@ export function createChunkBuilder(world, R2D) {
         if (p[0] < X0 || p[0] >= X0 + CS || p[1] < Y0 || p[1] >= Y0 + CS) continue;
         const sg = streetGrid(c, cl), blocks = world.blocks(c, cl), bases = blocks.map(b => blockBase(c, b, sg));
         cellSurface(out, X0, Y0, sg, bases);
+        if (cl.net) blockPads(out, X0, Y0, c, cl, sg);
         blocks.forEach((b, k) => { blockGeometry(out, X0, Y0, c, b, bases[k]); blockBoundaries(out, X0, Y0, c, b, bases[k]); });
         yield;
       }
@@ -563,18 +564,19 @@ export function createChunkBuilder(world, R2D) {
   // the street surface of a city cell: a grid of nodes (every <= 8 m) draped over the terrain, shared by
   // the asphalt mesh and by the block bases that must stand a kerb above it
   function streetGrid(c, cl) {
-    const p = [0, 0], st = 8, ART = SW.ART;
+    const p = [0, 0], st = 8;
     const nx = Math.max(1, Math.ceil((cl.x1 - cl.x0) / st)), ny = Math.max(1, Math.ceil((cl.y1 - cl.y0) / st));
     const open = cl.nearRiver ? OPENRIVER : cl.nearRail ? RAILLAND : null;
+    const hw = [world.mainHalf(c, true, cl.i, cl.j), world.mainHalf(c, true, cl.i + 1, cl.j), world.mainHalf(c, false, cl.j, cl.i), world.mainHalf(c, false, cl.j + 1, cl.i)];
     const G = [];   // [world x, height, world y, colour, local x, local y]
     for (let b = 0; b <= ny; b++) for (let a = 0; a <= nx; a++) {
       const lx = cl.x0 + (cl.x1 - cl.x0) * a / nx, ly = cl.y0 + (cl.y1 - cl.y0) * b / ny;
       world.toWorld(c, lx, ly, p);
-      const ring = Math.min(lx - cl.x0, cl.x1 - lx, ly - cl.y0, cl.y1 - ly) < ART + 2;
+      const ring = lx - cl.x0 < hw[0] + 2 || cl.x1 - lx < hw[1] + 2 || ly - cl.y0 < hw[2] + 2 || cl.y1 - ly < hw[3] + 2;
       let h = topGround(p[0], p[1], 5) + 0.15;
       // arterials over a river become bridges
       if (ring && cl.nearRiver && world.riverDist(p[0], p[1]) < 4) h += 3;
-      G.push([p[0], h, p[1], !ring && open ? open : ring ? ARTERIAL : ASPHALT, lx, ly]);
+      G.push([p[0], h, p[1], !ring && open && !cl.net ? open : ring ? ARTERIAL : ASPHALT, lx, ly]);
     }
     // height of the drawn street surface at a point given in city-local coordinates (same triangles as the mesh)
     const heightAt = (lx, ly) => {
@@ -588,15 +590,46 @@ export function createChunkBuilder(world, R2D) {
   // asphalt over the cell; quads hidden under a block base are left out
   function cellSurface(out, X0, Y0, sg, bases) {
     const F = out.flat, { nx, ny, G } = sg, W1 = nx + 1;
-    const under = G.map(v => bases.some(bs => { const r = bs.rect; return v[4] > r[0] + 0.5 && v[4] < r[2] - 0.5 && v[5] > r[1] + 0.5 && v[5] < r[3] - 0.5; }));
+    // the base a node is under (-1 none): a tile is left out only when one base hides all of it, never a lane between two
+    const under = G.map(v => bases.findIndex(bs => { if (bs.covers) return bs.covers(v[0], v[2]); const r = bs.rect; return v[4] > r[0] + 0.5 && v[4] < r[2] - 0.5 && v[5] > r[1] + 0.5 && v[5] < r[3] - 0.5; }));
     for (let b = 0; b < ny; b++) for (let a = 0; a < nx; a++) {
       const iA = b * W1 + a, iB = iA + 1, iC = iA + W1 + 1, iD = iA + W1;
-      if (under[iA] && under[iB] && under[iC] && under[iD]) continue;
+      if (under[iA] >= 0 && under[iA] === under[iB] && under[iA] === under[iC] && under[iA] === under[iD]) continue;
       const A = G[iA], B = G[iB], C = G[iC], D = G[iD];
       const col = [A, B, C, D].some(v => v[3] === ARTERIAL) ? ARTERIAL : A[3];
       F.quad([A[0] - X0, A[1], A[2] - Y0], [B[0] - X0, B[1], B[2] - Y0], [C[0] - X0, C[1], C[2] - Y0], [D[0] - X0, D[1], D[2] - Y0], col);
     }
     for (const v of G) out.surf.push(v[0], v[2], 9, v[1]);
+  }
+
+  // the ground of irregular blocks: every polygon laid on the street surface, a low kerb above it (yards, gardens, pavements,
+  // and the greens in the middle of roundabouts). Clipped to the surface's own triangles, so it follows the slopes exactly.
+  function blockPads(out, X0, Y0, c, cl, sg) {
+    const F = out.flat, { nx, ny, G } = sg, W1 = nx + 1, net = cl.net, lift = 0.11, ox = c.x, oy = c.y;
+    const pads = net.polys.map(b => [b.K, mix(hex(BLOCK[b.type] || (SW.FAC[b.type] && SW.FAC[b.type].ground) || BLOCK.res), [184, 180, 172], /park|cemetery|vacant|suburb/.test(b.type) ? 0 : 0.25)]);
+    for (const K of net.open) pads.push([K, cl.nearRiver ? OPENRIVER : RAILLAND]);
+    for (const o of net.circles) if (o.kind === 'round') pads.push([Array.from({ length: 14 }, (_, k) => [o.x + Math.cos(k / 14 * 6.2832) * o.r * 0.5, o.y + Math.sin(k / 14 * 6.2832) * o.r * 0.5]), hex(BLOCK.park)]);
+    const boxes = pads.map(([K]) => { let a = 1e9, b = 1e9, d = -1e9, e = -1e9; for (const q of K) { a = Math.min(a, q[0]); b = Math.min(b, q[1]); d = Math.max(d, q[0]); e = Math.max(e, q[1]); } return [a, b, d, e]; });
+    for (let b = 0; b < ny; b++) for (let a = 0; a < nx; a++) {
+      const iA = b * W1 + a, Q = [G[iA], G[iA + 1], G[iA + W1 + 1], G[iA + W1]].map(v => [v[0] - ox, v[2] - oy, v[1]]);
+      const x0 = Math.min(Q[0][0], Q[1][0], Q[2][0], Q[3][0]), x1 = Math.max(Q[0][0], Q[1][0], Q[2][0], Q[3][0]), y0 = Math.min(Q[0][1], Q[1][1], Q[2][1], Q[3][1]), y1 = Math.max(Q[0][1], Q[1][1], Q[2][1], Q[3][1]);
+      for (let k = 0; k < pads.length; k++) {
+        const bb = boxes[k]; if (x0 > bb[2] || x1 < bb[0] || y0 > bb[3] || y1 < bb[1]) continue;
+        for (const T of [[Q[0], Q[1], Q[2]], [Q[0], Q[2], Q[3]]]) {
+          const [A, B, C] = T, det = (B[0] - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (B[1] - A[1]); if (Math.abs(det) < 1e-6) continue;
+          // the polygon clipped to this triangle
+          let R = pads[k][0];
+          for (let e = 0; e < 3 && R.length > 2; e++) {
+            const p = T[e], q = T[(e + 1) % 3], sd = v => ((q[0] - p[0]) * (v[1] - p[1]) - (q[1] - p[1]) * (v[0] - p[0])) * det, N = [];
+            for (let i = 0; i < R.length; i++) { const u = R[i], v = R[(i + 1) % R.length], su = sd(u), sv = sd(v); if (su >= 0) N.push(u); if ((su >= 0) !== (sv >= 0)) { const t = su / (su - sv); N.push([u[0] + (v[0] - u[0]) * t, u[1] + (v[1] - u[1]) * t]); } }
+            R = N;
+          }
+          if (R.length < 3) continue;
+          const H = R.map(v => { const s = ((v[0] - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (v[1] - A[1])) / det, t = ((B[0] - A[0]) * (v[1] - A[1]) - (v[0] - A[0]) * (B[1] - A[1])) / det; return [v[0] + ox - X0, A[2] + (B[2] - A[2]) * s + (C[2] - A[2]) * t + lift, v[1] + oy - Y0]; });
+          for (let i = 1; i + 1 < H.length; i += 2) F.quad(H[0], H[i], H[i + 1], H[Math.min(i + 2, H.length - 1)], pads[k][1]);
+        }
+      }
+    }
   }
 
   // ------------------------------------------------------------ bases: one solid slab under every area that holds buildings
@@ -704,6 +737,18 @@ export function createChunkBuilder(world, R2D) {
   }
   // a city block: sidewalk ring and block ground on one base, outlined by the city grid
   function blockBase(c, b, sg) {
+    if (b.own) {      // a plot area with a straight frame of its own; the pavement round it is the block's pad
+      const f = b.frame, m = 0.4, r = [b.B[0] - m, b.B[1] - m, b.B[2] + m, b.B[3] + m], q = [0, 0];
+      // street heights are kept in the city's bent net: carry the four corners over and interpolate
+      const L = [[r[0], r[1]], [r[2], r[1]], [r[0], r[3]], [r[2], r[3]]].map(([u, v]) => { world.rigid(f, u, v, q); return world.toLocal(c, q[0], q[1], [0, 0]); });
+      const streetH = sg ? (u, v) => {
+        const s = (u - r[0]) / (r[2] - r[0]), t = (v - r[1]) / (r[3] - r[1]), k = [(1 - s) * (1 - t), s * (1 - t), (1 - s) * t, s * t];
+        return sg.heightAt(L[0][0] * k[0] + L[1][0] * k[1] + L[2][0] * k[2] + L[3][0] * k[3], L[0][1] * k[0] + L[1][1] * k[1] + L[2][1] * k[2] + L[3][1] * k[3]);
+      } : null;
+      const base = makeBase((u, v, o) => world.rigid(f, u, v, o), (x, y, o) => world.unrigid(f, x, y, o), r, streetH, { u: [b.B[0], b.B[2]], v: [b.B[1], b.B[3]] });
+      base.covers = (x, y) => { world.unrigid(f, x, y, q); return q[0] > r[0] + 0.5 && q[0] < r[2] - 0.5 && q[1] > r[1] + 0.5 && q[1] < r[3] - 0.5; };
+      return base;
+    }
     const [x0, y0, x1, y1] = b.B, m = SIDEWALK_W;
     return makeBase((u, v, o) => world.toWorld(c, u, v, o), (x, y, o) => world.toLocal(c, x, y, o), [x0 - m, y0 - m, x1 + m, y1 + m], sg ? sg.heightAt : null, { u: [x0, x1], v: [y0, y1] });
   }

@@ -91,7 +91,7 @@ export class CitiesMixin {
     const id = this.cities.length;
     const r = rng(o.seed);
     const country = this.countries[this.countryAt(x, y)];
-    const organic = r() < 0.65;
+    r();
     const angle = r() * Math.PI / 2;
     const i = Math.floor(x / CITY_CELL), j = Math.floor(y / CITY_CELL);
     const city = {
@@ -100,8 +100,7 @@ export class CitiesMixin {
       angle, cos: Math.cos(angle), sin: Math.sin(angle),
       S: 430 + r() * 300,                         // arterial spacing (m)
       minBlock: 90 + r() * 60,
-      warpA: organic ? 150 + r() * 260 : 0,
-      warpL: 900 + r() * 1600,
+      form: null, warpA: 0, warpL: 1000, wigA: 0, wigL: 500, ring: 0,      // street plan: set by shapeCity (city-streets.js)
       tall: clamp((Math.log10(pop) - 4) / 3, 0, 1),
       ns: o.seed2 & 0xfffffff,
       cells: new Map(), districts: null, sites: [], rail: pop >= (o.primary ? 15000 : 50000), plan: null,
@@ -128,6 +127,7 @@ export class CitiesMixin {
     }
     if (city.sat) city.ext = Math.max(R * 1.3, ...city.sat.map(q => Math.hypot(q.x, q.y) + q.r * 1.2));
     if (pop >= 400000 && r2() < 0.55) city.wedge = { n: 3 + Math.floor(r2() * 4), ph: r2() * Math.PI * 2 };
+    this.shapeCity(city, o.e === undefined ? this.elev(x, y, 10) : o.e);
     this.cities.push(city);
     const key = i + j * 4096;
     if (!this.cityGrid.has(key)) this.cityGrid.set(key, []);

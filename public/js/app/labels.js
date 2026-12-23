@@ -208,14 +208,9 @@ export function drawLabels(left, top, mpp) {
     const vis = world.citiesInRect(left - 30000, top - 30000, left + cw * mpp + 30000, top + ch * mpp + 30000);
     const vblocks = [], vcells = [];
     if (z >= 12.4) {
-      const q = [0, 0];
       for (const c of vis) {
-        let lx0 = 1e30, ly0 = 1e30, lx1 = -1e30, ly1 = -1e30;
-        for (const [x, y] of [[left, top], [left + cw * mpp, top], [left, top + ch * mpp], [left + cw * mpp, top + ch * mpp]]) {
-          world.toLocalRot(c, x, y, q);
-          lx0 = Math.min(lx0, q[0]); lx1 = Math.max(lx1, q[0]); ly0 = Math.min(ly0, q[1]); ly1 = Math.max(ly1, q[1]);
-        }
-        const M = c.warpA + 100, n = world.cellRange(c);
+        const [lx0, ly0, lx1, ly1] = world.localBounds(c, left, top, left + cw * mpp, top + ch * mpp);
+        const M = 100, n = world.cellRange(c);
         for (let j = Math.max(-n, Math.floor((ly0 - M) / c.S)); j <= Math.min(n, Math.floor((ly1 + M) / c.S)); j++)
           for (let i = Math.max(-n, Math.floor((lx0 - M) / c.S)); i <= Math.min(n, Math.floor((lx1 + M) / c.S)); i++) {
             const cl = world.cell(c, i, j);

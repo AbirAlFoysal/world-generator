@@ -124,7 +124,7 @@ export class LevelCrossingsMixin {
               const lx = lx0 + (lx1 - lx0) * f, ly = ly0 + (ly1 - ly0) * f;
               const p = this.toWorld(c, lx, ly, [0, 0]); this.toWorld(c, lx + (vert ? 0 : 6), ly + (vert ? 6 : 0), w);
               const L = Math.hypot(w[0] - p[0], w[1] - p[1]) || 1;
-              add(p[0], p[1], (w[0] - p[0]) / L, (w[1] - p[1]) / L, { rl, ax, ay, bx, by }, null, 'full', ART - 4, c);
+              add(p[0], p[1], (w[0] - p[0]) / L, (w[1] - p[1]) / L, { rl, ax, ay, bx, by }, null, 'full', Math.max(3, this.mainHalf(c, vert, vert ? Math.max(ci, pi) : Math.max(cj, pj), vert ? cj : ci) - 1 - (c.form === 'grid' ? 3 : 0)), c);
             }
             pi = ci; pj = cj; px = q[0]; py = q[1];
           }

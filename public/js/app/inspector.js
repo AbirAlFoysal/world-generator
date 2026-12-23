@@ -55,6 +55,9 @@ function inPoly(P, x, y) {
 }
 const COMPASS = ['east', 'north-east', 'north', 'north-west', 'west', 'south-west', 'south', 'south-east'];
 const compass = (dx, dy) => COMPASS[(Math.round(Math.atan2(-dy, dx) / (Math.PI / 4)) + 8) % 8];
+const FORM_NAME = { grid: 'grid street plan', planned: 'planned sectors', organic: 'unplanned, crooked streets', radial: 'ring roads and avenues', garden: 'garden-suburb plan', suburban: 'suburban closes round a grid centre' };
+const MODE_NAME = { lanes: 'grown without a plan', planned: 'laid-out estate', crescents: 'crescents and greens', boulevards: 'avenues meeting in stars', closes: 'cul-de-sacs' };
+const inRing = (P, x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
 const fmtArea = a => a >= 1e6 ? (a / 1e6).toFixed(a >= 1e7 ? 0 : 1) + ' km²' : a >= 1e4 ? (a / 1e4).toFixed(1) + ' ha' : Math.round(a).toLocaleString() + ' m²';
 const sizeClass = p => SeedWorld.tierOf(p).label;
 const ROLE = { capital: 'national capital', regional: 'regional centre', port: 'port town', fishing: 'fishing town', industrial: 'industrial town',
@@ -103,7 +106,7 @@ function cityCard(c) {
     ...(c.sat ? [row('Layout', `scattered: the main city plus ${c.sat.length} detached part${c.sat.length > 1 ? 's' : ''} across a green belt: ${c.sat.map(q => `${q.name} (${SeedWorld.OUTLIERS[q.kind].label.toLowerCase()})`).join(', ')}`)] : []),
     ...(c.wedge ? [row('Green wedges', `${c.wedge.n} wedges of countryside reach in toward the centre`)] : []),
     row('Farmland', `≈ ${fmtArea(c.farmArea)} of fields & pasture, mostly on the best land on ${c.farmCells > 40 ? 'one or two sides of the city' : 'one side of town'}, along its roads and in outlying patches (${(c.farmArea / c.pop / 1e4).toFixed(2)} ha per person)`),
-    row('Setting', [c.coastal && 'coastal', c.river && 'on a river', c.warpA ? 'organic street plan' : 'grid street plan'].filter(Boolean).join(', ')),
+    row('Setting', [c.coastal && 'coastal', c.river && 'on a river', FORM_NAME[c.form]].filter(Boolean).join(', ')),
     `<div class="f">${fac.map(f => `<i>${f}</i>`).join('')}</div>`,
   ]);
 }
@@ -265,10 +268,10 @@ export function inspect(mx, my) {
     const l = world.toLocal(c, wx, wy, [0, 0]);
     const cl = world.cell(c, Math.floor(l[0] / c.S), Math.floor(l[1] / c.S));
     if (cl) {
-      const blk = world.blocks(c, cl).find(b => l[0] >= b.L[0] && l[0] <= b.L[2] && l[1] >= b.L[1] && l[1] <= b.L[3]);
-      if (blk && l[0] >= blk.B[0] && l[0] <= blk.B[2] && l[1] >= blk.B[1] && l[1] <= blk.B[3]) {
+      const blk = world.blockAt(c, cl, wx, wy);
+      if (blk) {
         const B = blk.B, p = [0, 0];
-        state.hoverShape = [[B[0], B[1]], [B[2], B[1]], [B[2], B[3]], [B[0], B[3]]].map(([x, y]) => world.toWorld(c, x, y, [0, 0]));
+        state.hoverShape = [[B[0], B[1]], [B[2], B[1]], [B[2], B[3]], [B[0], B[3]]].map(([x, y]) => world.blkWorld(c, blk, x, y, [0, 0]));
         const nb = world.buildings(c, blk).length, d = world.districtAt(c, wx, wy);
         state.pick = { k: 'block', c, blk };
         const name = world.blockName(c, blk), poi = POI[blk.type];
@@ -288,10 +291,11 @@ export function inspect(mx, my) {
       const de = [l[1] - cl.y0, cl.x1 - l[0], cl.y1 - l[1], l[0] - cl.x0];
       const k = de.indexOf(Math.min(...de));
       state.pick = { k: 'street', c, cl, side: k };
-      if (de[k] <= SeedWorld.ART + 1) {
-        const vertical = k === 1 || k === 3;
-        return card(world.streetName(c, vertical, k === 0 ? cl.j : k === 1 ? cl.i + 1 : k === 2 ? cl.j + 1 : cl.i), 'Main road (arterial)', [row('Width', `${SeedWorld.ART * 2} m, 4 lanes`), row('City', c.name)]);
+      const vertical = k === 1 || k === 3, half = world.mainHalf(c, vertical, k === 0 ? cl.j : k === 1 ? cl.i + 1 : k === 2 ? cl.j + 1 : cl.i, vertical ? cl.j : cl.i);
+      if (de[k] <= half + 1) {
+        return card(world.streetName(c, vertical, k === 0 ? cl.j : k === 1 ? cl.i + 1 : k === 2 ? cl.j + 1 : cl.i), half < 7 ? 'Street' : 'Main road (arterial)', [row('Width', `${Math.round(half * 2)} m, ${half >= 11 ? 4 : 2} lanes`), row('City', c.name)]);
       }
+      if (cl.net) return cl.net.polys.some(b => inRing(b.K, wx - c.x, wy - c.y)) ? card('Yards and gardens', c.name, [row('Behind', 'the buildings of this block')]) : card(cl.net.mode === 'lanes' ? 'Lane' : 'Local street', c.name, [row('Street plan', MODE_NAME[cl.net.mode])]);
       return card('Local street', c.name, [row('Width', `${SeedWorld.STR * 2} m, 2 lanes`)]);
     }
   }

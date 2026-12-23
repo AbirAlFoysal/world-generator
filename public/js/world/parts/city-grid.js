@@ -5,15 +5,13 @@ import { STREET_H, STREET_V, cap, makeWord } from '../names.js';
 import { FAC } from '../catalog/buildings.js';
 import { hash3, rnd3, rng } from '../util/hash.js';
 import { fbm, noise2 } from '../util/noise.js';
+import { bend, unbend } from '../streets/cityMap.js';
 
 export class CityGridMixin {
   // -------------------------------------------------------- city layout
   toWorld(c, lx, ly, out) {
-    let wx = lx, wy = ly;
-    if (c.warpA) {
-      wx += noise2(lx / c.warpL, ly / c.warpL, c.ns) * c.warpA;
-      wy += noise2(lx / c.warpL + 31.7, ly / c.warpL + 11.3, c.ns + 1) * c.warpA;
-    }
+    bend(c, lx, ly, out);
+    const wx = out[0], wy = out[1];
     out[0] = c.x + wx * c.cos - wy * c.sin;
     out[1] = c.y + wx * c.sin + wy * c.cos;
     return out;
@@ -23,18 +21,10 @@ export class CityGridMixin {
     out[0] = dx * c.cos + dy * c.sin; out[1] = -dx * c.sin + dy * c.cos;
     return out;
   }
-  // inverse of toWorld (fixed-point iteration on the warp)
+  // inverse of toWorld
   toLocal(c, x, y, out) {
     this.toLocalRot(c, x, y, out);
-    if (!c.warpA) return out;
-    const rx = out[0], ry = out[1];
-    let lx = rx, ly = ry;
-    for (let k = 0; k < 6; k++) {
-      lx = rx - noise2(lx / c.warpL, ly / c.warpL, c.ns) * c.warpA;
-      ly = ry - noise2(lx / c.warpL + 31.7, ly / c.warpL + 11.3, c.ns + 1) * c.warpA;
-    }
-    out[0] = lx; out[1] = ly;
-    return out;
+    return c.warpA || c.ring ? unbend(c, out[0], out[1], out) : out;
   }
   frame(c, blk) {
     if (blk.frame) return blk.frame;
@@ -90,6 +80,7 @@ export class CityGridMixin {
     for (const c of cities) {
       const dx = x - c.x, dy = y - c.y;
       if (dx * dx + dy * dy > c.R * c.R * 2.2) continue;
+      if (c.ring) { const l = this.toLocal(c, x, y, [0, 0]); if (this.density(c, l[0], l[1]) > -0.04) return true; continue; }
       const lx = dx * c.cos + dy * c.sin, ly = -dx * c.sin + dy * c.cos;
       if (this.density(c, lx, ly) > -0.04) return true;
     }

@@ -21,7 +21,7 @@ export function cityGround(ctx, world, z, X0, Y0, TW, res, info) {
     }
     return [];
   }
-  const p = [0, 0], q = [0, 0];
+  const p = [0, 0];
   const extr = z >= 16 ? 60 : 0;
   const segStep = Math.max(45, mpp * 6);
   const rect = (c, x0, y0, x1, y1, stepM) => {
@@ -29,7 +29,7 @@ export function cityGround(ctx, world, z, X0, Y0, TW, res, info) {
     let first = true;
     for (const [ax, ay, bx, by] of pts) {
       const len = Math.abs(bx - ax) + Math.abs(by - ay);
-      const n = c.warpA ? Math.max(1, Math.ceil(len / stepM)) : 1;
+      const n = c.warpA || c.ring ? Math.max(1, Math.ceil(len / stepM)) : 1;
       for (let k = 0; k < n; k++) {
         const t = k / n;
         world.toWorld(c, ax + (bx - ax) * t, ay + (by - ay) * t, p);
@@ -42,12 +42,7 @@ export function cityGround(ctx, world, z, X0, Y0, TW, res, info) {
   const fillAll = (list, style, fn) => { if (!list.length) return; ctx.beginPath(); for (const it of list) fn(it); ctx.fillStyle = style; ctx.fill(); };
   const out = [];
   for (const c of cities) {
-    const M = c.warpA * 0.6 + 200 + extr;
-    let lx0 = 1e30, ly0 = 1e30, lx1 = -1e30, ly1 = -1e30;
-    for (const [x, y] of [[X0 - M, Y0 - M], [X1 + M, Y0 - M], [X0 - M, Y1 + M], [X1 + M, Y1 + M]]) {
-      world.toLocalRot(c, x, y, q);
-      lx0 = Math.min(lx0, q[0]); lx1 = Math.max(lx1, q[0]); ly0 = Math.min(ly0, q[1]); ly1 = Math.max(ly1, q[1]);
-    }
+    const M = 200 + extr, [lx0, ly0, lx1, ly1] = world.localBounds(c, X0 - M, Y0 - M, X1 + M, Y1 + M);
     const n = world.cellRange(c);
     const i0 = Math.max(-n, Math.floor(lx0 / c.S)), i1 = Math.min(n, Math.floor(lx1 / c.S));
     const j0 = Math.max(-n, Math.floor(ly0 / c.S)), j1 = Math.min(n, Math.floor(ly1 / c.S));
@@ -61,9 +56,9 @@ export function cityGround(ctx, world, z, X0, Y0, TW, res, info) {
     info.cells += cells.length;
     const entry = { c, cells, blocks: null };
     out.push(entry);
-    if (z < 10) { fillAll(cells, S.urbanFar, cl => rect(c, cl.x0, cl.y0, cl.x1, cl.y1, 1e9)); continue; }
+    if (z < 10) { fillAll(cells, S.urbanFar, cl => rect(c, cl.x0, cl.y0, cl.x1, cl.y1, c.ring ? c.S / 4 : 1e9)); continue; }
     if (z < 12) {
-      const A = Math.max(ART, mpp * 0.9);
+      const A = Math.max(c.form === 'grid' ? ART : 8, mpp * 0.9);
       fillAll(cells, S.arterial, cl => rect(c, cl.x0, cl.y0, cl.x1, cl.y1, segStep));
       for (const kind of ['urban', 'park', 'stadium', ...BIGK])
         fillAll(cells.filter(cl => cl.kind === kind), kind === 'urban' ? S.urban : S.blocks[kind], cl => rect(c, cl.x0 + A, cl.y0 + A, cl.x1 - A, cl.y1 - A, segStep));
@@ -74,15 +69,36 @@ export function cityGround(ctx, world, z, X0, Y0, TW, res, info) {
     entry.blocks = blocks;
     info.blocks += blocks.length;
     // riverside / railside cells: keep the main-road ring, open land inside
-    const openCells = cells.filter(cl => cl.nearRiver || cl.nearRail);
+    const nets = cells.filter(cl => cl.net), grid = blocks.filter(b => !b.own);
+    const openCells = cells.filter(cl => !cl.net && (cl.nearRiver || cl.nearRail));
     fillAll(openCells, S.arterial, cl => rect(c, cl.x0, cl.y0, cl.x1, cl.y1, segStep));
     fillAll(openCells.filter(cl => cl.nearRiver), '#d6e9cc', cl => rect(c, cl.x0 + ART, cl.y0 + ART, cl.x1 - ART, cl.y1 - ART, segStep));
     fillAll(openCells.filter(cl => !cl.nearRiver), '#e4e1dc', cl => rect(c, cl.x0 + ART, cl.y0 + ART, cl.x1 - ART, cl.y1 - ART, segStep));
-    fillAll(blocks, S.arterial, b => rect(c, b.pad[0], b.pad[1], b.pad[2], b.pad[3], segStep));
-    fillAll(blocks, S.street, b => rect(c, b.L[0], b.L[1], b.L[2], b.L[3], segStep));
+    fillAll(grid, S.arterial, b => rect(c, b.pad[0], b.pad[1], b.pad[2], b.pad[3], segStep));
+    fillAll(grid, S.street, b => rect(c, b.L[0], b.L[1], b.L[2], b.L[3], segStep));
     const byType = {};
-    for (const b of blocks) (byType[b.type] = byType[b.type] || []).push(b);
+    for (const b of grid) (byType[b.type] = byType[b.type] || []).push(b);
     for (const t in byType) fillAll(byType[t], S.blocks[t] || S.blocks.res, b => rect(c, b.B[0], b.B[1], b.B[2], b.B[3], segStep));
+    // cells with an irregular street plan: main roads round them, streets as the gaps between the block polygons
+    if (nets.length) {
+      const poly = K => { for (let k = 0; k < K.length; k++) { const X = (K[k][0] + c.x - X0) / mpp, Y = (K[k][1] + c.y - Y0) / mpp; if (k) ctx.lineTo(X, Y); else ctx.moveTo(X, Y); } ctx.closePath(); };
+      const disc = (o, r) => { const X = (o.x + c.x - X0) / mpp, Y = (o.y + c.y - Y0) / mpp; ctx.moveTo(X + r / mpp, Y); ctx.arc(X, Y, r / mpp, 0, Math.PI * 2); };
+      const dry = nets.filter(cl => !cl.net.shore), shore = nets.filter(cl => cl.net.shore);
+      fillAll(dry, S.arterial, cl => rect(c, cl.x0, cl.y0, cl.x1, cl.y1, segStep));
+      fillAll(dry.filter(cl => cl.net.inner), S.street, cl => poly(cl.net.inner));
+      if (shore.length) {      // on the shore: only the streets round the blocks, none out on the water
+        ctx.beginPath(); for (const cl of shore) { for (const b of cl.net.polys) poly(b.K); for (const K of cl.net.open) poly(K); }
+        ctx.lineJoin = 'round'; ctx.strokeStyle = S.arterial; ctx.lineWidth = 16 / mpp; ctx.stroke(); ctx.fillStyle = S.street; ctx.fill();
+      }
+      const kinds = {};
+      for (const cl of nets) for (const b of cl.net.polys) (kinds[b.type] = kinds[b.type] || []).push(b.K);
+      for (const t in kinds) fillAll(kinds[t], S.blocks[t] || S.blocks.res, poly);
+      fillAll(nets.flatMap(cl => cl.nearRiver ? cl.net.open : []), '#d6e9cc', poly);
+      fillAll(nets.flatMap(cl => cl.nearRiver ? [] : cl.net.open), '#e4e1dc', poly);
+      const circles = dry.flatMap(cl => cl.net.circles);
+      fillAll(circles, S.street, o => disc(o, o.r));
+      fillAll(circles.filter(o => o.kind === 'round'), S.blocks.park, o => disc(o, o.r * 0.5));
+    }
   }
   return out;
 }
@@ -91,8 +107,7 @@ export function cityGround(ctx, world, z, X0, Y0, TW, res, info) {
 export function cityTop(ctx, world, z, X0, Y0, TW, res, info, entries) {
   if (z < 10 || !entries.length) return;
   const mpp = TW / res, k = res / 256, p = [0, 0];
-  const bridge = new Path2D();
-  let anyBridge = false;
+  const bridges = new Map();      // by the width of the road
   const edgePt = (c, cl, vertical, t) => {
     world.toWorld(c, vertical ? cl.x1 : cl.x0 + c.S * t, vertical ? cl.y0 + c.S * t : cl.y1, p);
     return p;
@@ -102,7 +117,8 @@ export function cityTop(ctx, world, z, X0, Y0, TW, res, info, entries) {
       if (!cl.nearRiver) continue;
       for (const [ni, nj, vertical] of [[cl.i + 1, cl.j, true], [cl.i, cl.j + 1, false]]) {
         if (!world.cell(c, ni, nj)) continue;
-        const steps = Math.ceil(c.S / 15);
+        const steps = Math.ceil(c.S / 15), half = world.mainHalf(c, vertical, vertical ? ni : nj, vertical ? cl.j : cl.i);
+        let bridge = bridges.get(half); if (!bridge) bridges.set(half, bridge = new Path2D());
         let run = -1;
         for (let s = 0; s <= steps + 1; s++) {
           let wet = false;
@@ -115,14 +131,14 @@ export function cityTop(ctx, world, z, X0, Y0, TW, res, info, entries) {
               const X = (p[0] - X0) / mpp, Y = (p[1] - Y0) / mpp;
               if (q === a) bridge.moveTo(X, Y); else bridge.lineTo(X, Y);
             }
-            anyBridge = true; run = -1;
+            run = -1;
           }
         }
       }
     }
   }
-  if (anyBridge) {
-    const bw = Math.max(2 * ART / mpp, 1.8 * k);
+  for (const [half, bridge] of bridges) {
+    const bw = Math.max(2 * half / mpp, 1.8 * k);
     ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
     ctx.strokeStyle = '#b9b2a6'; ctx.lineWidth = bw + 2 * k; ctx.stroke(bridge);
     ctx.strokeStyle = '#ffffff'; ctx.lineWidth = bw; ctx.stroke(bridge);
@@ -200,6 +216,7 @@ export function cityTop(ctx, world, z, X0, Y0, TW, res, info, entries) {
           if ((hash3(gx | 0, gy | 0, b.seed) & 3) !== 0) rectPath(graves, f, gx, gy, gx + 1.3, gy + 2.3);
       }
       if (b.type === 'park' || b.type === 'cemetery' || b.type === 'vacant' || b.type === 'plaza') continue;
+      if (z < 14 && /^(res|suburb|downtown|industrial)$/.test(b.type)) continue;      // nothing of these shows before their buildings do
       const list = world.buildings(c, b);
       const ex = b.extra;
       if (ex && z >= 13) {

@@ -25,10 +25,10 @@ export class RailwaysMixin {
     const wetShare = b => {
       if (!b) return 1;
       const P = [0, 0], [x0, y0, x1, y1] = b.B, nx = Math.max(2, Math.ceil((x1 - x0) / 30)), ny = Math.max(2, Math.ceil((y1 - y0) / 30));
-      this.toWorld(c, (x0 + x1) / 2, (y0 + y1) / 2, P);
+      this.blkWorld(c, b, (x0 + x1) / 2, (y0 + y1) / 2, P);
       const rv = b.cell.nearRiver && this.riverDist(P[0], P[1]) < Math.hypot(x1 - x0, y1 - y0) / 2 + 40;
       let wet = 0;
-      for (let q = 0; q <= ny; q++) for (let a = 0; a <= nx; a++) { this.toWorld(c, x0 + (x1 - x0) * a / nx, y0 + (y1 - y0) * q / ny, P); if (this.elev(P[0], P[1], 16) <= 0.001 || (rv && this.riverDist(P[0], P[1]) < 5)) wet++; }
+      for (let q = 0; q <= ny; q++) for (let a = 0; a <= nx; a++) { this.blkWorld(c, b, x0 + (x1 - x0) * a / nx, y0 + (y1 - y0) * q / ny, P); if (this.elev(P[0], P[1], 16) <= 0.001 || (rv && this.riverDist(P[0], P[1]) < 5)) wet++; }
       return wet / ((nx + 1) * (ny + 1));
     };
     const good = b => b && wetShare(b) <= 0.1 && (c.pop < 100000 || longSide(b) >= 260);
@@ -375,7 +375,7 @@ export class RailwaysMixin {
     const l = this.toLocal(c, x, y, [0, 0]), i = Math.floor(l[0] / c.S), j = Math.floor(l[1] / c.S);
     const cl = this.cell(c, i, j);
     if (!cl) return false;
-    return Math.min(l[0] - cl.x0, cl.x1 - l[0], l[1] - cl.y0, cl.y1 - l[1]) < ART;
+    return l[0] - cl.x0 < this.mainHalf(c, true, i, j) || cl.x1 - l[0] < this.mainHalf(c, true, i + 1, j) || l[1] - cl.y0 < this.mainHalf(c, false, j, i) || cl.y1 - l[1] < this.mainHalf(c, false, j + 1, i);
   }
   // rail points (local coords, every 8 m) that run at ground level through a cell
   cellRailPts(c, cell) {

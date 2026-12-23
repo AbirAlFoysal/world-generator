@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Street prototype: grid vs organic</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; font: 14px system-ui, sans-serif; color: #2b2b2b; background: #f4f2ee; }
+  header { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 8px 12px; background: #fff; border-bottom: 1px solid #d8d3c9; }
+  h1 { font-size: 15px; margin: 0; }
+  label { display: flex; gap: 6px; align-items: center; }
+  select, input, button { font: inherit; padding: 4px 8px; border: 1px solid #bdb6a9; border-radius: 5px; background: #fff; }
+  #seed { width: 110px; }
+  #info { color: #5b564d; margin-left: auto; }
+  main { flex: 1; display: flex; gap: 3px; min-height: 0; background: #8f897d; }
+  .pane { position: relative; flex: 1; min-width: 0; overflow: hidden; background: #aad3f7; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+  .pane b { position: absolute; left: 10px; top: 10px; background: #fffffff0; padding: 4px 9px; border-radius: 5px; pointer-events: none; }
+  @media (max-width: 700px) { main { flex-direction: column; } #info { margin-left: 0; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Street prototype</h1>
+  <label>Seed <input id="seed"></label>
+  <label>City <select id="city"></select></label>
+  <label>New style <select id="style"></select></label>
+  <button id="whole">Whole city</button><button id="centre">City centre</button><button id="edge">Suburbs</button>
+  <span id="info" role="status">Generating…</span>
+</header>
+<main>
+  <div class="pane"><canvas id="old"></canvas><b>Current</b></div>
+  <div class="pane"><canvas id="new"></canvas><b id="newName">New</b></div>
+</main>
+<script type="module" src="js/streets/main.js"></script>
+</body>
+</html>

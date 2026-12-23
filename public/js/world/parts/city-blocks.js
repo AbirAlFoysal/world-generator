@@ -54,8 +54,30 @@ export class CityBlocksMixin {
     for (let k = 0; k < F.length; k++) { acc += w[k]; if (x < acc) return F[k]; }
     return F[0];
   }
+  // what an ordinary block becomes: rr is its random number, big = room for a school or a hospital
+  blockType(c, cell, q, dens, big, rr) {
+    const Q = QUARTERS[q.type];
+    let acc = 0;
+    // the quarter's own kind of block; small towns build houses, not flats, outside their centre
+    // (flats need a dense, big city; in a market town the centre is shops with flats over them)
+    const resCut = c.pop >= 2e6 ? 0.45 : c.pop >= 3e5 ? 0.55 : c.pop >= 20000 ? 0.62 : 0.75;
+    let type = Q.base;
+    if (type === 'res' && dens < resCut && q.type !== 'oldtown') type = 'suburb';
+    if (type === 'downtown' && ((dens < 0.25 && !cell.core) || (c.pop < 30000 && rr > 0.7))) type = c.pop < 20000 && dens < 0.25 ? 'suburb' : 'res';
+    for (const t in Q.blocks) {
+      let pr = Q.blocks[t];
+      if ((t === 'school' || t === 'hospital') && !big) pr = 0;
+      if (t === 'offices' && c.pop < 15000) pr *= 0.15;      // small towns have a few offices, not office parks
+      acc += pr;
+      if (rr < acc) { type = t; break; }
+    }
+    if (type === 'res' && dens < resCut && q.type !== 'oldtown') type = 'suburb';
+    return type;
+  }
   blocks(c, cell) {
     if (cell.blocks) return cell.blocks;
+    const mode = this.streetMode(c, cell);
+    if (mode) return this.netBlocks(c, cell, mode);      // an irregular street plan (city-streets.js)
     const ix0 = cell.x0 + ART, iy0 = cell.y0 + ART, ix1 = cell.x1 - ART, iy1 = cell.y1 - ART;
     const r = rng(hash3(cell.i, cell.j, c.ns + 31));
     const leaves = [];
@@ -159,26 +181,12 @@ export class CityBlocksMixin {
       // what the block becomes depends on its quarter: offices downtown, works in the industrial zone, houses in the suburbs...
       const q = this.quarterAt(c, cx, cy), Q = QUARTERS[q.type];
       const dens = this.density(c, cx, cy) + Q.dens;
-      const w = L[2] - L[0], h = L[3] - L[1], big = w > 70 && h > 70, core = cell.core;
+      const w = L[2] - L[0], h = L[3] - L[1], big = w > 70 && h > 70;
       let type;
       if (cell.kind !== 'urban') type = cell.kind;
       else if (isPlan) type = extra.has(k) ? extra.get(k) : cell.plan;
       else {
-        let acc = 0;
-        // the quarter's own kind of block; small towns build houses, not flats, outside their centre
-        // (flats need a dense, big city; in a market town the centre is shops with flats over them)
-        const resCut = c.pop >= 2e6 ? 0.45 : c.pop >= 3e5 ? 0.55 : c.pop >= 20000 ? 0.62 : 0.75;
-        type = Q.base;
-        if (type === 'res' && dens < resCut && q.type !== 'oldtown') type = 'suburb';
-        if (type === 'downtown' && ((dens < 0.25 && !core) || (c.pop < 30000 && rr > 0.7))) type = c.pop < 20000 && dens < 0.25 ? 'suburb' : 'res';
-        for (const t in Q.blocks) {
-          let pr = Q.blocks[t];
-          if ((t === 'school' || t === 'hospital') && !big) pr = 0;
-          if (t === 'offices' && c.pop < 15000) pr *= 0.15;      // small towns have a few offices, not office parks
-          acc += pr;
-          if (rr < acc) { type = t; break; }
-        }
-        if (type === 'res' && dens < resCut && q.type !== 'oldtown') type = 'suburb';
+        type = this.blockType(c, cell, q, dens, big, rr);
       }
       const tch = (a, b) => Math.abs(a - b) < 0.01;
       const pad = [tch(L[0], ix0) ? cell.x0 : L[0], tch(L[1], iy0) ? cell.y0 : L[1], tch(L[2], ix1) ? cell.x1 : L[2], tch(L[3], iy1) ? cell.y1 : L[3]];

@@ -83,7 +83,7 @@ export class CityPeopleMixin {
     const f = this.frame(c, blk), p = [0, 0], q = [0, 0];
     const bld = blk.type === 'suburb' || blk.type === 'vacant' ? this.buildings(c, blk) : [];
     const ex = blk.extra || {}, hard = (ex.sh || []).filter(s => !/^(grass|rough|infield|savanna|enclos)$/.test(s[0]));
-    const railPts = blk.cell.nearRail ? this.cellRailPts(c, blk.cell) : null;
+    const railPts = blk.cell.nearRail ? this.blkRailPts(c, blk) : null;
     const M = 1.5;   // kerb / verge left free between the crown and the street
     const ok = (u, v, rad) => {
       if (u - rad < x0 + M || u + rad > x1 - M || v - rad < y0 + M || v + rad > y1 - M) return false;
@@ -91,7 +91,7 @@ export class CityPeopleMixin {
       for (const o of hard) if (u + rad > o[2] && u - rad < o[4] && v + rad > o[3] && v - rad < o[5]) return false;
       for (const [du, dv] of [[0, 0], [rad, 0], [-rad, 0], [0, rad], [0, -rad]]) {
         this.rigid(f, u + du, v + dv, p);
-        this.toLocal(c, p[0], p[1], q);
+        this.blkLocal(c, blk, p[0], p[1], q);
         if (q[0] - rad * 0.3 < blk.B[0] || q[0] + rad * 0.3 > blk.B[2] || q[1] - rad * 0.3 < blk.B[1] || q[1] + rad * 0.3 > blk.B[3]) return false;
         if (this.elev(p[0], p[1], 16) <= 0.001) return false;
         if (blk.cell.nearRiver && this.riverDist(p[0], p[1]) < 4) return false;
@@ -219,8 +219,13 @@ export class CityPeopleMixin {
     const onArt = s => pad[(s + 1) % 4] !== L[(s + 1) % 4];
     const lx = bl ? (bl[0] + bl[2]) / 2 : (blk.B[0] + blk.B[2]) / 2, ly = bl ? (bl[1] + bl[3]) / 2 : (blk.B[1] + blk.B[3]) / 2;
     let ad;
+    if (blk.own) {      // a plot area faces one street: a main road of the cell, or a side street with a name of its own
+      const id = blk.street === undefined ? -1 : blk.street, s = id <= -10 ? -10 - id : -1, vertical = s === 1 || s === 3, idx = s === 0 ? cl.j : s === 1 ? cl.i + 1 : s === 2 ? cl.j + 1 : cl.i;
+      const along = vertical ? ly : lx;
+      ad = { street: s >= 0 ? this.streetName(c, vertical, idx) : this.sideStreetName(c, cl, id), no: s >= 0 ? 2 * Math.max(1, Math.round((along + c.R * 1.6) / 9)) - (s === 1 || s === 2 ? 1 : 0) : 1 + Math.round(Math.abs(lx - cl.x0 + ly - cl.y0) / 6), side: bl ? bl[7] : blk.front };
+    }
     const s = bl && onArt(bl[7]) ? bl[7] : onArt(blk.front) ? blk.front : -1;
-    if (s >= 0) {
+    if (ad) { /* named above */ } else if (s >= 0) {
       const vertical = s === 1 || s === 3, idx = s === 0 ? cl.j : s === 1 ? cl.i + 1 : s === 2 ? cl.j + 1 : cl.i;
       const along = vertical ? ly : lx;
       // numbered from where the avenue starts at the city edge, odd on one side, even on the other
@@ -238,7 +243,7 @@ export class CityPeopleMixin {
     }
     if (numOnly) return ad.no;
     const p = [0, 0];
-    this.toWorld(c, lx, ly, p);
+    this.blkWorld(c, blk, lx, ly, p);
     const d = this.districtAt(c, p[0], p[1]);
     const country = this.countries[c.country];
     const h = hash3(c.ns, d ? d.i * 131 + d.j : 0, 0x9057);

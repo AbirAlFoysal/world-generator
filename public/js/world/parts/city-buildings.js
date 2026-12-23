@@ -28,19 +28,19 @@ export class CityBuildingsMixin {
     if (w < 10 || h < 10) return out;
     const f = this.frame(c, blk), p = [0, 0];
     const landAt = (lx, ly) => { this.rigid(f, lx, ly, p); return this.elev(p[0], p[1], 16) > 0.001; };
-    const q = [0, 0], BB = blk.B, railPts = blk.cell.nearRail && t !== 'trainstation' ? this.cellRailPts(c, blk.cell) : null;
+    const q = [0, 0], BB = blk.B, railPts = blk.cell.nearRail && t !== 'trainstation' ? this.blkRailPts(c, blk) : null;
     // realism guard: every corner must stay inside its own block (off the street), on dry land, and clear of the railway
     const fits = (a, b, cc, d) => {
       for (const [u, v] of [[a, b], [cc, b], [cc, d], [a, d], [(a + cc) / 2, (b + d) / 2]]) {
         this.rigid(f, u, v, p);
-        this.toLocal(c, p[0], p[1], q);
+        this.blkLocal(c, blk, p[0], p[1], q);
         if (q[0] < BB[0] - 1 || q[0] > BB[2] + 1 || q[1] < BB[1] - 1 || q[1] > BB[3] + 1) return false;
         if (this.elev(p[0], p[1], 16) <= 0.001) return false;
         if (blk.cell.nearRiver && this.riverDist(p[0], p[1]) < 3) return false;
         if (railPts) for (let k = 0; k < railPts.length; k += 2) if (Math.abs(railPts[k] - q[0]) < 12 && Math.abs(railPts[k + 1] - q[1]) < 12) return false;
       }
       for (const [u, v] of [[(a + cc) / 2, b], [cc, (b + d) / 2], [(a + cc) / 2, d], [a, (b + d) / 2]]) {
-        this.rigid(f, u, v, p); this.toLocal(c, p[0], p[1], q);
+        this.rigid(f, u, v, p); this.blkLocal(c, blk, p[0], p[1], q);
         if (q[0] < BB[0] - 1 || q[0] > BB[2] + 1 || q[1] < BB[1] - 1 || q[1] > BB[3] + 1) return false;
       }
       return true;
@@ -182,7 +182,7 @@ export class CityBuildingsMixin {
         }
       }
     };
-    if (t === 'offices') {
+    if (t === 'offices' && form !== 'haus') {
       const fl0 = c.pop >= 300000 ? 4 : c.pop >= 60000 ? 3 : 2;
       if (form === 'tower' && w > 50 && h > 50) {
         // one or two office towers on a plaza
@@ -259,7 +259,7 @@ export class CityBuildingsMixin {
       return out;
     }
     // ---- rows of plots along the long sides of the block
-    const down = t === 'downtown', sub = t === 'suburb';
+    const down = t === 'downtown', wall = down && blk.own, sub = t === 'suburb';
     // plot width, front garden, side gap, building width & depth, floors, share of plots built on
     const RF = {
       detached: { lot: [18, 32], fr: [6, 10], sd: [3, 6], bw: [9, 17], dp: [9, 16], fl: [1, 2.2], built: dens < 0.25 ? 0.6 : 0.85 },
@@ -269,12 +269,15 @@ export class CityBuildingsMixin {
       bungalow: { lot: [18, 26], fr: [6, 9], sd: [3, 5], bw: [12, 16], dp: [9, 12], fl: [1, 1], built: 0.9 },
       cottage: { lot: [11, 16], fr: [3, 6], sd: [2, 3], bw: [6.5, 9], dp: [7, 9.5], fl: [1, 2.5], built: 0.92 },
       mixed: { lot: [18, 30], fr: [5, 9], sd: [3, 5], bw: [9, 16], dp: [9, 15], fl: [1, 2.4], built: 0.85, apt: 0.22 },
+      // crooked lanes: small houses and low flats close together; city streets: an unbroken row of apartment houses
+      lane: { lot: [9, 17], fr: [0.6, 2], sd: [0.4, 1.4], dp: [9, 12.5], fl: [1, 3 + 2 * dens + 3 * tall], built: 0.95, apt: 0.1 + 0.4 * dens, back: 1 },
+      haus: { lot: [13, 26], fr: [0.3, 0.8], sd: [0, 0], dp: [11, 14], fl: [3 + 1.5 * tall, 5.5 + 3 * tall], built: 0.97, back: 0.8, flats: true },
       shophouse: { lot: [5, 8], fr: [0.5, 1.5], sd: [0, 0], dp: [14, 26], fl: [3, 5.5 + 3 * tall], built: 0.97, shop: 0.35 },
     };
     const P = down ? null : RF[form] || (sub ? RF.detached : null);
     const horiz = w >= h;
     const Ul = horiz ? w : h, V = horiz ? h : w;
-    const rows = V > 40 ? 2 : 1;
+    const rows = V > (blk.own ? 30 : 40) ? 2 : 1;
     const rowD = V / rows;
     const between = (q2) => q2[0] + r() * (q2[1] - q2[0]);
     const builtP = P ? P.built : down ? 0.95 : 0.9;
@@ -295,7 +298,7 @@ export class CityBuildingsMixin {
         if (Ul - (u + lw) < lotMin * 0.7) lw = Ul - u;
         if (P && P.pair && lw >= lotMin * 0.8) {
           // a pair of semi-detached houses sharing their middle wall, each on its own plot
-          const half = lw / 2, sd = between(P.sd), front = between(P.fr), depth = Math.min(rowD - front - 4, between(P.dp)), fl = Math.floor(between(P.fl));
+          const half = lw / 2, sd = between(P.sd), front = between(P.fr), depth = Math.min(rowD - front - (P.back || 4), between(P.dp)), fl = Math.floor(between(P.fl));
           const built = r() < builtP && half - sd > 5 && depth > 5;
           for (const [a, b2, bA, bB] of [[u, u + half, u + sd, u + half], [u + half, u + lw, u + half, u + lw - sd]]) {
             const lot = { rect: lotRect(a, b2), front: fr, row, bi: -1 };
@@ -311,17 +314,19 @@ export class CityBuildingsMixin {
         const lot = { rect: lotRect(u, u + lw), front: fr, row, bi: -1 };
         lots.push(lot);
         const n0 = out.length;
-        const front = P ? between(P.fr) : down ? 1 + r() * 3 : 3 + r() * 3;
-        const sd = P ? between(P.sd) : down ? 1 + r() * 2 : 2 + r() * 2;
+        const front = P ? between(P.fr) : wall ? 0.6 : down ? 1 + r() * 3 : 3 + r() * 3;
+        const sd = P ? between(P.sd) : wall ? (r() < 0.85 ? 0.1 : 1.5) : down ? 1 + r() * 2 : 2 + r() * 2;
         let bw = lw - 2 * sd;
         if (P && P.bw) bw = Math.min(bw, between(P.bw));
-        const depth = P ? Math.min(rowD - front - 4, between(P.dp)) : Math.min(rowD - front - 3, (down ? 0.75 : 0.5) * rowD + r() * rowD * 0.25);
+        const depth = P ? Math.min(rowD - front - (P.back || 4), between(P.dp)) : Math.min(rowD - front - 3, (down ? 0.75 : 0.5) * rowD + r() * rowD * 0.25);
         if (r() < builtP && bw > 4.5 && depth > 5) {
           const ua = u + (lw - bw) / 2, ub = ua + bw;
           let fl, use, biz = -1;
           if (down) { fl = Math.max(3, Math.round((4 + dens * (8 + 40 * c.tall)) * (0.4 + r() * 0.8))); use = office(fl); }
           else if (form === 'shophouse') { fl = Math.floor(between(P.fl)); use = r() < P.shop ? U.SHOP : U.APT; }
           else if (!P) { fl = 2 + Math.floor(r() * (3 + 11 * c.tall)); use = r() < 0.18 ? U.SHOP : r() < (c.pop >= 100000 ? 0.12 : 0.04) ? U.OFFICE : U.APT; }
+          else if (P.flats) { fl = Math.floor(between(P.fl)); use = t === 'offices' ? office(fl) : r() < 0.12 ? U.SHOP : U.APT; }
+          else if (P.back && P.apt && r() < P.apt) { fl = Math.max(2, Math.floor(between(P.fl)) + 1); use = U.APT; }
           else if (P.apt && r() < P.apt) { fl = 3 + Math.floor(r() * 2); use = U.APT; }
           else { fl = Math.floor(between(P.fl)); use = r() < 0.04 ? U.SHOP : U.HOUSE; }
           if (use === U.SHOP || (use === U.COMMERCIAL && r() < 0.5)) biz = Math.floor(r() * BUSINESS.length);
