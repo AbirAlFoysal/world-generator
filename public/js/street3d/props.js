@@ -58,7 +58,8 @@ export function createProps(t) {
   const { world, meshH, drape, lamps } = t;
   // no two things in one place: lamp posts were set before; what a landmark built stays free
   function add(out, p, floor, blds) {
-    const it = PROP_LIST[p[0]], x = p[1], y = p[2], r = Math.max(it.rx, it.rz) * p[5];
+    const it = PROP_LIST[p[0]]; if (/^bay/.test(it.key)) return;      // painted on the ground: see paths.js
+    const x = p[1], y = p[2], r = Math.max(it.rx, it.rz) * p[5];
     for (const q of out.lampAt || []) { const dx = q[0] - x, dy = q[1] - y; if (Math.abs(dx) < r + 0.3 && Math.abs(dy) < r + 0.3 && Math.abs(dx * p[3] + dy * p[4]) < it.rx + 0.25 && Math.abs(-dx * p[4] + dy * p[3]) < it.rz + 0.25 && it.h < 30) return; }
     if (blds) for (const b of blds) { const dx = x - b.x, dy = y - b.y; if (Math.abs(dx * b.ux + dy * b.uy) < b.ha + r * 0.8 && Math.abs(-dx * b.uy + dy * b.ux) < b.hc + r * 0.8) return; }
     let g = it.where === 'f' ? 0 : floor(x, y), low = g;      // afloat: on the water

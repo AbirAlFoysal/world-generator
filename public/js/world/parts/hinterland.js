@@ -228,7 +228,7 @@ export class HinterlandMixin {
           const x = (lx + hx) / 2, y = (ly + hy) / 2;
           if (this.cityAt(x, y) || this.elev(x, y, 12) <= 0.004 || this.riverDist(x, y) < 260 || !straight(P, x, y, Math.atan2(by - ay, bx - ax), 150)) continue;
           const ang = Math.atan2(by - ay, bx - ax), seed = hash3(Math.round(x), Math.round(y), this.S + 9105);
-          out.push(this.hinterPlace('border', x, y, ang, null, null, seed, { rw: [17, 11, 6.5][rd.cls], road: rd.id, cA: this.countries[ca].name, cB: this.countries[cb].name }));
+          out.push(this.hinterPlace('border', x, y, ang, null, null, seed, { rw: Math.max([17, 11, 6.5][rd.cls], this.roadHalf(rd) + 2.5), road: rd.id, cA: this.countries[ca].name, cB: this.countries[cb].name }));
           return;
         }
         if (rd.cls <= 1 && rTS < 0.035) {
@@ -238,7 +238,7 @@ export class HinterlandMixin {
           for (const p of this.basePlacesInRect(x - 9000, y - 9000, x + 9000, y + 9000)) if ((p.type === 'rest' || p.type === 'toll' || p.type === 'village') && Math.hypot(p.x - x, p.y - y) < (p.type === 'village' ? 1500 : 9000)) clash = true;
           if (clash) continue;
           const ang = Math.atan2(by - ay, bx - ax), seed = hash3(Math.round(x), Math.round(y), this.S + 9106);
-          out.push(this.hinterPlace('truckstop', x, y, ang, this.regionAt(x, y), null, seed, { rw: [17, 11][rd.cls], road: rd.id }));
+          out.push(this.hinterPlace('truckstop', x, y, ang, this.regionAt(x, y), null, seed, { rw: Math.max([17, 11][rd.cls], this.roadHalf(rd) + 2.5), road: rd.id }));
           return;
         }
       }

@@ -17,13 +17,13 @@ lawn|2||45|bush .5 x2;treeround .22;flowerbed .35;letterbox .4;gnome .12;birdbat
 cottage|1.4|cool|22|flowerbed .7 x2;hydrangea .5;lavender .4;rosearch .2;bushflower .6 x2;wateringcan .25;birdfeeder .2;potflower .5;letterbox .3;barrowplanter .12;benchlog .12
 formal|.8|rich|35|topiaryball .6 x2;topiarycone .5 x2;hedgeblock .4;urn .3;flowerbedround .3;sundial .12;lanternstone .06;potcitrus .2
 gravelgarden|.9||35|grassclump .7 x3;rocks .5;rock .35;lavender .3;agave .15;bollardball .12;sculptsphere .1;bin .3
-parkedup|1.3||38|carhatch .3;carsaloon .25;carsuv .2;carestate .15;moped .15;motorbike .1;carcovered .07;bin .6;caravan .05;boatrailer .04;potrow .2
+parkedup|1.3||38|moped .15;motorbike .1;bin .6;caravan .05;boatrailer .04;potrow .2
 busyporch|1||20|bin .6;bins3 .25;bike .4;potrow .4;boots .3;scooterkid .2;trike .15;dogbowl .15;gasbottles .15;plantertrough .3;milkchurns .04
 frontyard_hot|1.6|hot|24|potrow .6;bougainvillea .4;pottulsi .3;moped .45;plasticset .3;watertank .3;treepalm .15;charpoy .15;bananaclump .15;handpump .08;spirithouse .12
-desertfront|1.3|hot dry|30|agave .5 x2;saguaro .25;barrelcactus .4;pricklypear .35;rocks .5;potcactus .5;urn .15;treeolive .2;carpickup .15
+desertfront|1.3|hot dry|30|agave .5 x2;saguaro .25;barrelcactus .4;pricklypear .35;rocks .5;potcactus .5;urn .15;treeolive .2
 edible|.7||26|raisedbed .4;planterbox .5;treefruit .3;tomatoes .25;compostplastic .15;insecthotel .12;waterbutt .3;beanpoles .2
 zenfront|.5|rich|28|lanternstone .35;treemaple .4;bamboo .25;rocks .5;fern .5;bamboospout .15;topiaryspiral .25;bollardstone .15
-work|.5||30|carport .15;carvan .4;ladder .25;toolbox .2;bricks .3;mixer .15;trailer .2;sawhorse .2;pallets .2;bin .5;sandheap .12
+work|.5||30|carport .15;ladder .25;toolbox .2;bricks .3;mixer .15;trailer .2;sawhorse .2;pallets .2;bin .5;sandheap .12
 `),
   // ---------------------------------------------------------------- homes: behind the house
   back: T(`
@@ -59,9 +59,9 @@ bikefront|1||22|bikerack .5;moped .5 x2;bins3 .5;potrow .4;plantertrough .4;scoo
   aptback: T(`
 playcourt|1.2||80|swings .3;slidetube .2;springrider .5 x2;climbframe .25;roundabout .2;sandpit .35;bench .6 x2;litterbin .4;hopscotch .3;treeround .4;bikehoops .3
 greencourt|1.3||60|treeround .5;treeblossom .3;bush .6 x3;bench .5;flowerbedround .3;planterbox .4 x2;picnic .35;birdfeeder .1;bikeshelter .2;chesstable .2
-servicecourt|1||50|binstore .5;bins3 .5;dumpster .3;clothesline .4;bikeshelter .3;carhatch .3;carsaloon .3;acunit .4;clothesbank .1;recyclebank .15;moped .3
+servicecourt|1||50|binstore .5;bins3 .5;dumpster .3;clothesline .4;bikeshelter .3;acunit .4;clothesbank .1;recyclebank .15;moped .3
 communal|1||60|raisedbed .6 x3;compost .4;greenhouse .15;barrow .3;bench .4;tabletennis .35;bbqbrick .2;treefruit .4;waterbutt .3;insecthotel .2;scarecrow .1;beehives .1
-parkingcourt|1||45|carhatch .5;carsaloon .5;carestate .3;carsuv .3;carvan .15;motorbike .2;evcharger .15;treestaked .3;bush .4 x2;carcovered .08
+parkingcourt|1||45|motorbike .2;treestaked .3;bush .4 x2
 bazaarcourt|.9|hot|40|plasticset .5;moped .6 x2;watertank .4;clothesline .5;charpoy .3;autorick .2;treepalm .3;tandoor .1;sacks .2;generator .2;hens .2
 sportcourt|.7||90|hoop .4;goalmini .5;tabletennis .5;gymbars .4;gymbench .4;gymstepper .3;bench .5;litterbin .4;treecolumn .5;skaterail .15
 `),
@@ -72,23 +72,23 @@ display|1.2||16|crates .6;cratesplastic .3;flowerbuckets .3;aboard .5;clothesrai
 bazaar|1.2|warm|14|sacks .5;crates .5;rugs .35;baskets .4;potstack .4;moped .5;plasticset .4;pushcart .3;shoeshine .1;barrel .2;clothesrail .3
 `),
   service: T(`
-yard|1||32|dumpster .5;pallets .4;cratesplastic .4;crates .2;kegs .25;acunit .5;rubbishbags .4;carvan .25;bike .2;gasbottles .2;palletload .2;oiltank .08;generator .1;cat .1;bins3 .3;moped .15
-loading|.7||60|lorry .2;carvan .4;palletload .5 x2;pallets .5;dumpster .5;bales .25;forklift .1;luggage .15;cablereel .1
+yard|1||32|dumpster .5;pallets .4;cratesplastic .4;crates .2;kegs .25;acunit .5;rubbishbags .4;bike .2;gasbottles .2;palletload .2;oiltank .08;generator .1;cat .1;bins3 .3;moped .15
+loading|.7||60|lorry .2;palletload .5 x2;pallets .5;dumpster .5;bales .25;forklift .1;luggage .15;cablereel .1
 `),
   officefront: T(`
-plazalet|1||45|planterstreet .5 x2;benchstone .5;bikehoops .4;treestaked .4;sculptcube .08;sculptspire .06;litterbin .4;plantertub .4;evcharger .15;infototem .15;flagpole .12;bollard .4 x2
+plazalet|1||45|planterstreet .5 x2;benchstone .5;bikehoops .4;treestaked .4;sculptcube .08;sculptspire .06;litterbin .4;plantertub .4;infototem .15;flagpole .12;bollard .4 x2
 lawnwork|1||60|treecolumn .5 x2;picnic .3;hedgeblock .5 x2;benchcurved .3;flowerbedround .2;signmonument .2;smokeshelter .15;bikeshelter .2;sculptring .1;flagtriple .08;grassclump .6 x3;reflectpool .05
 `),
   hotel: T(`
-hotelgarden|1||70|lounger .5 x3;cafeset .5 x2;treepalm .3;treeround .3;planterstreet .3;urn .2;fountain .1;flagtriple .1;luggage .15;minibus .1;cartaxi .2;pergolavine .15;parterre .1;benchcurved .3;golfcart .06
+hotelgarden|1||70|lounger .5 x3;cafeset .5 x2;treepalm .3;treeround .3;planterstreet .3;urn .2;fountain .1;flagtriple .1;luggage .15;pergolavine .15;parterre .1;benchcurved .3;golfcart .06
 `),
   works: T(`
-storageyard|1.4||75|pallets .5 x2;palletload .5 x2;container .3;containerstack .12;ibc .4;drums .4;drumpallet .3;forklift .2;cablereel .25;pipes .25;bin .2;carvan .15;lighttower .05;gritbin .1
+storageyard|1.4||75|pallets .5 x2;palletload .5 x2;container .3;containerstack .12;ibc .4;drums .4;drumpallet .3;forklift .2;cablereel .25;pipes .25;bin .2;lighttower .05;gritbin .1
 builders|1||80|bricks .4 x2;timberstack .4;pipesconc .3;steelbeams .3;rebar .25;sandheap .35;gravelheap .35;digger .12;minidigger .12;tipper .12;portacabin .15;skip .3;mixer .15;scaffold .1;cone .3 x2;roller .06
 process|1||85|silotank .35;tankhoriz .3;pipework .4;ibc .4;gascylinders .3;transformer .15;drums .4;conveyor .12;generator .2;weatherkit .03;firstaid .15;lighttower .08
-transport|1||110|artic .4;lorry .4;container .3;weighbridge .1;pallets .4;tyres .3;portacabin .2;forklift .2;oiltank .2;carvan .3;minibus .1;cone .3
+transport|1||110|artic .4;lorry .4;container .3;weighbridge .1;pallets .4;tyres .3;portacabin .2;forklift .2;oiltank .2;cone .3
 scrapyard|.6||55|scrap .4;carwreck .5;tyres .5;rolloff .35;skip .4;bales .3;digger .1;drums .4;fridgeold .3;pallets .3;weeds .4 x2;dog .1
-staffside|.8||50|picnic .3;smokeshelter .25;bikeshelter .25;carhatch .4;carsaloon .4;carpickup .3;treecolumn .4;bush .5 x2;hedgeblock .3;signmonument .12;flagtriple .08;evcharger .15
+staffside|.8||50|picnic .3;smokeshelter .25;bikeshelter .25;treecolumn .4;bush .5 x2;hedgeblock .3;signmonument .12;flagtriple .08
 `),
   // ---------------------------------------------------------------- empty plots
   vacant: T(`
@@ -97,7 +97,6 @@ flytip|.8||35|sofaold .25;fridgeold .2;tyres .4;rubbishbags .4;rubble .5;carwrec
 site|.9||80|digger .22;minidigger .2;portacabin .25;skip .35;bricks .5;sandheap .4;gravelheap .3;scaffold .2;mixer .3;rebar .3;timberstack .3;portaloo .3;cone .4 x3;lighttower .1;pipesconc .25;billboard .08
 pocketpark|1||45|bench .6;treeround .5;flowerbedround .3;bush .5 x2;litterbin .4;springrider .2;picnic .3;chesstable .15;drinkfountain .1;statuebust .06
 community|.9||40|raisedbed .7 x2;beanpoles .4;compost .4;waterbutt .3;barrow .3;scarecrow .2;shed .25;treefruit .4;tyreplanter .4;bathplanter .15;insecthotel .2;polytunnel .1
-stand|.8||48|carhatch .5;carsaloon .5;carsuv .3;carpickup .25;moped .3;ticketmachine .15;billboard .12;weeds .4 x2;carvan .2;parkingsign .15
 streetfood|.6||60|foodtruck .4;plasticset .6 x2;picnic .4;canopytent .3;bins3 .3;pushcart .4;patioheater .15;generator .2;aboard .4
 kickabout|.6||110|goal .5;goalmini .4;hoop .3;skateramp .25;skaterail .25;weeds .4 x3;tyres .15;benchlog .4;toyballs .4
 `),
@@ -122,7 +121,7 @@ seating|1.4||70|bench2sided .5;benchstone .5;planterstreet .5 x2;treeplane .5;li
 stalls|1.1||60|marketstall .5 x2;pushcart .4;kioskflower .3;foodtruck .15;canopytent .2;bookcart .2;crates .3;popcorn .1
 games|.8||70|chesstable .6 x2;tabletennis .3;petanque .2;fountainjet .25;benchback .5;springrider .2;toyballs .1
 civicart|.9||110|sculptcube .25;sculptspire .25;statuefigure .3;infototem .3;adcolumn .3;clockpost .2;infomap .3;telescope .05;buskerspot .3;flagtriple .15;photoboard .1
-wheels|.7||70|bikeshare .5;bikehoops .5;escooter .5 x2;bikerack .4;planterstreet .4;evcharger .1;cartaxi .1
+wheels|.7||70|bikeshare .5;bikehoops .5;escooter .5 x2;bikerack .4;planterstreet .4
 heat|1|hot|50|treepalm .5;pushcart .5 x2;shoeshine .2;autorick .3;rickshaw .3;plasticset .5 x2;fountain .15;kioskicecream .3
 `),
   parkmid: T(`
@@ -148,13 +147,13 @@ nurseryyard|.6||60|sandpit .5;springrider .6 x2;playhouse .5;slide .4;trike .6 x
 campusgreen|1||85|bench .5 x2;picnic .4 x2;bikerack .5;bikehoops .4;treeoak .35;treeround .4;infomap .2;sculptspire .1;noticeboard .3;litterbin .4;hedgeblock .3;statuefigure .1;benchcurved .3;foodtruck .05;beanbags .2;wildflowers .3
 `),
   health: T(`
-healthgrounds|1||75|bench .5 x2;treeround .4;ambulance .2;wheelchair .25;smokeshelter .2;hedgeblock .4;oxygentank .1;planterstreet .3;litterbin .4;generator .15;bikeshelter .2;bush .5 x2;cartaxi .12;flowerbed .3;infototem .15
+healthgrounds|1||75|bench .5 x2;treeround .4;wheelchair .25;smokeshelter .2;hedgeblock .4;oxygentank .1;planterstreet .3;litterbin .4;generator .15;bikeshelter .2;bush .5 x2;flowerbed .3;infototem .15
 `),
   guard: T(`
-guarded|1||80|policecar .4;carsuv .3;motorbike .2;guardhut .15;flagpole .2;bollard .5 x3;barrier .4 x2;bikehoops .2;generator .15;hedgeblock .3;doghouse .12;dog .1;litterbin .3;cone .3 x2;satdish .15
+guarded|1||80|motorbike .2;guardhut .15;flagpole .2;bollard .5 x3;barrier .4 x2;bikehoops .2;generator .15;hedgeblock .3;doghouse .12;dog .1;litterbin .3;cone .3 x2;satdish .15
 `),
   fire: T(`
-fireyard|1||110|fireengine .6;hosetower .35;drilltower .22;hydrant .4;carsuv .3;cone .4 x3;carwreck .15;pallets .2;hoop .25;picnic .25;flagpole .3;ambulance .15
+fireyard|1||110|fireengine .6;hosetower .35;drilltower .22;hydrant .4;cone .4 x3;carwreck .15;pallets .2;hoop .25;picnic .25;flagpole .3
 `),
   worship: T(`
 churchyard|1||60|treeyew .35;graveround .4 x2;gravecross .3;cross .15;bench .4;noticeboard .3;bellframe .1;flowerbed .3;lanternstone .06;birdbath .1;candlerack .1;statuefigure .1;bikehoops .15;hedgeblock .3
@@ -168,10 +167,10 @@ forecourt|1||85|flagtriple .3;bench .5 x2;planterstreet .4 x2;statuebust .2;stat
 artgarden|1||85|sculptcube .3;sculptring .3;sculptspire .3;sculptsphere .3;bench2sided .4;cafeset .4 x2;infototem .3;adcolumn .2;planterstreet .4;treeblossom .3;bikehoops .3;litterbin .4;photoboard .1;anchor .08;totempole .06;ticketbooth .1
 `),
   transit: T(`
-stationyard|1||60|bench .5 x2;vending .4;luggage .4;bikeshelter .35;bikeshare .2;cartaxi .4 x2;minibus .15;ticketmachine .3;infomap .3;adpanel .3;litterbin .5;kiosk .2;escooter .3 x2;phonebox .15;clockpost .15;planterstreet .3;barrier .2;cone .2
+stationyard|1||60|bench .5 x2;vending .4;luggage .4;bikeshelter .35;bikeshare .2;infomap .3;adpanel .3;litterbin .5;kiosk .2;escooter .3 x2;phonebox .15;clockpost .15;planterstreet .3;barrier .2;cone .2
 `),
   utility: T(`
-plantyard|1||90|transformer .3;pipework .35;generator .3;cablereel .3;utilbox .5;silotank .2;portacabin .2;carvan .3;drums .3;lighttower .1;gascylinders .2;weatherkit .06;weeds .4 x2;bush .3 x2;gritbin .2;container .15
+plantyard|1||90|transformer .3;pipework .35;generator .3;cablereel .3;utilbox .5;silotank .2;portacabin .2;drums .3;lighttower .1;gascylinders .2;weatherkit .06;weeds .4 x2;bush .3 x2;gritbin .2;container .15
 `),
   sportsground: T(`
 clubside|1||95|benchback .6 x2;picnic .4;goalmini .3;flagtriple .15;litterbin .5;golfcart .12;bikerack .4;treeround .4;kioskicecream .1;roller .06;gymbars .2;drinkfountain .2;ticketbooth .1;hedgeblock .3 x2;tabletennis .15
@@ -180,7 +179,7 @@ clubside|1||95|benchback .6 x2;picnic .4;goalmini .3;flagtriple .15;litterbin .5
 links|1||420|golfcart .5;bench .5;flagpole .15;treeoak .6 x2;treepine .5 x2;bushpair .6 x2;litterbin .3;pond .15;stump .15;signmonument .06;grassclump .6 x3
 `),
   stadium: T(`
-matchday|1||70|ticketbooth .4;turnstile .4;barrier .7 x3;foodtruck .3;kiosk .2;portaloo .3 x2;flagtriple .3;litterbin .6;popcorn .2;adcolumn .2;infomap .2;treecolumn .3;recyclebank .1;bollardball .4 x2;minibus .1
+matchday|1||70|ticketbooth .4;turnstile .4;barrier .7 x3;foodtruck .3;kiosk .2;portaloo .3 x2;flagtriple .3;litterbin .6;popcorn .2;adcolumn .2;infomap .2;treecolumn .3;recyclebank .1;bollardball .4 x2
 `),
   zoo: T(`
 zoopaths|1||120|bench .5 x2;infomap .4;photoboard .4;kioskicecream .3;litterbin .5;bamboo .4;treepalm .3;treeoak .3;rockslab .3;picnic .4;toilet .08;popcorn .15;goats .15;feedtrough .2;bushpair .5;totempole .06;hayrack .15
@@ -198,13 +197,13 @@ plots|1||60|vegrows .4;beanpoles .4;scarecrow .2;waterbutt .3;compost .3;barrow 
 gravegarden|1||160|bench .4;treeyew .4;treecypress .3;graveangel .25;gravechest .2;mausoleum .12;columbarium .1;litterbin .2;standpipe .15;wateringcan .15;urn .3;flowerbed .2;hedgeblock .3
 `),
   market: T(`
-marketground|1||45|crates .5 x2;sacks .4;baskets .4;barrel .3;pushcart .4;carvan .15;rugs .15;potstack .25;fishslab .25;flowerbuckets .3;clothesrail .25;cratesplastic .5;kioskicecream .1;rubbishbags .3;hens .1;icechest .2;plasticset .3;bookcart .15
+marketground|1||45|crates .5 x2;sacks .4;baskets .4;barrel .3;pushcart .4;rugs .15;potstack .25;fishslab .25;flowerbuckets .3;clothesrail .25;cratesplastic .5;kioskicecream .1;rubbishbags .3;hens .1;icechest .2;plasticset .3;bookcart .15
 `),
   parking: T(`
-carparkedge|1||24|ticketmachine .25;parkingsign .3;evcharger .3;bollard .3;recyclebank .15;clothesbank .12;bush .4;treestaked .4;litterbin .2;heightbar .06
+carparkedge|1||24|bollard .3;recyclebank .15;clothesbank .12;bush .4;treestaked .4;litterbin .2
 `),
   fuel: T(`
-forecourtfuel|1||70|airpump .5;pricetotem .5;icechest .4;gascylinders .4;carsaloon .4;carhatch .3;litterbin .5;gritbin .2;flowerbuckets .3;woodpile .2;carpickup .2;vending .3;lorry .06;cone .3
+forecourtfuel|1||60|bush .5 x2;treestaked .4;grasstuft .6 x2;hedgeblock .3;litterbin .2;flowerbed .15
 `),
   // ---------------------------------------------------------------- settlements, farms
   village: T(`
@@ -246,7 +245,7 @@ station|1||110|weatherkit .4;satdish .4;solarrack .3;container .3;snowpole .3 x2
 `),
   // ---------------------------------------------------------------- the corner of ground between a plot and the street
   verge: T(`
-verge|1||60|bush .5 x2;grasstuft .6 x2;treeround .3;treebirch .15;flowerbed .1;bin .15;utilbox .1;bike .12;planterstreet .08;weeds .3;benchlog .04;rocks .12;carhatch .08;moped .08;telepole .06;wildflowers .3
+verge|1||60|bush .5 x2;grasstuft .6 x2;treeround .3;treebirch .15;flowerbed .1;bin .15;utilbox .1;bike .12;planterstreet .08;weeds .3;benchlog .04;rocks .12;moped .08;telepole .06;wildflowers .3
 `),
   // ---------------------------------------------------------------- open country, per 64 m cell (chances, not per m²)
   wild_grass: T(`
@@ -322,12 +321,9 @@ chapel|cross 1;graveround 4;treeyew 1
 sauna|sauna 2;hottub 2;woodpile 2
 bathhouse|hottub 1;bench 2
 vet|doghouse 2;trough 1;dogbin 1
-ambulance|ambulance 3
-drivingschool|carhatch 2;cone 8;motorbike 2
-inspection|cone 4;carhatch 3;tyres 2
-taxi|cartaxi 5
-cardealer|carsuv 4;carsaloon 4;carhatch 4;flagpole 3
-tvstudio|satdish 4;carvan 2
+drivingschool|cone 8;motorbike 2
+inspection|cone 4;tyres 2
+tvstudio|satdish 4
 radio|satdish 3
 broadcasting|satdish 4;flagtriple 1
 filmstudio|satdish 1;lighttower 2;caravan 3;foodtruck 1
@@ -344,8 +340,8 @@ mall|trolleybay 3;recyclebank 2;atm 2;adcolumn 2
 restaurant|cafeset 4;kegs 1
 cafe|cafeset 5;bike 2
 foodcourt|cafeset 6;foodtruck 2
-embassy|flagpole 1;guardhut 1;policecar 1
-prison|guardhut 1;lighttower 2;policecar 1
+embassy|flagpole 1;guardhut 1
+prison|guardhut 1;lighttower 2
 detention|guardhut 1;lighttower 2
 court|statuefigure 1;column 1
 parliament|flagtriple 2;statuehorse 1;cannon 2;reflectpool 1
@@ -374,19 +370,17 @@ cinema|adpanel 3;popcorn 1
 culturalcentre|stagesmall 1;noticeboard 1
 community|stagesmall 1;noticeboard 1;recyclebank 1
 library|bookcart 2;bench2sided 2
-hospital|ambulance 3;oxygentank 1;wheelchair 2
-police|policecar 4
-busstation|busshelter 4;minibus 2;ticketmachine 2
+hospital|oxygentank 1;wheelchair 2
+busstation|busshelter 4
 restroom|drinkfountain 1;litterbin 1
 taxoffice|flagpole 1
 customs|container 2;flagpole 1;barrier 3
-morgue|carvan 1
 tramdepot|cablereel 3;pallets 2
 raildepot|pipes 2;cablereel 2;pallets 3
 railworks|steelbeams 3;scrap 1;cablereel 2
 election|flagtriple 1;barrier 3
 racecourse|hayrack 3;barrier 6;ticketbooth 2
-hotel|cartaxi 2;luggage 2
+hotel|luggage 2
 emshelter|tentcamp 3;ibc 1;portaloo 2
 convention|flagtriple 2;adcolumn 1;barrier 3
 nursing|benchswing 2;wheelchair 2;birdfeeder 2
@@ -400,8 +394,8 @@ hospital:health clinic:health nursing:health medcentre:health maternity:health p
 police:guard prison:guard detention:guard embassy:guard militaryhq:military milacademy:military civildef:guard emshelter:guard fire:fire
 worship:worship chapel:worship monastery:worship convent:worship pagoda:worship
 trainstation:transit busstation:transit busdepot:transit metro:transit taxi:transit tramdepot:works raildepot:works railworks:works
-fuel:fuel market:market mall:service supermarket:service deptstore:service cinema:culture hotel:hotel casino:hotel guesthouse:hotel hostel:hotel
-industrial:works recycling:works landfill:works distribution:works logistics:works coldstore:works foodplant:works brewery:works distillery:works chemical:works workshop:works manufacturing:works printing:works recyclingplant:works maintdepot:works incinerator:works cardealer:works
+fuel:fuel evhub:fuel market:market mall:service supermarket:service deptstore:service cinema:culture hotel:hotel casino:hotel guesthouse:hotel hostel:hotel
+industrial:works recycling:works landfill:works distribution:works logistics:works coldstore:works foodplant:works brewery:works distillery:works chemical:works workshop:works manufacturing:works printing:works recyclingplant:works maintdepot:works incinerator:works cardealer:fuel
 substation:utility watertower:utility telecom:utility datacentre:utility waterworks:utility sewage:utility boiler:utility pumping:utility generator:utility
 museum:culture theatre:culture opera:culture artgallery:culture gallery:culture culturalcentre:culture sciencecentre:culture planetarium:culture heritage:culture convention:culture exhibition:culture
 stadium:stadium arena:stadium zoo:zoo themepark:fair waterpark:fair botanic:botanic allotments:allotment golf:golf racecourse:sportsground sports:sportsground pool:sportsground gymnasium:sportsground sportsclub:sportsground tennis:sportsground

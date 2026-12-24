@@ -109,7 +109,7 @@ export function open(opts) {
 
   // ---------------------------------------------------------------- queries for the camera, car and reticle
   const nearChunks = (x, y, r) => { const out = []; for (const ch of chunks.values()) { const X0 = ch.ci * CS, Y0 = ch.cj * CS; if (x + r >= X0 && x - r < X0 + CS && y + r >= Y0 && y - r < Y0 + CS) out.push(ch); } return out; };
-  // the walkable / drivable surface: terrain, sea level, road decks and bridges
+  // the walkable / drivable surface: terrain, sea level, road decks and bridges (a point with a negative radius counts at any height)
   function surfaceH(x, y) {
     let h = meshH(x, y, 8);
     const bi = Math.floor(x / 32), bj = Math.floor(y / 32), g = h;
@@ -117,7 +117,7 @@ export function open(opts) {
       const S = ch.surf;
       for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
         const a = ch.sb.get((bi + di) * 1e6 + bj + dj); if (!a) continue;
-        for (const k of a) { const dx = S[k] - x, dy = S[k + 1] - y, r = S[k + 2]; if (dx * dx + dy * dy < r * r && S[k + 3] > g - 0.2 && S[k + 3] < Math.max(g, 0) + 8) h = Math.max(h, S[k + 3]); }
+        for (const k of a) { const dx = S[k] - x, dy = S[k + 1] - y, r = S[k + 2]; if (dx * dx + dy * dy < r * r && S[k + 3] > g - 0.2 && (r < 0 || S[k + 3] < Math.max(g, 0) + 8)) h = Math.max(h, S[k + 3]); }
       }
     }
     return h;

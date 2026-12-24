@@ -23,11 +23,13 @@ import { PropsMixin } from './parts/props.js';
 import { RailwaysMixin } from './parts/railways.js';
 import { RiversMixin } from './parts/rivers.js';
 import { RoadGuardMixin } from './parts/road-guard.js';
+import { RoadSectionsMixin } from './parts/road-sections.js';
 import { RoadsMixin } from './parts/roads.js';
 import { ScenicRoadsMixin } from './parts/scenic-roads.js';
 import { LevelCrossingsMixin } from './parts/level-crossings.js';
 import { HinterlandMixin } from './parts/hinterland.js';
 import { SitesMixin } from './parts/sites.js';
+import { StadiumsMixin } from './parts/stadiums.js';
 import { TerrainMixin } from './parts/terrain.js';
 import { TransitMixin } from './parts/transit.js';
 import { strHash } from './util/hash.js';
@@ -77,11 +79,11 @@ export class World {
   }
 }
 
-World.NETV = 'net-8';      // bump whenever road / rail generation changes, so stale caches are ignored
+World.NETV = 'net-10';      // bump whenever road / rail generation changes, so stale caches are ignored
 
 // copy every feature's methods onto World.prototype (a method defined twice is a bug)
-for (const M of [TerrainMixin, CountriesMixin, RiversMixin, CitiesMixin, FarmlandMixin, SitesMixin, RoadsMixin, RoadGuardMixin, ScenicRoadsMixin, LevelCrossingsMixin, HinterlandMixin, CountrysideMixin,
-  RailwaysMixin, DirectionsMixin, TransitMixin, PortsMixin, DiscoverMixin, NatureMixin, CityGridMixin, CityQuartersMixin, CityStreetsMixin, CityBlocksMixin, CityBuildingsMixin, InteriorsMixin, CityPeopleMixin, BoundariesMixin, PropsMixin]) {
+for (const M of [TerrainMixin, CountriesMixin, RiversMixin, CitiesMixin, FarmlandMixin, SitesMixin, RoadsMixin, RoadSectionsMixin, RoadGuardMixin, ScenicRoadsMixin, LevelCrossingsMixin, HinterlandMixin, CountrysideMixin,
+  RailwaysMixin, DirectionsMixin, TransitMixin, PortsMixin, DiscoverMixin, NatureMixin, CityGridMixin, CityQuartersMixin, CityStreetsMixin, CityBlocksMixin, CityBuildingsMixin, StadiumsMixin, InteriorsMixin, CityPeopleMixin, BoundariesMixin, PropsMixin]) {
   for (const k of Object.getOwnPropertyNames(M.prototype)) {
     if (k === 'constructor') continue;
     if (Object.prototype.hasOwnProperty.call(World.prototype, k)) throw new Error(`World.${k} is defined twice (${M.name})`);

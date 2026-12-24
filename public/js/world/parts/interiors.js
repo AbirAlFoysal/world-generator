@@ -19,6 +19,10 @@ export class InteriorsMixin {
       case U.APT: return q === 0 ? 3.3 : 3.0;
       case U.OFFICE: case U.COMMERCIAL: case 69: case 70: return q === 0 ? (F >= 10 ? 6.0 : 4.5) : 3.8;   // raised floor + ceiling void
       case U.HOTEL: return q === 0 ? 5.0 : 3.2;
+      case U.ST_MAIN: return q === 0 ? 4.6 : 4.0;
+      case U.ST_TICKET: return 3.0;
+      case U.ST_SHOP: case U.ST_TRAIN: return q === 0 ? 4.4 : 3.6;
+      case U.ST_STORE: case U.ST_GARAGE: return 5.0;
       case U.MALL: case 66: case 67: case 65: return q === F - 1 && use === U.MALL ? 7.0 : 5.5;
       case U.WAREHOUSE: case 118: case 119: return q === 0 ? 11.0 : 3.6;   // high-bay racking, mezzanine offices
       case 120: return q === 0 ? 10.0 : 3.6;
@@ -161,6 +165,14 @@ export class InteriorsMixin {
         [U.KINDER]: q => q === 0 ? ['Nursery groups', `${Math.max(2, Math.round(net / 60))} group rooms, nap room, kitchen, garden doors`] : ['Staff & storage', 'staff room, office, storage'],
         [U.NURSE]: q => q === 0 ? ['Day rooms', 'reception, dining room, lounge, therapy room'] : ['Residents’ rooms', `${Math.round(net / 22)} en-suite rooms, nurses’ station`],
       };
+      Object.assign(P, {
+        [U.ST_MAIN]: q => q === 0 ? ['Players’ floor', 'home & away changing rooms, players’ tunnel to the field, match officials, medical and doping-control rooms, press room'] : q === F - 1 ? ['Hospitality & control', 'boxes overlooking the field, directors’ lounge, stadium control room, commentary'] : q === 1 ? ['Club offices', 'ticketing, club management, board room, media offices'] : ['Lounge & concourse', 'members’ lounge, bars, kitchens, ways to the seats'],
+        [U.ST_TICKET]: () => ['Ticket counters', 'ticket windows, collection desk, cash office, information'],
+        [U.ST_SHOP]: q => q === 0 ? ['Club shop', 'shirts, scarves, equipment, name printing'] : ['Club museum', 'trophies, old shirts, film room'],
+        [U.ST_TRAIN]: q => q === 0 ? ['Gym & changing rooms', 'gym, changing rooms, treatment room, equipment store'] : ['Coaching floor', 'coaches’ offices, video analysis room, canteen, classroom for the youth teams'],
+        [U.ST_STORE]: () => ['Grounds store', 'mowers, line markers, goal parts, turf and seed, workshop'],
+        [U.ST_GARAGE]: () => ['Garages', 'race team bays, tyre store, tool shop, scrutineering'],
+      });
       const GP = {
         Health: q => q === 0 ? ['Reception & waiting', 'reception, waiting area, pharmacy counter'] : ['Treatment', 'consultation & treatment rooms, staff room'],
         Education: q => q === 0 ? ['Entrance & administration', 'reception, offices, hall'] : ['Teaching', `${Math.max(2, Math.round(net / 70))} rooms for lessons / lectures`],

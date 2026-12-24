@@ -78,7 +78,7 @@ export class CityBlocksMixin {
     if (cell.blocks) return cell.blocks;
     const mode = this.streetMode(c, cell);
     if (mode) return this.netBlocks(c, cell, mode);      // an irregular street plan (city-streets.js)
-    const { i: ci, j: cj } = cell, ix0 = cell.x0 + this.mainHalf(c, true, ci, cj), iy0 = cell.y0 + this.mainHalf(c, false, cj, ci), ix1 = cell.x1 - this.mainHalf(c, true, ci + 1, cj), iy1 = cell.y1 - this.mainHalf(c, false, cj + 1, ci);
+    const { i: ci, j: cj } = cell, ix0 = cell.x0 + this.gridHalf(c, true, ci, cj), iy0 = cell.y0 + this.gridHalf(c, false, cj, ci), ix1 = cell.x1 - this.gridHalf(c, true, ci + 1, cj), iy1 = cell.y1 - this.gridHalf(c, false, cj + 1, ci);
     const r = rng(hash3(cell.i, cell.j, c.ns + 31));
     const leaves = [];
     let stLeaf = null;
@@ -210,7 +210,7 @@ export class CityBlocksMixin {
       out.push({
         L, pad, type, dens, front, cell, q, form: this.blockForm(c, type, q, cx, cy, dens), seed: hash3(Math.round(cx), Math.round(cy), c.ns),
         central: cell.i === 0 && cell.j === 0 && isPlan, planned: isPlan || !!(FAC[cell.kind] && FAC[cell.kind].big),
-        B: [L[0] + (tch(L[0], ix0) ? STR : this.sideHalf(c, true, L[0])), L[1] + (tch(L[1], iy0) ? STR : this.sideHalf(c, false, L[1])), L[2] - (tch(L[2], ix1) ? STR : this.sideHalf(c, true, L[2])), L[3] - (tch(L[3], iy1) ? STR : this.sideHalf(c, false, L[3]))],
+        B: [L[0] + (tch(L[0], ix0) ? STR : this.sideHalf(c, true, L[0], cell)), L[1] + (tch(L[1], iy0) ? STR : this.sideHalf(c, false, L[1], cell)), L[2] - (tch(L[2], ix1) ? STR : this.sideHalf(c, true, L[2], cell)), L[3] - (tch(L[3], iy1) ? STR : this.sideHalf(c, false, L[3], cell))],
         bld: null, trees: null, name: null, frame: null, extra: null,
       });
     };

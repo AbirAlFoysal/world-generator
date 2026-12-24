@@ -9,6 +9,8 @@
 import { CS, SW, clamp, hex, mix } from './config.js';
 import { litPlace } from './lamps.js';
 import { KIND, WATER } from './palette.js';
+import { createStadiums } from './stadiums.js';
+import { createAutos } from './autos.js';
 
 const TAU = Math.PI * 2;
 const C = Object.fromEntries(Object.entries({
@@ -152,6 +154,8 @@ export function createLandmarks(t) {
     if (floor && !floor.laid) patch(c, p, a, C.lot, floor, lift); else if (!floor) pad(c, rect(p, a), C.lot, lift);
     if (c.s > 8) return;
     const wide = a[2] - a[0] >= a[3] - a[1], L = wide ? a[2] - a[0] : a[3] - a[1], W = wide ? a[3] - a[1] : a[2] - a[0], P = (m, d) => wide ? [a[0] + m, a[1] + d] : [a[0] + d, a[1] + m];
+    const paint = (a, b, d, e) => { const P0 = P(a, d), P1 = P(b, e), r = [Math.min(P0[0], P1[0]), Math.min(P0[1], P1[1]), Math.max(P0[0], P1[0]), Math.max(P0[1], P1[1])], q = at(p, (r[0] + r[2]) / 2, (r[1] + r[3]) / 2); if (!owns(c, q[0], q[1])) return; if (floor) patch(c, p, r, C.white, floor, lift + 0.03); else pad(c, rect(p, r), C.white, lift + 0.03); };
+    for (let m = 1.65; m < L - 1.5; m += 2.7) for (const d of W > 14 ? [0.6, W - 5.8] : [0.6]) paint(m - 0.05, m + 0.05, d, d + 5.2);      // the lines between the bays
     for (let m = 3; m < L - 3; m += 2.7) for (const d of W > 14 ? [3.2, W - 3.2] : [3.2]) {
       const h = SW.hash3(Math.round(p.x + m * 10), Math.round(p.y + d * 10), 77), q = P(m, d), [x, y] = at(p, q[0], q[1]);
       if ((h & 255) > 120 || !owns(c, x, y)) continue;
@@ -377,6 +381,8 @@ export function createLandmarks(t) {
     for (const a of X.paved) pad(c, rect(p, a), C.paved, 0.13);
     for (const [a, b, d, f] of X.lanes) pad(c, strip(p, a, b, d, f, 6), C.road, 0.18);
     for (const a of X.lots) carPark(c, p, a, null, 0.15);
+    if (near && X.lots.length) for (const q of world.placeProps(p)) if (autos.isBay[q[0]] && owns(c, q[1], q[2])) autos.paintBay({ out: c.out, X0: c.X0, Y0: c.Y0, s: 8, all: true }, q, G, 0.24);
+    if (X.auto && near) own((X.auto.site[0] + X.auto.site[2]) / 2, (X.auto.site[1] + X.auto.site[3]) / 2, () => autos.draw(c, p, X.auto, G, p.name || 'Services', 0.2));
     for (const a of X.pier) deck(c, rect(p, a), C.wood, clamp(meshH(p.x, p.y, 8) + 0.2, 1.8, 4), C.wood);
     for (const a of near ? X.racks : []) own((a[0] + a[2]) / 2, (a[1] + a[3]) / 2, (x, y, g) => {      // drying racks and vines: posts and a slatted top
       const ha = (a[2] - a[0]) / 2, hc = (a[3] - a[1]) / 2;
@@ -502,6 +508,8 @@ export function createLandmarks(t) {
     }
   }
   // flat surfaces: [colour, layer]
+  const autos = createAutos({ box, at, patch, patchPoly, solid });
+  const stadium = createStadiums({ box, at, patchPoly, carPark, solid, fence });
   const FLAT = Object.fromEntries(Object.entries({ grass: ['#8fbf6a', 0], turf: ['#6fb04e', 2], rough: ['#8ab864', 0], fair: ['#79b858', 1], putt: ['#5fae4c', 2], sand: ['#ead9a4', 3], dirt: ['#b98f64', 1], infield: ['#8fbf6a', 3], pad: ['#cfc9bd', 1], padTop: ['#cfc9bd', 3],
     gravel: ['#b9b4aa', 0], yard: ['#b9b4aa', 1], court: ['#c27a55', 3], savanna: ['#cdbb74', 1], enclos: ['#92bb6c', 1], rock: ['#a9a295', 1], plot0: ['#7da553', 1], plot1: ['#a58b58', 1], plot2: ['#6b9a4b', 1] }).map(([k, v]) => [k, [hex(v[0]), v[1]]]));
   function blockGrounds(out, X0, Y0, city, b, base) {
@@ -512,23 +520,20 @@ export function createLandmarks(t) {
     const thing = (a, H, col, roof, lift0 = 0) => { const q = at(p, (a[0] + a[2]) / 2, (a[1] + a[3]) / 2), g = floor(q[0], q[1]); slab(c, q[0], q[1], p.ca, p.sa, (a[2] - a[0]) / 2, (a[3] - a[1]) / 2, g + lift0, g + H, col, roof); return [q[0], q[1], g]; };
     const lot = a => carPark(c, p, a, floor, 0.09), lineRect = (a, l, on = lay) => { for (const e of [[a[0], a[1], a[2], a[1] + 0.2], [a[0], a[3] - 0.2, a[2], a[3]], [a[0], a[1], a[0] + 0.2, a[3]], [a[2] - 0.2, a[1], a[2], a[3]]]) on(e, C.white, l); };
     const pitch = (a, on = lay) => { const lay = on; lay(a, hex('#5fa945'), 2); const m = (a[0] + a[2]) / 2, n = (a[1] + a[3]) / 2; lineRect([a[0] + 2, a[1] + 2, a[2] - 2, a[3] - 2], 3, lay); if (a[2] - a[0] > a[3] - a[1]) lay([m - 0.1, a[1] + 2, m + 0.1, a[3] - 2], C.white, 3); else lay([a[0] + 2, n - 0.1, a[2] - 2, n + 0.1], C.white, 3); };
-    if (b.type === 'stadium') {
-      const rx = Math.min(140, w * 0.38), ry = Math.min(rx * 0.8, h * 0.38), s = Math.min(1, rx / 140), n = 40, g = Math.max(...Array.from({ length: 73 }, (_, k) => { const e = k ? (k % 3 + 1) / 3 : 0, a = k / 24 * TAU, q = at(p, cx + Math.cos(a) * rx * e, cy + Math.sin(a) * ry * e); return floor(q[0], q[1]); })) + 0.05, level = () => g, T = 6, H = 6 + 16 * s, O = c.out.obj;
-      const lay = (a, col, l, ell) => patch(c, p, a, col, level, 0.05 + l * 0.04, ell);      // track and pitch lie level, whatever the block does
-      lay([cx - rx * 0.76, cy - ry * 0.72, cx + rx * 0.76, cy + ry * 0.72], hex('#b9603f'), 1, true); pitch([cx - 52 * s, cy - 34 * s, cx + 52 * s, cy + 34 * s], lay);
-      const P = (k, i, y) => { const a = k / n * TAU, fx = 0.76 + 0.24 * i / T, fy = 0.72 + 0.28 * i / T, q = at(p, cx + Math.cos(a) * rx * fx, cy + Math.sin(a) * ry * fy); return [q[0] - c.X0, y, q[1] - c.Y0]; };
-      for (let k = 0; k < n; k++) {      // tiers of seats rising outwards, a wall round the outside
-        for (let i = 0; i < T; i++) { const y = g + 1.2 + (H - 2) * (i + 1) / T, col = k % 5 === 0 ? C.concrete : (i + (k / 5 | 0)) % 3 ? hex('#3f74b8') : hex('#d8dadd'); O.quad(P(k, i, y), P(k + 1, i, y), P(k + 1, i + 1, y), P(k, i + 1, y), col); const z = i ? y - (H - 2) / T : g - 0.5; O.quad(P(k, i, z), P(k + 1, i, z), P(k + 1, i, y), P(k, i, y), C.concrete); }
-        const foot = Math.min(...[k, k + 1].map(z => { const q = P(z, T, 0); return floor(q[0] + c.X0, q[2] + c.Y0); })) - 1;
-        O.quad(P(k, T, foot), P(k + 1, T, foot), P(k + 1, T, g + H + 1), P(k, T, g + H + 1), hex('#cdc6bb'));
-        O.quad(P(k, T, g + H + 5), P(k + 1, T, g + H + 5), P(k + 1, 3, g + H + 7), P(k, 3, g + H + 7), hex('#eceff1'));
-        if (k % 4 === 0) { const q = P(k, T, 0); box(O, q[0], q[2], p.ca, p.sa, 0.4, 0.4, g, g + H + 5, C.steel); const a = (k + 0.5) / n * TAU, z = at(p, cx + Math.cos(a) * rx * 0.92, cy + Math.sin(a) * ry * 0.92); solid(c, z[0], z[1], p.ca, p.sa, 5, 5, g, g + H, (world.blockName ? world.blockName(city, b) : '') || 'Stadium'); }
-      }
-      lot([x0 + 4, y0 + 4, x0 + w * 0.25, y0 + h * 0.3]);
+    if (b.type === 'stadium') {      // see stadiums.js
+      const S = world.stadiumPlan(city, b); if (!S) { if (w > 40 && h > 30) pitch([x0 + 6, y0 + 6, x1 - 6, y1 - 6]); return; }
+      const nm = world.blockName(city, b); stadium(c, p, S, floor, nm, lay, pitch, lineRect);
+      const q = at(p, S.cx, S.cy); out.sites = [...(out.sites || []), [q[0], q[1], S.a, `${nm} · ${S.label}, ${S.seats.toLocaleString()} seats`]];
       return;
     }
     if (b.type === 'parking') { lot([x0 + 2, y0 + 2, x1 - 2, y1 - 2]); return; }
-    const ex = b.extra; if (!ex) return;
+    const facility = SW.FAC[b.type], list = world.buildings(city, b), ex = b.extra;
+    if (ex && ex.auto) {      // a fuel station, showroom or charging station: see autos.js
+      const nm = world.blockName(city, b), A = ex.auto, q = at(p, (A.site[0] + A.site[2]) / 2, (A.site[1] + A.site[3]) / 2);
+      autos.draw(c, p, A, floor, nm); out.sites = [...(out.sites || []), [q[0], q[1], Math.max(A.site[2] - A.site[0], A.site[3] - A.site[1]) / 2, `${nm} · ${A.label}`]]; return;
+    }
+    if (facility && list.length) { const nm = String(world.blockName(city, b) || '').trim(), kind = facility.label; autos.nameBoard(c, p, list[0], floor, nm && nm !== kind ? nm.toLowerCase().includes(kind.toLowerCase()) ? [nm] : [nm, kind] : [kind], hex(facility.col)); }
+    if (!ex) return;
     if (ex.field) pitch(ex.field);
     if (ex.platforms) {
       const [a0, b0, a1, b1] = ex.platforms, hz = a1 - a0 > b1 - b0, n = Math.max(2, Math.floor((hz ? b1 - b0 : a1 - a0) / 16));
@@ -588,5 +593,5 @@ export function createLandmarks(t) {
     if (s <= 16) { for (const p of A.places) { place(c, p); yield; } for (const p of A.fishing) grounds(c, p); }
     if (s === 8) { for (const st of world.stationsInRect(X0 - 150, Y0 - 150, X0 + CS + 150, Y0 + CS + 150)) station(c, st); riverside(c, cities); }
   }
-  return { around, build, blockGrounds, inPort, pad, patch, patchPoly };
+  return { around, build, blockGrounds, inPort, pad, patch, patchPoly, paintBay: autos.paintBay, isBay: autos.isBay };
 }

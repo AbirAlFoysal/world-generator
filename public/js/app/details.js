@@ -50,6 +50,16 @@ export function details() {
       if (['park', 'cemetery', 'vacant'].includes(blk.type) || (blk.type === 'suburb')) { const t = world.trees(c, blk).length; if (t) g['trees'] = t; }
       if (blk.type === 'park') Object.assign(g, { 'footpaths': 'gravel paths', 'benches': 4 + blk.seed % 12, 'playground': blk.seed % 3 ? 1 : 0 });
       if (blk.type === 'cemetery') g['graves'] = '≈ ' + Math.round((blk.B[2] - blk.B[0]) * (blk.B[3] - blk.B[1]) / 22).toLocaleString();
+      if (ex.auto) {
+        const n = k => ex.auto.props.filter(q => k.test(q[0])).length, ev = ex.auto.bays.filter(q => q[4] === 'ev').length;
+        Object.assign(g, { 'pump islands': n(/^fuelpump/), 'charging bays': ev, 'marked parking bays': ex.auto.bays.length - ev, 'car wash': n(/^carwash/), 'air & water point': n(/^airpump/), 'cars on show or in the bays': n(/^(car(?!wash)|displaycar)/) });
+      }
+      const st = blk.type === 'stadium' && world.stadiumPlan(c, blk);
+      if (st) {
+        const side = ['main', 'right-hand', 'far', 'left-hand'];
+        g[st.sport + ' field'] = st.size; [0, 1, 2, 3].forEach(k => { const a = st.segs.filter(q => q.side === k), n = a.reduce((x, q) => x + q.seats, 0); if (n) g[side[k] + ' stand'] = n.toLocaleString() + ' seats' + (a.some(q => q.roof) ? ', roofed' : ''); });
+        g['ways in'] = st.gates.map(q => q.name).join(', '); g['scoreboards'] = st.screens.length; g['floodlight masts'] = st.masts.length; g['car parks'] = st.lots.length; g[st.kind === 'tennis' ? 'outside courts' : 'training courts'] = st.courts.length; g['training pitches'] = st.pitches.length;
+      }
       if (blk.type === 'parking') g['parking spaces'] = '≈ ' + Math.round((blk.B[2] - blk.B[0]) * (blk.B[3] - blk.B[1]) / 26);
       const SC = (SeedRender && SeedRender.SHAPE_COL) || {}, colOf = {};
       for (const s2 of ex.sh || []) colOf[SHAPE_NAME[s2[0]] || s2[0]] = SC[s2[0]];

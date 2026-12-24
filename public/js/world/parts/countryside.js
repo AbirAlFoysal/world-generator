@@ -1,6 +1,7 @@
 // Countryside places: villages, coast, nature reserves, mountains.
 // Mixed into World (see ../World.js): `this` is the World instance.
 
+import { brandOf, layoutAuto, placeAuto } from './vehicles.js';
 import { RCS, RG, W } from '../config.js';
 import { cap, cityName, makeWord } from '../names.js';
 import { CL, TREE_CL } from '../catalog/landcover.js';
@@ -63,7 +64,7 @@ export class CountrysideMixin {
           }
           if (!clear(x, y, 1500) || crowded(x, y, 4500)) continue;
           const n = 8 + Math.floor(r() * r() * 50);
-          add({ type: 'village', x, y, ang, n, road: rd.id, rw: [17, 11, 6.5][rd.cls], name: cityName(langAt(x, y), r), rad: n * 5 + 200 });
+          add({ type: 'village', x, y, ang, n, road: rd.id, rw: Math.max([17, 11, 6.5][rd.cls], this.roadHalf(rd) + 2.5), name: cityName(langAt(x, y), r), rad: n * 5 + 200 });
         }
         walked += L;
       }
@@ -365,10 +366,12 @@ export class CountrysideMixin {
       ext = [-L / 2 - 10, -60, L / 2 + 10, ve];
     } else if (p.type === 'rest') {
       X.lanes.push([-90, 0, -55, 28], [140, 0, 105, 28]);
-      X.lots.push([-55, 28, 110, 100]);
-      B.push([-35, 36, 5, 56, 1, 'Fuel station', 'i'], [15, 36, 62, 62, 1, `${word()} Café, shop & toilets`, 's']);
+      X.fill = [...(X.fill || []), [-55, 28, 110, 76, '#d3d0cb']]; X.lots.push([-55, 76, 110, 104]);
+      X.auto = placeAuto(layoutAuto('fuel', 48, 42, r), -22, 31, 0, brandOf(this.countryAt(p.x, p.y), Math.round(p.x)));
+      for (const b of X.auto.buildings) B.push([...b.slice(0, 4), 1, 'Fuel station', 'i']);
+      B.push([15, 36, 62, 62, 1, `${word()} Café, shop & toilets`, 's']);
       if (r() < 0.5) B.push([70, 36, 104, 58, 2, `${word()} Motel`, 't']);
-      X.round.push([-15, 80, 4, '#d6e8c8']);
+      X.round.push([66, 46, 2.6, '#d6e8c8']);
       ext = [-90, 0, 140, 105];
     } else if (p.type === 'beach' || p.type === 'resort') {
       const res = p.type === 'resort', L = res ? 1000 + r() * 600 : 420 + r() * 420, A = res ? 125 : 95;

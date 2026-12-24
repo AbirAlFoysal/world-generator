@@ -356,6 +356,7 @@ export class CitiesMixin {
       const k = P < g.min ? 0 : Math.min(g.cap, 1 + Math.floor((P - g.min) / g.per));
       if (k) ring(g.key, k, g.r0, g.r1);
     }
+    ring('fuel', n(1500, 12000, 90), 0.1, 0.95);
     return m;
   }
   citiesInRect(x0, y0, x1, y1, out) {

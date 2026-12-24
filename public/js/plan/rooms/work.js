@@ -62,6 +62,15 @@ T.toilets = {
     R.info = `${n} cubicle${n > 1 ? 's' : ''}, ${Math.max(1, Math.floor(n / 2))} basin${n > 3 ? 's' : ''}`;
   }
 };
+T.changing = {
+  fin: 'tileG', nowin: true, f(P, R) {
+    // lockers with a bench in front along the long walls, showers on a short one
+    const s = longSides(R), e = shortSides(R)[0]; let n = 0, m = 0;
+    for (let k = 0; k < Math.floor((lenOf(R, e) - 0.4) / 1); k++) if (P.wall(R, e, 0.9, 1.0, 'Shower', 2.1, 'cubicle', 'shower 90 × 100 cm, floor drain', '#dcebf2', 'end')) m++;
+    for (const w of s) for (let k = 0; k < Math.floor((lenOf(R, w) - 1.4) / 0.85); k++) if (P.wall(R, w, 0.8, 0.9, 'Locker & bench', 1.9, 'box', 'player’s place: open locker 80 × 50 cm, bench 40 cm deep, name plate', '#b9c6d3', 'start', { front: 0.7 })) n++;
+    R.info = `${n} places, ${m} shower${m === 1 ? '' : 's'}`;
+  }
+};
 T.accwc = {
   fin: 'tileG', nowin: true, f(P, R) {
     P.walls(R, sidesOf(R), 0.4, 0.75, 'Accessible WC', 0.48, 'wc', 'seat 48 cm, centre 45 cm from the side wall, fold-down & fixed grab rails at 0.68 m, alarm pull-cord', '#f4f6f7', 'end', { front: 0.95 });

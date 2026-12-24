@@ -50,7 +50,7 @@ export class DiscoverMixin {
       ['museum', '🖼 Museum'], ['opera', '🎭 Opera house'], ['mall', '🛍 Shopping mall'], ['hotel', '🏨 City hotel'], ['zoo', '🦓 Zoo'], ['botanic', '🌺 Botanical garden'],
       ['racecourse', '🏇 Race course'], ['golf', '⛳ Golf course'], ['themepark', '🎢 Theme park'], ['pool', '🏊 Swimming pool'], ['sports', '🎾 Sports centre'],
       ['allotments', '🥕 Allotments'], ['prison', '🔒 Prison'], ['waterworks', '💧 Waterworks'], ['sewage', '♒ Sewage works'], ['landfill', '🗑 Landfill'],
-      ['substation', 'ϟ Substation'], ['telecom', '📡 TV tower'], ['datacentre', '🖥 Data centre'], ['fuel', '⛽ Fuel station'], ['kindergarten', '🧸 Kindergarten'],
+      ['substation', 'ϟ Substation'], ['telecom', '📡 TV tower'], ['datacentre', '🖥 Data centre'], ['fuel', '⛽ Fuel station'], ['cardealer', '🚗 Car showroom'], ['evhub', '🔌 EV charging station'], ['kindergarten', '🧸 Kindergarten'],
       ['metro', 'Ⓜ Metro station'], ['rescomplex', '🏙 Residential complex'], ['observatory', '🔭 Observatory'], ['casino', '🎰 Casino'], ['arena', '🏟 Indoor arena'],
       ['dormitory', '🛏 Student dormitory'], ['distribution', '📦 Distribution centre'], ['waterpark', '💦 Water park'], ['monastery', '⛪ Monastery'], ['pagoda', '⛩ Pagoda'],
       ['filmstudio', '🎬 Film studio'], ['militaryhq', '★ Military HQ'], ['crematorium', '⚱ Crematorium'], ['icerink', '⛸ Ice rink']]) {

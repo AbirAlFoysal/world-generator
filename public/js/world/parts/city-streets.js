@@ -61,19 +61,6 @@ export class CityStreetsMixin {
     else if (form === 'radial') { c.warpA = c.warpL * (0.03 + 0.03 * r()); c.ring = clamp(c.R * 0.8, c.S * 1.6, 7000); }
     else { c.warpA = c.warpL * (0.08 + 0.05 * r()); c.wigA = c.wigL * (form === 'organic' ? 0.1 + 0.05 * r() : 0.06 + 0.05 * r()); }
   }
-  // half the width of a main road: vertical / horizontal line number `line` of the net, beside cell number `along`
-  mainHalf(c, vertical, line, along) {
-    const f = c.form;
-    // every third line is a high road, one width along its whole length; the others change from stretch to stretch
-    const id = line * 2 + (vertical ? 1 : 0), third = line % 3 === 0, h = rnd3(id, Math.floor(along / 2), c.ns + 0x3a1), g = rnd3(id, 0, c.ns + 0x3a2);
-    if (f === 'grid' || !f) return third ? 15 + g * 4 : h < 0.4 ? 11 : 7.5;
-    if (f === 'planned') return third ? 14 + g * 4 : h < 0.4 ? 10.5 : 8;
-    if (f === 'radial') return line === 0 ? 18 : third ? 12.5 + g * 3 : h < 0.4 ? 9 : 7;
-    if (f === 'organic') return third ? 9.5 + g * 3 : h < 0.3 ? 6.5 : 4;
-    return third ? 12 + g * 3.5 : h < 0.4 ? 8.5 : 5.5;
-  }
-  // half the width of a side street of the rectangular grid, on the line u (vertical) or v = at of the city's net
-  sideHalf(c, vertical, at) { return 4.5 + 4 * rnd3(Math.round(at * 4), vertical ? 1 : 0, c.ns + 0x3a3); }
   // the engine a street cell is laid out by, null = the rectangular grid
   streetMode(c, cell) {
     const f = c.form, q = cell.q.type, x = (cell.i + 0.5) * c.S, y = (cell.j + 0.5) * c.S;
@@ -136,14 +123,14 @@ export class CityStreetsMixin {
     const N = Math.max(4, Math.ceil(S / 40)), P = [], cor = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]];
     for (let s = 0; s < 4; s++) {
       const a = cor[s], b = cor[(s + 1) % 4], vertical = s % 2 === 1, line = s === 0 ? j : s === 1 ? i + 1 : s === 2 ? j + 1 : i;
-      const cls = { w: this.mainHalf(c, vertical, line, vertical ? j : i), id: -10 - s, main: true };
+      const sec = this.mainSection(c, vertical, line, vertical ? j : i), cls = { w: sec.half, id: -10 - s, main: true, sec };
       for (let k = 0; k < N; k++) { this.toWorld(c, (a[0] + (b[0] - a[0]) * k / N) * S, (a[1] + (b[1] - a[1]) * k / N) * S, p); P.push([p[0] - c.x, p[1] - c.y, cls]); }
     }
     const atSea = K => K.some(v => this.elev(v[0] + c.x, v[1] + c.y, 16) <= 0.001);
     net.shore = atSea(P);      // part of the cell is water: streets are drawn only round its blocks
     let I = inset(P, e => e.w);
     if (!I) return out;
-    I = I.map(v => [v[0], v[1], { w: 0, id: v[2].id, main: true }]);
+    I = I.map(v => [v[0], v[1], { w: 0, id: v[2].id, main: true, sec: v[2].sec }]);
     net.inner = I;
     const r = rng(hash3(i, j, c.ns + 31)), Q0 = QUARTERS[cell.q.type];
 
@@ -191,13 +178,13 @@ export class CityStreetsMixin {
     }
 
     // a city's central station: a long strip of the cell along one of its main roads, the engine lays out the rest
-    let land = [I], station = null;
+    let land = [I], station = null; const choose = this.streetChoice(c, cell);
     if (cell.plan === 'trainstation' && c.pop >= 100000) {
       const s0 = Math.floor(r() * 4);
       for (let q = 0; q < 4 && !station; q++) {
         const s = (s0 + q) % 4, a = P[s * N], b = P[((s + 1) % 4) * N], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L;
         const D = Math.min(330, S * (c.pop >= 1e6 ? 0.5 : c.pop >= 400000 ? 0.42 : 0.34)), mx = (a[0] + b[0]) / 2 - uy * D, my = (a[1] + b[1]) / 2 + ux * D;
-        const h = chord(I, mx, my, ux, uy), R = h && cutPath(I, h[0], h[1], [], [{ w: 6.5, id: 9000 }]);
+        const h = chord(I, mx, my, ux, uy), R = h && cutPath(I, h[0], h[1], [], [{ w: choose('cross', 0).half, id: 9000, sec: choose('cross', 0), ref: [ux, uy] }]);
         if (!R) continue;
         R.sort((g, k) => { const dg = centroid(g), dk = centroid(k); return Math.hypot(dg[0] - (a[0] + b[0]) / 2, dg[1] - (a[1] + b[1]) / 2) - Math.hypot(dk[0] - (a[0] + b[0]) / 2, dk[1] - (a[1] + b[1]) / 2); });
         const K = inset(R[0], e => e.w), A = K && innerRect(K, true);
@@ -208,7 +195,7 @@ export class CityStreetsMixin {
     const k = clamp((mode === 'lanes' ? (cell.dens > 0.5 ? 0.95 : cell.dens > 0.3 ? 1.25 : 1.7) : mode === 'planned' && cell.q.type === 'industrial' ? 3.6 : cell.dens < 0.3 ? 1.3 : 1) * (Q0.small || 1) * (0.8 + 0.2 * c.sprawl), 0.7, 4);
     const pitch = rng(hash3(c.ns, 77, 0x917c)), T = { greens: [], blocks: [] };
     for (const G of land) {
-      const Lx = layStreets(G, mode, r, k, { grand: c.form === 'radial' && Math.max(Math.abs(i + 0.5), Math.abs(j + 0.5)) < 1.6 && c.pop >= 100000, pitch: 50 + pitch() * 22 });
+      const Lx = layStreets(G, mode, r, choose, k, { grand: c.form === 'radial' && Math.max(Math.abs(i + 0.5), Math.abs(j + 0.5)) < 1.6 && c.pop >= 100000, pitch: 56 + pitch() * 22 });
       T.blocks.push(...Lx.blocks); T.greens.push(...Lx.greens); net.circles.push(...Lx.circles);
     }
     const list = [];

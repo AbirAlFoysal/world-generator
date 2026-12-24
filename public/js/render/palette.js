@@ -77,12 +77,12 @@ export const SHAPE_COL = {
   coaster: '#e06c5c', wheel: '#7cb4e6', savanna: '#e9dca4', enclos: '#b5dca0', rock: '#d4cfc4', bed0: '#f3b6c8', bed1: '#f6d77e',
   bed2: '#c9a7e8', plot0: '#bcd99b', plot1: '#d8c99a', plot2: '#a8d08a', shed: '#b59a7a', tank: '#9fcdea', sludge: '#b9b49a',
   sludge2: '#a7a688', aerate: '#a9c2b8', mound: '#cdb995', mound2: '#bfa982', xfmr: '#8a8a7a', bus: '#e0a33a', yard: '#d7d4ce',
-  box0: '#d9534f', box1: '#3a7bd5', box2: '#f0ad4e', box3: '#5cb85c',
+  tarmac: '#d2d0d3', bayev: '#7cc49a', baycar: '#ffffff', box0: '#d9534f', box1: '#3a7bd5', box2: '#f0ad4e', box3: '#5cb85c',
 };
-SHAPE_COL.infield = '#c6e6b6'; SHAPE_COL.padTop = '#eae6df'; SHAPE_COL.dome = '#d4d2e2';
+SHAPE_COL.verge = '#c6e6b6'; SHAPE_COL.infield = '#c6e6b6'; SHAPE_COL.padTop = '#eae6df'; SHAPE_COL.dome = '#d4d2e2';
 // painter's order: base surfaces, then tracks/rings, then what sits on them
 export const SHAPE_ORDER = ['rough', 'grass', 'pad', 'gravel', 'yard', 'savanna', 'enclos', 'rock', 'plot0', 'plot1', 'plot2', 'mound', 'mound2', 'dirt', 'coaster', 'turf',
-  'infield', 'padTop', 'fair', 'putt', 'sand', 'water', 'pool', 'tank', 'sludge', 'sludge2', 'aerate', 'court', 'canopy', 'bus', 'box0', 'box1', 'box2', 'box3',
+  'infield', 'padTop', 'fair', 'putt', 'sand', 'water', 'pool', 'tank', 'sludge', 'sludge2', 'aerate', 'court', 'tarmac', 'verge', 'baycar', 'bayev', 'canopy', 'bus', 'box0', 'box1', 'box2', 'box3',
   'xfmr', 'shed', 'ride', 'wheel', 'bed0', 'bed1', 'bed2', 'dome'];
 export const BLD_LINE = '#c9c2b6';
 
