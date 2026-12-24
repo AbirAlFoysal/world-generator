@@ -4,6 +4,7 @@
 import { STR } from '../config.js';
 import { DIST_PRE, DIST_SUF, cap, makeWord } from '../names.js';
 import { BUSINESS, FACTORY_KINDS, MINISTRIES, POI_SUF, U, USES, WAREHOUSE_KINDS } from '../catalog/buildings.js';
+import { STADIUMS } from '../catalog/stadiums.js';
 import { hash3, rng } from '../util/hash.js';
 import { clamp } from '../util/math.js';
 
@@ -119,6 +120,7 @@ export class CityPeopleMixin {
     if (blk.type === 'opera') return (blk.name = c.name + ' Opera House');
     if (blk.type === 'zoo') return (blk.name = c.name + ' Zoo');
     if (blk.type === 'racecourse') return (blk.name = c.name + ' Racecourse');
+    if (blk.type === 'stadium') { const P = this.stadiumPlan(c, blk), w = cap(makeWord(lang, r, 2)), S = P ? STADIUMS[P.kind].suf : suf; return (blk.name = w + S[Math.floor(r() * S.length)]); }
     if (blk.type === 'market' && blk.central) blk.name = ['Grand Bazaar', 'Central Market', 'Old Market', c.name + ' Market'][Math.floor(r() * 4)];
     else if (blk.type === 'cityhall') blk.name = c.name + ' City Hall';
     else if (blk.type === 'trainstation') blk.name = c.name + suf[Math.floor(r() * suf.length)];
@@ -130,7 +132,7 @@ export class CityPeopleMixin {
     const r = rng(hash3(blk.seed, idx, 0xb12));
     const word = cap(makeWord(this.countries[c.country].lang, r, r() < 0.6 ? 1 : 2));
     const k = BUSINESS[kind];
-    return kind === 6 ? 'Hotel ' + word : kind === 10 ? word + ' Fuel' : word + ' ' + k;
+    return kind === 6 ? 'Hotel ' + word : kind === 10 ? word + ' Car Parts' : word + ' ' + k;
   }
   // floor-by-floor directory of a building: [{floors:'G', what:'...'}...]
   tenants(c, blk, idx) {

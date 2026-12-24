@@ -5,8 +5,10 @@
 // Every prop is [id, x, y, ux, uy, scale, hash]: the item PROP_LIST[id] with its middle at world (x, y), its width along
 // (ux, uy) and its front towards (-uy, ux); propVariant(item, hash) gives its id, shape, colours and name.
 
+import { lookIn, lotChargers, plotRows, putRow } from './vehicles.js';
 import { CL } from '../catalog/landcover.js';
 import { FAC } from '../catalog/buildings.js';
+import { EACH_ITS_OWN, MANNERS, ORDER } from '../catalog/formations.js';
 import { GATHERINGS } from '../catalog/gatherings.js';
 import { PROPS } from '../catalog/props.js';
 import { CLIMATE, EXTRAS, GRAVES, GROUP_SCENE, HOUSE_SCENE, KERB_CARS, PLACE_SCENE, SCENES, STREET, STREET_TREES, TYPE_SCENE } from '../catalog/scenes.js';
@@ -14,6 +16,7 @@ import { hash3, rng } from '../util/hash.js';
 import { clamp } from '../util/math.js';
 
 const TAU = Math.PI * 2, MAX_BLOCK = 900, MAX_PLACE = 2200, MAX_STREET = 9000;
+const CHAIN = /^(fuelpump|evrapid|vacpoint|carwash|airpump|flagpole)$/;      // what a chain paints in its colours
 export const PROP_CELL = 512;                 // size of a cell of countryProps (m)
 // width of the pavement on each side of a street, from half the street's width (the narrowest lanes have none)
 export const paveWidth = half => half < 2.4 ? 0 : clamp(half * 0.32, 0.8, 3);
@@ -63,12 +66,21 @@ export class PropsMixin {
   _propBed(f, taste, seed, max, ok) {
     const G = new Ground(), out = [], q = [0, 0], self = this;
     const bed = { G, out, taste, full: () => out.length >= max,
+      // an item exactly there, for things laid out by a plan; dry = no river, track or edge of the block there
+      set(it, u, v, rot, look) { self.rigid(f, u, v, q); const x = q[0], y = q[1]; if (ok && !ok(x, y, 0.2)) return; const co = Math.cos(rot), si = Math.sin(rot); out.push([it.id, x, y, f.ux * co - f.uy * si, f.uy * co + f.ux * si, 1, look === undefined ? hash3(Math.round(x * 10), Math.round(y * 10), seed + it.id) : look]); },
+      dry(u, v, r) { self.rigid(f, u, v, q); return !ok || ok(q[0], q[1], r); },
       // the item with its middle at (u, v), turned by `rot` (radians, 0 = front towards +v); rect = where all of it must be
-      put(it, u, v, rot, R, rect, pub = false, walls = false) {
+      put(it, u, v, rot, R, rect, pub = false, walls = false, look) {
         if (!it || out.length >= max || !taste.grows(it.key)) return false;
-        const G = bed.G, s = it.natural ? 0.75 + R() * 0.55 : 1, co = Math.cos(rot), si = Math.sin(rot), tr = it.natural && it.h > 2.5 ? 0.55 : 1;
+        const s = it.natural ? 0.75 + R() * 0.55 : 1, bx = bed.fits(it, u, v, rot, s, rect, walls); if (!bx) return false;
+        // things a town buys come from one catalogue: the same bench and bin all over
+        bed.place(it, u, v, rot, s, bx, pub && !it.natural && R() < 0.8 ? hash3(taste.city, it.id, 0x9a7) : look); return true;
+      },
+      // the ground an item takes there as boxes, or null if it is not free
+      fits(it, u, v, rot, s, rect, walls = false) {
+        const G = bed.G, co = Math.cos(rot), si = Math.sin(rot), tr = it.natural && it.h > 2.5 ? 0.55 : 1;
         const hu = (Math.abs(co) * it.rx + Math.abs(si) * it.rz) * s, hv = (Math.abs(si) * it.rx + Math.abs(co) * it.rz) * s;
-        if (rect && (u - hu < rect[0] || u + hu > rect[2] || v - hv < rect[1] || v + hv > rect[3])) return false;
+        if (rect && (u - hu < rect[0] || u + hu > rect[2] || v - hv < rect[1] || v + hv > rect[3])) return null;
         // a long thing that stands askew is several short boxes: one box round all of it would claim twice its ground
         const lo = Math.max(it.rx, it.rz), sh = Math.min(it.rx, it.rz), n = Math.abs(co * si) > 0.1 && lo > sh * 1.3 ? Math.min(5, Math.ceil(lo / Math.max(sh, 0.25))) : 1, bx = [];
         if (n === 1) bx.push([u, v, hu * tr + 0.12, hv * tr + 0.12]);
@@ -76,14 +88,13 @@ export class PropsMixin {
           const X = it.rx >= it.rz, ax = X ? co : -si, ay = X ? si : co, hl = lo * s / n;
           for (let k = 0; k < n; k++) { const t = lo * s * ((2 * k + 1) / n - 1); bx.push([u + ax * t, v + ay * t, (Math.abs(ax) * hl + Math.abs(ay) * sh * s) * tr + 0.12, (Math.abs(ay) * hl + Math.abs(ax) * sh * s) * tr + 0.12]); }
         }
-        if (bx.some(o => G.hit(o[0] - o[2], o[1] - o[3], o[0] + o[2], o[1] + o[3], walls)) || (tr < 1 && G.hit(u - hu, v - hv, u + hu, v + hv, true))) return false;
-        self.rigid(f, u, v, q); const x = q[0], y = q[1];
-        if (ok && !ok(x, y, Math.max(hu, hv))) return false;
-        for (const o of bx) G.add(o[0] - o[2], o[1] - o[3], o[0] + o[2], o[1] + o[3]);
-        // things a town buys come from one catalogue: the same bench and bin all over
-        const h = pub && !it.natural && R() < 0.8 ? hash3(taste.city, it.id, 0x9a7) : hash3(Math.round(x * 10), Math.round(y * 10), seed + it.id);
-        out.push([it.id, x, y, f.ux * co - f.uy * si, f.uy * co + f.ux * si, s, h]);
-        return true;
+        if (bx.some(o => G.hit(o[0] - o[2], o[1] - o[3], o[0] + o[2], o[1] + o[3], walls)) || (tr < 1 && G.hit(u - hu, v - hv, u + hu, v + hv, true))) return null;
+        self.rigid(f, u, v, q); return ok && !ok(q[0], q[1], Math.max(hu, hv)) ? null : bx;
+      },
+      place(it, u, v, rot, s, bx, look) {
+        const co = Math.cos(rot), si = Math.sin(rot); self.rigid(f, u, v, q); const x = q[0], y = q[1];
+        for (const o of bx) bed.G.add(o[0] - o[2], o[1] - o[3], o[0] + o[2], o[1] + o[3]);
+        out.push([it.id, x, y, f.ux * co - f.uy * si, f.uy * co + f.ux * si, s, look === undefined ? hash3(Math.round(x * 10), Math.round(y * 10), seed + it.id) : look]);
       },
       // somewhere in rect, the way this kind of item stands: open, against an edge, against a wall
       somewhere(it, rect, R, o = {}) {
@@ -99,27 +110,89 @@ export class PropsMixin {
             const E = o.edges || [0, 1, 2, 3]; side = E[Math.floor(R() * E.length)]; const e = it.rz + 0.45, s = R();
             [u, v] = side === 0 ? [u0 + s * w, v0 + e] : side === 1 ? [u1 - e, v0 + s * d] : side === 2 ? [u0 + s * w, v1 - e] : [u0 + e, v0 + s * d];
           } else { side = Math.floor(R() * 4); u = u0 + R() * w; v = v0 + R() * d; }
-          const rot = it.where === 'n' ? R() * TAU : side * Math.PI / 2 + (it.big || it.where !== 'o' ? 0 : (R() - 0.5) * 0.5);
-          if (bed.put(it, u, v, rot, R, rect, o.pub)) return true;
+          const rot = it.where === 'n' ? R() * TAU : side * Math.PI / 2 + ((MANNERS[it.key] || {}).how === 'strewn' ? (R() - 0.5) * 2 : 0);
+          if (bed.put(it, u, v, rot, R, rect, o.pub, false, o.look)) return true;
         }
         return false;
+      },
+      order(scene) { return scene.sorted || (scene.sorted = scene.items.map((q, i) => [q, (MANNERS[q[0]] ? ORDER[MANNERS[q[0]].how] : PROPS[q[0]].big ? 3.5 : 6) + i * 0.001]).sort((a, b) => a[1] - b[1]).map(q => q[0])); },
+      // several of one kind set out together, the way that kind stands (catalog/formations.js). rect = the ground, part = the piece of it this round is about
+      group(it, M, rect, part, R, o) {
+        const how = M.how === 'gate' && !o.door ? 'edge' : M.how, { gap } = M, P = Math.PI / 2, many = M.n0 + Math.floor(R() * (M.n1 - M.n0 + 1)), mate = M.mate && PROPS[M.mate], out0 = out.length;
+        // sets as many of the spots [u, v, turn] as fit from the first on; none if that is fewer than `least`
+        const set = (spots, least, own) => {
+          const fit = []; for (const [u, v, rot] of spots) { const s = it.natural ? 0.75 + R() * 0.45 : 1, b = bed.fits(it, u, v, rot, s, rect); if (b) fit.push([u, v, rot, s, b]); else if (!own) break; }
+          if (fit.length < least || out.length + fit.length > max) return null; for (const [u, v, rot, s, b] of fit) bed.place(it, u, v, rot, s, b, o.look); return fit;
+        };
+        // the sides of `r` as [middle line start u, v, along, inwards, length, turn]; e = how far in from the edge
+        const side = (r, k, e) => [[r[0], r[1] + e, 1, 0, r[2] - r[0], 0], [r[2] - e, r[1], 0, 1, r[3] - r[1], P], [r[0], r[3] - e, 1, 0, r[2] - r[0], 2 * P], [r[0] + e, r[1], 0, 1, r[3] - r[1], 3 * P]][k];
+        const around = L => { const a = Math.floor(R() * L.length); return [...L.slice(a), ...L.slice(0, a)]; };
+        if (how === 'focus') { const [u0, v0, u1, v1] = part; return it.rx * 2 < (u1 - u0) * 0.8 && it.rz * 2 < (v1 - v0) * 0.8 ? set([[(u0 + u1) / 2, (v0 + v1) / 2, Math.floor(R() * 4) * P]], 1) : null; }
+        if (how === 'door' || how === 'gate') {
+          if (!o.door) return bed.somewhere(it, part, R, o);
+          const [u, v, du, dv, far, w] = o.door, turn = Math.atan2(-du, dv), e = how === 'door' ? it.rz + 0.35 : far - it.rz - 0.5, a = w / 2 + it.rx + 0.3; if (e < it.rz) return null;
+          const at = k => [u + du * e - dv * a * k, v + dv * e + du * a * k, turn]; return how === 'door' ? set([at(1), at(-1)], 2) : set([at(1)], 1) || set([at(-1)], 1);
+        }
+        if (how === 'clump') {      // shoulder to shoulder, the first one near an edge
+          const k = around(o.edges || [0, 1, 2, 3])[0], [a, b, ax, ay, L] = side(part, k, it.rz * 1.25 + 0.1), s = R() * L, u = a + ax * s, v = b + ay * s, m = Math.max(it.rx, it.rz) * 1.35, S = [];
+          for (let i = 0; i < many * 2; i++) { const t = i * 2.4 + s, r = m * Math.sqrt(i) * 1.25; S.push([u + Math.cos(t) * r * (ax ? 1.5 : 0.8), v + Math.sin(t) * r * (ay ? 1.5 : 0.8), R() * TAU]); }
+          let n = 0; for (const q of S) if (n < many && bed.put(it, ...q, R, rect)) n++; return n;
+        }
+        if (how === 'ring') {
+          const c = [part[0] + (0.3 + 0.4 * R()) * (part[2] - part[0]), part[1] + (0.3 + 0.4 * R()) * (part[3] - part[1])]; if (!set([[...c, 0]], 1) || !mate) return null;
+          const r = Math.max(it.rx, it.rz) + mate.rz + 0.7, n = Math.min(many, Math.floor(TAU * r / (mate.rx * 2 + 0.3)));
+          for (let i = 0; i < n; i++) { const t = i / n * TAU; bed.put(mate, c[0] + Math.cos(t) * r, c[1] + Math.sin(t) * r, t + P, R, rect, false, false, o.look); } return n;
+        }
+        const deep = how === 'side', pw = (deep ? it.rz : it.rx) * 2 + Math.max(gap, how === 'border' ? 0 : 0.26), w = part[2] - part[0], d = part[3] - part[1];
+        if (how === 'grid') {
+          const ph = it.rz * 2 + Math.max(gap, 0.26), turn = w >= d ? 0 : P, A = turn ? ph : pw, B = turn ? pw : ph;
+          let nu = Math.min(Math.floor(w / A), Math.ceil(Math.sqrt(many * (w >= d ? 1.6 : 0.6)))), nv = nu && Math.min(Math.floor(d / B), Math.max(1, Math.round(many / nu)));
+          for (let t = 0; t < 5 && nu > 0 && nv > 0; t++) {
+            const u = part[0] + A / 2 + R() * (w - nu * A), v = part[1] + B / 2 + R() * (d - nv * B), S = []; for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) S.push([u + i * A, v + j * B, turn]);
+            if (set(S, Math.max(1, Math.ceil(S.length * 0.75)), true)) return true; if (t > 1) { if (nu > 1) nu--; else nv--; }
+          }
+          return null;
+        }
+        // all kinds of rows: a line to stand on, its length, and which way they face
+        const real = how === 'border' || how === 'line', E = real && o.border ? (o.edges || [0, 1, 2, 3]).filter(k => o.border.includes(k)) : o.edges || [0, 1, 2, 3], lines = [];
+        if (how === 'wall' && o.walls && o.walls.length) { const B = o.walls[Math.floor(R() * o.walls.length)]; for (const k of around([0, 1, 2, 3])) { const l = side(B, k, -it.rz - 0.26); l[5] += 2 * P; lines.push(l); } }
+        else if (how === 'row') { const across = w >= d ? 0 : 1; for (let t = 0; t < 3; t++) { const l = side(part, across, 0), m = it.rz + R() * Math.max(0, (across ? w : d) - it.rz * 2); if (across) l[0] = part[0] + m; else l[1] = part[1] + m; if (R() < 0.5) l[5] += 2 * P; lines.push(l); } }
+        else for (const k of around(E)) lines.push(side(real ? rect : part, k, (deep ? it.rx : it.rz) + 0.3));
+        for (const [a, b, ax, ay, L, turn] of lines) for (let t = 0; t < 2; t++) {
+          const n = Math.min(many, Math.floor((L - 0.1) / pw)); if (n < 1) break;
+          const s0 = pw / 2 + R() * (L - n * pw), rot = turn + (deep ? P : 0), S = []; for (let i = 0; i < n; i++) S.push([a + ax * (s0 + i * pw), b + ay * (s0 + i * pw), rot]);
+          const got = set(S, Math.min(M.n0, real ? 99 : n)); if (!got) continue;
+          if (mate) { const e = got.length * pw - pw / 2 + (gap - Math.max(gap, 0.26)) / 2 + mate.rx + 0.05; bed.put(mate, a + ax * (s0 + e - (pw - it.rx * 2) / 2 + 0.15), b + ay * (s0 + e - (pw - it.rx * 2) / 2 + 0.15), turn, R, rect, false, false, hash3(taste.city, mate.id, 0x9a7)); }
+          return true;
+        }
+        return out.length > out0;
       },
       // one scene dealt out over rect
       deal(scene, rect, R, o = {}) {
         if (!scene) return;
         const w = rect[2] - rect[0], d = rect[3] - rect[1]; if (w < 0.9 || d < 0.9) return;
         const A = w * d * (o.share || 1), want = A / scene.per * (0.65 + 0.6 * R()), n = Math.floor(want) + (R() < want % 1 ? 1 : 0), size = Math.sqrt(scene.per) * 1.7;
+        const had = {}, most = (M, key) => M.n1 === 1 || M.how === 'door' || M.how === 'side' || key === 'bikehoops' ? 1 : (M.how === 'clump' ? 3 : 1) + Math.floor(w * d / 500);      // so many groups of one kind on one ground
         for (let k = 0; k < Math.min(n, 400) && out.length < max; k++) {
           // things of one round stand near each other
           const cu = rect[0] + R() * w, cv = rect[1] + R() * d, part = w > size * 1.4 || d > size * 1.4 ? [Math.max(rect[0], cu - size / 2), Math.max(rect[1], cv - size / 2), Math.min(rect[2], cu + size / 2), Math.min(rect[3], cv + size / 2)] : rect;
-          for (const [key, p, times] of scene.items) { const pr = p * clamp(taste.like(key, 1.8), 0.25, 1.8); for (let t = 0; t < times; t++) if (R() < pr) bed.somewhere(PROPS[key], PROPS[key].where === 'o' || PROPS[key].where === 'n' ? part : rect, R, o); }
+          for (const [key, p, times] of bed.order(scene)) {
+            const it = PROPS[key], M = MANNERS[key], pr = p * clamp(taste.like(key, 1.8), 0.25, 1.8), loose = it.where === 'o' || it.where === 'n' ? part : rect; if (!taste.grows(key)) continue;
+            // a household or a firm has one kind of everything it bought; a town one kind all over
+            const look = it.natural || EACH_ITS_OWN.test(key) ? undefined : o.pub ? hash3(taste.city, it.id, 0x9a7) : hash3(seed, it.id, Math.round(rect[0]) * 31 + Math.round(rect[1])), o2 = { ...o, look, pub: false };
+            if (!M || M.how === 'strewn') { for (let t = 0; t < times; t++) if (R() < pr) bed.somewhere(it, loose, R, o2); continue; }
+            if ((had[key] || 0) >= most(M, key)) continue; const before = out.length;
+            if (M.n1 === 1 || M.how === 'door') { if (R() < pr) bed.group(it, M, rect, loose, R, o2); if (out.length > before) had[key] = (had[key] || 0) + 1; continue; }
+            const mean = (M.n0 + M.n1) / 2; if (R() < Math.min(0.9, pr * times * 1.7 / Math.sqrt(mean) / 1.2)) bed.group(it, M, rect, loose, R, o2);      // fewer groups than there were single things, but whole ones
+            if (out.length > before) had[key] = (had[key] || 0) + 1;
+          }
         }
       },
       // a big ground as a patchwork: every patch of it another scene of the list
       patches(list, rect, R, size, o) {
         const w = rect[2] - rect[0], d = rect[3] - rect[1], nu = Math.max(1, Math.round(w / size)), nv = Math.max(1, Math.round(d / size)), share = Math.min(1, max / Math.max(1, w * d / 16)), L = [];
         for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) L.push([rect[0] + w * i / nu, rect[1] + d * j / nv, rect[0] + w * (i + 1) / nu, rect[1] + d * (j + 1) / nv]);
-        for (const r of L) bed.deal(taste.scene(list, R), r, R, { ...o, share });
+        L.forEach((r, k) => { const i = k % nu, j = Math.floor(k / nu), on = [j === 0, i === nu - 1, j === nv - 1, i === 0]; bed.deal(taste.scene(list, R), r, R, { ...o, share, border: [0, 1, 2, 3].filter(e => on[e]) }); });
       },
     };
     return bed;
@@ -148,15 +221,26 @@ export class PropsMixin {
       return !(wet && this.riverDist(x, y) < 4 + r);
     };
     const bed = this._propBed(f, taste, b.seed, MAX_BLOCK, ok), { G, out } = bed;
+    // how far it is from (u, v) straight on along (du, dv) to the pavement of the street (99: too far for a car to cross)
+    let ring; bed.reach = (u, v, du, dv) => {
+      if (ring === undefined) { this.rigid(f, (x0 + x1) / 2, (y0 + y1) / 2, q); const n = b.own && b.cell && b.cell.net; ring = n ? (n.polys.find(o => inPoly(o.K, q[0] - c.x, q[1] - c.y)) || {}).K || null : null; }
+      if (!ring) return 0; for (let L = 0; L < 14; L++) { this.rigid(f, u + du * (L + 0.8), v + dv * (L + 0.8), q); if (!inPoly(ring, q[0] - c.x, q[1] - c.y)) return L; } return 99;
+    };
     for (const o of list) G.add(o[0] - 0.1, o[1] - 0.1, o[2] + 0.1, o[3] + 0.1, true);
     const ex = b.extra || {};
     for (const s of ex.sh || []) if (!SOFT.test(s[0])) G.add(s[2] - 0.3, s[3] - 0.3, s[4] + 0.3, s[5] + 0.3, true);
     for (const a of [ex.lot, ex.field, ex.platforms, ...(ex.lines || []), ...(ex.stalls || [])]) if (a) G.add(a[0], a[1], a[2], a[3], true);
     if (t === 'parking') G.add(x0 + 2, y0 + 2, x1 - 2, y1 - 2, true);
-    if (t === 'stadium') { const rx = Math.min(140, W * 0.38), ry = Math.min(rx * 0.8, D * 0.38), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; for (const [a, d] of [[1, 0.45], [0.8, 0.72], [0.55, 0.95]]) G.add(cx - rx * a - 1, cy - ry * d - 1, cx + rx * a + 1, cy + ry * d + 1, true); G.add(x0 + 3, y0 + 3, x0 + W * 0.25 + 1, y0 + D * 0.3 + 1, true); }
+    const SP = t === 'stadium' && this.stadiumPlan(c, b);
+    if (SP) {      // the bowl with its ring road, the roads, car parks and training grounds
+      G.add(SP.cx - SP.a, SP.cy - SP.b, SP.cx + SP.a, SP.cy + SP.b, true);
+      for (const g of SP.segs) { const D = SP.dr + SP.road + 0.5, X = [g.x0, g.x1, g.x0 + g.nx0 * D, g.x1 + g.nx1 * D], Y = [g.y0, g.y1, g.y0 + g.ny0 * D, g.y1 + g.ny1 * D]; G.add(SP.cx + Math.min(...X), SP.cy + Math.min(...Y), SP.cx + Math.max(...X), SP.cy + Math.max(...Y), true); }
+      for (const r of SP.roads) G.strip(...r); for (const a of [...SP.lots, ...SP.pitches, ...SP.courts]) G.add(a[0] - 1, a[1] - 1, a[2] + 1, a[3] + 1, true);
+      for (const [u, v] of SP.masts) G.add(u - 1.5, v - 1.5, u + 1.5, v + 1.5, true);
+    }
     if (/^(park|cemetery|vacant|suburb|plaza)$/.test(t)) for (const o of this.trees(c, b)) G.add(o[0] - 0.7, o[1] - 0.7, o[0] + 0.7, o[1] + 0.7);
     // ways that stay clear: driveways, gates and front doors
-    const cars = ['carhatch', 'carsaloon', 'carestate', 'carsuv', 'carpickup', 'carcity', 'carvan', 'motorbike'];
+    const drives = new Map(), cars = ['carhatch', 'carsaloon', 'carestate', 'carsuv', 'carpickup', 'carcity', 'carvan', 'motorbike'];
     for (const s of bd.segs) {
       const L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]) || 1, hor = Math.abs(s.a[1] - s.b[1]) < Math.abs(s.a[0] - s.b[0]);
       const pl = bd.plots[s.plot], o = pl && pl.bi >= 0 ? list[pl.bi] : null;
@@ -169,6 +253,7 @@ export class PropsMixin {
         // a car on the drive
         if (car && s.street && pl.cls === 'house' && R() < 0.5) { const it = PROPS[pick(R, cars, k => taste.like(k, 1.8))], d = it.rx + 0.7 + R() * Math.max(0, len - it.rx * 2 - 0.5); bed.put(it, u + du * d, v + dv * d, (hor ? Math.PI / 2 : 0) + (R() < 0.7 ? Math.PI : 0) * (du + dv), R, pl.rect, false, true); }
         G.strip(u, v, u + du * len, v + dv * len, w);
+        if (car && s.street) { if (!drives.has(s.plot)) drives.set(s.plot, []); drives.get(s.plot).push([u, v, du, dv, len, w]); }
       }
     }
     list.forEach(o => {      // the way from the street to a front door
@@ -181,9 +266,26 @@ export class PropsMixin {
     const ends = (a, it, m) => { const [u0, v0, u1, v1] = a, cu = (u0 + u1) / 2, cv = (v0 + v1) / 2; if (u1 - u0 > v1 - v0) { mark(it, u0 + m, cv, -Math.PI / 2); mark(it, u1 - m, cv, Math.PI / 2); } else { mark(it, cu, v0 + m, 0); mark(it, cu, v1 - m, Math.PI); } };
     if (ex.field) { const s = Math.min(ex.field[2] - ex.field[0], ex.field[3] - ex.field[1]); if (s > 16) ends(ex.field, s > 40 ? PROPS.goalbig : PROPS.goal, 2.1); }
     for (const [k, , u0, v0, u1, v1] of ex.sh || []) if (k === 'court') { const a = u1 - u0, d = v1 - v0, s = Math.min(a, d); if (s >= 12.5 && s < 24 && !/school|youth|college/.test(t)) mark(PROPS.netcourt, (u0 + u1) / 2, (v0 + v1) / 2, a > d ? Math.PI / 2 : 0); else if (s > 7) ends([u0, v0, u1, v1], PROPS.hoop, 1.3); }
+    // vehicles stand in marked bays: beside the drive, along an open street edge, in the car park
+    if (ex.auto) { const A = ex.auto; G.add(...A.site, true); for (const [u, v, w] of A.ways) G.strip(u, v, u + A.dir[0] * 14, v + A.dir[1] * 14, w); const chain = lookIn(A.brand[0]); for (const [k, u, v, rot] of A.props) bed.set(PROPS[k], u, v, rot, CHAIN.test(k) ? chain : undefined); }
+    else if (!SP && !/^(park|cemetery|plaza|playground|market)$/.test(t)) {
+      if (t === 'parking') { if (R() < 0.5) lotChargers(bed, [x0 + 2, y0 + 2, x1 - 2, y1 - 2], R); } else if (ex.lot && R() < 0.35) lotChargers(bed, ex.lot, R);
+      const own = this.plotLots(b);
+      if (t !== 'parking') bd.plots.forEach((pl, k) => {
+        const whole = !own || pl.whole, r = pl.rect, m = whole ? 0.6 : 0.4, sides = whole ? [0, 1, 2, 3] : [pl.front], open = [];
+        for (const e of sides) { if (bd.segs.some(s => s.plot === k && s.side === e)) continue; const o = [[r[0], r[1] + m, 1, 0, r[2] - r[0], 0, -1], [r[2] - m, r[1], 0, 1, r[3] - r[1], 1, 0], [r[0], r[3] - m, 1, 0, r[2] - r[0], 0, 1], [r[0] + m, r[1], 0, 1, r[3] - r[1], -1, 0]][e]; if (o[4] > 5) open.push(o); }
+        const D = drives.get(k) || [];
+        if (pl.cls === 'house') { if (!D.length && open.length && R() < 0.35) { const o = open[0], s = R() < 0.5 ? 0.6 : o[4] - 3.6; if (bed.reach(o[0] + o[2] * (s + 1.4), o[1] + o[3] * (s + 1.4), o[5], o[6]) < 12) putRow(bed, 'hardstand', o[0] + o[2] * s, o[1] + o[3] * s, o[2], o[3], o[5], o[6], 3, r, R); } }
+        else plotRows(bed, whole ? t : '', pl.cls === 'vacant' && !whole ? 'none-' : pl.cls, r, D, open, R);
+      });
+    }
     // what a special building always has outside
     const pub = PUBLIC.test(TYPE_SCENE[t] || '');
-    for (const [key, n] of EXTRAS[t] || []) for (let k = 0; k < n; k++) bed.somewhere(PROPS[key], B, R, { tries: 14, walls: list, pub });
+    for (const [key, n] of EXTRAS[t] || []) {
+      const it = PROPS[key], M = MANNERS[key], look = EACH_ITS_OWN.test(key) ? undefined : hash3(b.seed, it.id, 5), o = { tries: 14, walls: list, look };
+      if (M && n > 1 && /^(border|line|edge|side|row|grid|wall)$/.test(M.how) && bed.group(it, { ...M, n0: Math.min(n, 2), n1: n }, B, B, R, o)) continue;
+      for (let k = 0; k < n; k++) bed.somewhere(it, B, R, o);
+    }
     if (t === 'park' || t === 'cemetery' || t === 'plaza') this._propGreen(c, b, bed, R);
     else {
       const lots = this.plotLots(b);
@@ -201,7 +303,8 @@ export class PropsMixin {
           const back = fr === 0 ? [r[0], o[3], r[2], r[3]] : fr === 1 ? [r[0], r[1], o[0], r[3]] : fr === 2 ? [r[0], r[1], r[2], o[1]] : [o[2], r[1], r[2], r[3]];
           const sides = hor ? [[r[0], o[1], o[0], o[3]], [o[2], o[1], r[2], o[3]]] : [[o[0], r[1], o[2], o[1]], [o[0], o[3], o[2], r[3]]];
           const [F, K, S] = { house: ['front', 'back', 'side'], apt: ['aptfront', 'aptback', 'side'], shop: ['shopfront', 'service', 'service'], ind: ['works', 'works', 'works'], tower: ['officefront', 'service', 'officefront'] }[pl.cls] || ['officefront', 'service', 'service'];
-          bed.deal(taste.scene(F, R), front, R, { walls, edges: hor ? [1, 3, fr] : [0, 2, fr] });
+          const door = [[(o[0] + o[2]) / 2, o[1], 0, -1, o[1] - r[1]], [o[2], (o[1] + o[3]) / 2, 1, 0, r[2] - o[2]], [(o[0] + o[2]) / 2, o[3], 0, 1, r[3] - o[3]], [o[0], (o[1] + o[3]) / 2, -1, 0, o[0] - r[0]]][fr]; door.push(o[6] <= 3 && (hor ? o[2] - o[0] : o[3] - o[1]) < 22 ? 1.5 : 3.2);
+          bed.deal(taste.scene(F, R), front, R, { walls, edges: hor ? [1, 3, fr] : [0, 2, fr], door });
           // a deep back garden is two: the terrace by the house, the far end something else
           const A = (back[2] - back[0]) * (back[3] - back[1]), long = hor ? back[3] - back[1] : back[2] - back[0], o2 = { walls };
           if (A > 170 && long > 13) {
@@ -320,21 +423,22 @@ export class PropsMixin {
         const it = PROPS[(pick(rng(hash3(Math.round(l.ox * 9), Math.round(l.oy * 9), hs & 3)), treesOf, k => k[1] * taste.like(k[0], 2)) || ['treegrate'])[0]], gap = 8 + 5 * hh(6);
         for (let s = end; s < l.L - end; s += gap) stand(pave, it, l, s, Math.min(0.85, l.pave / 2), 2, 0.7);
       }
+      const parks = l.half >= (l.ox + l.oy * 0.01 > 0 ? 3.2 : 4.9) && !(l.main && hh(24) < 0.55), charge = parks && l.pave > 1.2 && kind !== 'green' && hh(18) < 0.05;      // may cars stand at this kerb, and do they charge there
       // everything else a pavement has
       if (l.pave >= 0.8) for (let s = end + R() * 5; s < l.L - end; s += (kind === 'bazaar' ? 4 : kind === 'centre' ? 5.5 : 9) * (0.6 + R())) {
-        const k = pick(R, STREET[kind], w => w[1] * clamp(taste.like(w[0], 2.2), 0.2, 4)), it = k && PROPS[k[0]]; if (!it) continue;
+        const k = pick(R, STREET[kind], w => !parks && /^(parkmeter|ticketmachine|parkingsign)$/.test(w[0]) ? 0 : w[1] * clamp(taste.like(w[0], 2.2), 0.2, 4)), it = k && PROPS[k[0]]; if (!it) continue;
         const slim = it.rz < 0.3; if (!slim && it.rz * 2 > l.pave - 0.7) continue;
         stand(pave, it, l, s, slim ? 0.35 : it.rz + 0.2, /^(bench|cafe|kiosk|post|vend|atm|ticket|ad|push|book)/.test(it.key) ? 0 : 1);
       }
       // parked cars: both sides of a wide street, one side of a narrow one
-      if (l.half >= (l.ox + l.oy * 0.01 > 0 ? 3.2 : 4.9) && !(l.main && hh(24) < 0.55)) {
+      if (parks) {
         const p1 = carful * (kind === 'works' ? 0.7 : kind === 'green' ? 0.6 : 1), dir = hh(2) < 0.5 ? 0 : 1;
         for (let s = end + 3; s < l.L - end - 2; s += 5.6 + R() * 0.5) {
           if (R() > p1) continue;
           const it = PROPS[pick(R, KERB_CARS, k => k[1] * taste.like(k[0], 1.8))[0]], P = at(l, s, -((it.rx < 1.2 ? it.rx : it.rz) + 0.12));      // motorbikes stand nose to the kerb
           if (!clear(P[0] + c.x, P[1] + c.y, it.rx, false)) continue;
           const n = bed.out.length, a = Math.atan2(P[2].uy, P[2].ux) + (dir ? Math.PI : 0) + (it.rx < 1.2 ? Math.PI / 2 : 0);
-          bed.G = lane; if (bed.put(it, P[0], P[1], a, R, null)) road.push(bed.out[n]);
+          bed.G = lane; if (bed.put(it, P[0], P[1], a, R, null)) { road.push(bed.out[n]); if (charge && it.rx > 1.2 && /^car(hatch|saloon|suv|city)$/.test(it.key)) stand(pave, PROPS.evcharger, l, s, 0.35, 1); }
         }
       }
       for (let s = Math.min(l.L / 2, 12 + R() * 20); s < l.L - 6; s += 30 + R() * 14) stand(road, PROPS.drain, l, s, -0.3, 1);
@@ -400,7 +504,7 @@ export class PropsMixin {
     for (const b of L.B) G.add(b[0] - 0.2, b[1] - 0.2, b[2] + 0.2, b[3] + 0.2, true);
     for (const l of X.lanes) G.strip(l[0], l[1], l[2], l[3], 10.4);
     if (p.type === 'village') G.add(e[0] - 50, -(p.rw || 6) - 1, e[2] + 50, (p.rw || 6) + 1, true);
-    for (const a of [...X.lots, ...(X.pens || [])]) G.add(a[0], a[1], a[2], a[3], true);
+    for (const a of [...X.lots, ...(X.pens || []), ...(X.auto ? [X.auto.site] : [])]) G.add(a[0], a[1], a[2], a[3], true);
     for (const a of X.pier || []) G.add(a[0], a[1], a[2], a[3], true);
     for (const o of X.round || []) G.add(o[0] - o[2], o[1] - o[2], o[0] + o[2], o[1] + o[2], true);
     for (const u of X.umbrellas || []) G.add(u[0] - 1.6, u[1] - 1.6, u[0] + 1.6, u[1] + 1.6);
@@ -425,7 +529,8 @@ export class PropsMixin {
       if (g && e[2] - e[0] > g.r && e[3] - e[1] > g.r) this._gather(bed, g, e[0] + g.r / 2 + R() * (e[2] - e[0] - g.r), e[1] + g.r / 2 + R() * (e[3] - e[1] - g.r), R() * TAU, R);
     }
     if (kind === 'camp' || kind === 'nomad') bed.patches(base, e, R, 30, {});
-    for (const a of X.lots) bed.deal(SCENES.parking[0], grow(a, 2), R, { share: 0.12 });
+    if (X.auto) { const chain = lookIn(X.auto.brand[0]); for (const [k, u, v, rot] of X.auto.props) bed.set(PROPS[k], u, v, rot, CHAIN.test(k) ? chain : undefined); }
+    for (const a of X.lots) { bed.deal(SCENES.parking[0], grow(a, 2), R, { share: 0.12 }); if (/^(rest|truckstop|resort)$/.test(kind) && R() < 0.6) lotChargers(bed, a, R); }
     C.set(p, out);
     return out;
   }

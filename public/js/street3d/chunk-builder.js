@@ -787,11 +787,13 @@ export function createChunkBuilder(world, R2D) {
   function blockBase(c, b, sg) {
     if (b.own) {      // a plot area with a straight frame of its own; the pavement round it is the block's pad
       const f = b.frame, m = 0.4, r = [b.B[0] - m, b.B[1] - m, b.B[2] + m, b.B[3] + m], q = [0, 0];
-      // street heights are kept in the city's bent net: carry the four corners over and interpolate
-      const L = [[r[0], r[1]], [r[2], r[1]], [r[0], r[3]], [r[2], r[3]]].map(([u, v]) => { world.rigid(f, u, v, q); return world.toLocal(c, q[0], q[1], [0, 0]); });
+      // street heights are kept in the city's bent net: carry points at most 30 m apart over and interpolate between them
+      const nu = Math.max(1, Math.ceil((r[2] - r[0]) / 30)), nv = Math.max(1, Math.ceil((r[3] - r[1]) / 30)), L = [];
+      for (let b1 = 0; b1 <= nv; b1++) for (let a1 = 0; a1 <= nu; a1++) { world.rigid(f, r[0] + (r[2] - r[0]) * a1 / nu, r[1] + (r[3] - r[1]) * b1 / nv, q); L.push(world.toLocal(c, q[0], q[1], [0, 0])); }
       const streetH = sg ? (u, v) => {
-        const s = (u - r[0]) / (r[2] - r[0]), t = (v - r[1]) / (r[3] - r[1]), k = [(1 - s) * (1 - t), s * (1 - t), (1 - s) * t, s * t];
-        return sg.heightAt(L[0][0] * k[0] + L[1][0] * k[1] + L[2][0] * k[2] + L[3][0] * k[3], L[0][1] * k[0] + L[1][1] * k[1] + L[2][1] * k[2] + L[3][1] * k[3]);
+        const S = (u - r[0]) / (r[2] - r[0]) * nu, T = (v - r[1]) / (r[3] - r[1]) * nv, i = clamp(Math.floor(S), 0, nu - 1), j = clamp(Math.floor(T), 0, nv - 1), s = S - i, t = T - j;
+        const A = L[j * (nu + 1) + i], B = L[j * (nu + 1) + i + 1], C = L[(j + 1) * (nu + 1) + i], D = L[(j + 1) * (nu + 1) + i + 1], k = [(1 - s) * (1 - t), s * (1 - t), (1 - s) * t, s * t];
+        return sg.heightAt(A[0] * k[0] + B[0] * k[1] + C[0] * k[2] + D[0] * k[3], A[1] * k[0] + B[1] * k[1] + C[1] * k[2] + D[1] * k[3]);
       } : null;
       const base = makeBase((u, v, o) => world.rigid(f, u, v, o), (x, y, o) => world.unrigid(f, x, y, o), r, streetH, { u: [b.B[0], b.B[2]], v: [b.B[1], b.B[3]] });
       base.covers = (x, y) => { world.unrigid(f, x, y, q); return q[0] > r[0] + 0.5 && q[0] < r[2] - 0.5 && q[1] > r[1] + 0.5 && q[1] < r[3] - 0.5; };
@@ -982,9 +984,9 @@ export function createChunkBuilder(world, R2D) {
   const STYLE_OF = (() => {
     const m = {}, set = (st, names) => names.split('|').forEach(n => m[n] = st);
     set(0, 'House|Apartment block|Hotel|Nursing home|Barracks|Kindergarten|Clubhouse|Embassy');
-    set(1, 'Office tower|School|Hospital|Police station|City hall|Government office|Courthouse|Post office|University building|Public library|Museum|Health clinic|Prison block|Community centre|Ministry|Parliament|Place of worship');
-    set(3, 'Shop|Commercial building|Market hall|Cinema|Theatre|Shopping mall|Convention centre|Opera house|Fuel station|Bus terminal|Train station|Airport terminal');
-    set(4, 'Warehouse|Factory|Hangar|Bus depot|Recycling centre|Sports hall|Swimming-pool building|Animal house|Stables|Power plant|Water treatment building|Sewage works building|Fire station');
+    set(1, 'Office tower|School|Hospital|Police station|City hall|Government office|Courthouse|Post office|University building|Public library|Museum|Health clinic|Prison block|Community centre|Ministry|Parliament|Place of worship|Stadium main building|Training centre');
+    set(3, 'Shop|Commercial building|Market hall|Cinema|Theatre|Shopping mall|Convention centre|Opera house|Fuel station|Bus terminal|Train station|Airport terminal|Ticket office|Club shop & museum');
+    set(4, 'Warehouse|Factory|Hangar|Bus depot|Recycling centre|Sports hall|Swimming-pool building|Animal house|Stables|Power plant|Water treatment building|Sewage works building|Fire station|Groundkeeper’s store|Team garages');
     set(5, 'Electrical substation|Water tower|Telecom tower|Data centre|Grandstand|Fairground ride');
     set(2, 'Glasshouse|Control tower');
     return m;

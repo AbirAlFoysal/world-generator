@@ -137,12 +137,31 @@ A plot therefore always gets the same boundary, whatever order things are genera
 
 The 3D view draws the patterns procedurally in the shader (kind 5). Gaps are cut out, and thin wire fades with distance.
 
+### Stadiums
+
+Nine kinds of stadium, so that anyone can see which one it is: football, athletics, cricket, rugby, gridiron, baseball, tennis, hockey and speedway. `catalog/stadiums.js` holds the data: the field with its markings, the things on it (goals, posts, wickets, dugouts, nets), the shapes the stands can have, colours and names. `parts/stadiums.js` lays out the block: `layoutStadium(B, {seed, pop, kind})` is pure and gives a plan with the ring of stand sections, the ways in, seats, roof, ring road, avenue, car parks, training grounds and buildings (main building, ticket offices, club shop, training centre, stores, garages). `world.stadiumPlan(city, block)` is the plan of a block in the world. Which sports a city has depends on its country and size.
+
+There are three ways in: lettered gates for the public, the players' tunnel, and in about half of the stadiums a vehicle entrance 6 m wide or more, from the ring road onto the field. In the 3D view you can walk or drive through them, and climb the lower rows.
+
+The map draws the plan in `render/layers/stadium.js`, the 3D view in `street3d/stadiums.js`, with block letters from `street3d/glyphs.js`. `test/stadiums.test.mjs` lays out every kind on small to large plots, checks that nothing overlaps, and goes in through every entrance with the collision rules of the viewer.
+
+### Vehicles, fuel stations, showrooms and charging stations
+
+No car, charger or pump stands on its own. `catalog/vehicles.js` lists rows of marked bays (charging bays, parking, taxi rank, police, ambulance and loading bays, a paved place in front of a house) and which plots may have them; `parts/vehicles.js` puts a row beside a drive, along an open plot edge that a car can reach from the street, or into a car park. The same file holds the plans of three places with a layout of their own:
+
+- **Fuel station**: pump islands under a canopy, shop, charging bays, car wash, air and vacuum, a way in and a way out. Every town above about 1,500 people has one, and so has every service area on the main roads.
+- **Car showroom**: new cars at the street, showroom hall, workshop and used cars behind.
+- **EV charging station**: rapid chargers under a solar roof, with a lounge.
+
+Each belongs to a chain, and its canopy, pumps, chargers and boards wear the colours of that chain. `street3d/autos.js` draws them, with block letters for the name, the kind and the prices, and puts name boards on other facilities too. `test/vehicles.test.mjs` lays out every kind on plots of many sizes and checks that nothing overlaps.
+
 ### Props (gardens, streets, yards, parks)
 
 Everything small that stands around: benches, bins, sheds, barbecues, playgrounds, parked cars, street trees, market stalls, pallets, graves, tractors, boulders. The 2D map does not draw them, only the 3D view does.
 
 - **`catalog/props.js`** is the list: 628 items in 23 categories, people and animals included. Each is one line of text with a name, how it stands (in the open, against an edge, against a wall, growing wild, or afloat), up to three palettes, and its parts. Parts are boxes, cylinders, cones, blobs, gables, wheels and bars in real metres, so any engine can build them. A `+|name|parts` line below an item gives it another shape. Items times shapes and colours make about 9,650 variations.
 - **`catalog/scenes.js`** says what belongs together. A scene is a short list of items with chances: a cottage front, a vegetable garden, a scrapyard, a skate corner, a churchyard. Tables link scenes to block types, special buildings (`EXTRAS`), streets, settlements and land cover, and `CLIMATE` limits what grows where.
+- **`catalog/formations.js`** says how each kind of thing stands: hedges and barriers end to end along a real edge, bollards and street trees in an even line, benches in a row facing the open ground with a bin at the end, café tables, pallets and graves in rows and files, seats in a ring round a fire, a pair of urns at the front door, the letterbox at the gate, a fountain in the middle, shrubs in drifts. It also says what comes in one look: a row, a household or a firm has one variant of a thing, while cars, bicycles, people and animals are all different. `test/formations.test.mjs` checks it for every scene.
 - **`catalog/gatherings.js`** holds 92 small scenes with a plan, for the country outside the cities: a camp round its fire, a beach party, a wedding, a picnic stop, a dig, a herd at a water hole. A line gives the ground it wants (shore, river, road or a land cover), the climate, and a place for every item: in the middle, in a ring, scattered, or at an exact spot.
 - **`parts/props.js`** decides where things stand. Country and city each like some scenes and items more than others; wealth and climate tilt the choice, so two cities do not furnish their gardens alike. Nothing is placed in a building, on a driveway, a path to a door, a river or a railway.
 

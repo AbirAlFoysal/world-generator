@@ -22,3 +22,11 @@ like garden, sitting bench etc items, make a big list of items that can be put a
 then make list of all sort of variations there can be, current application is an engineof generation, its not meant to create high detail item, its objective is to make simlpe light renderable minimal items whihc i will be able to see in 3d,
 later it will be taken to godot, so for now you can make just geomatric shapes, text lebeled identity of variations, as simple as possible but larrge amount of variety such that the city look real, expolarable, real life like meatured, realistic items.
 go on do it,
+
+[done] 9. next stadiums do all staduamslook read with basic geometry only, i mean proper field, entry, other officec, floor planninh , ai seat, play ground, proper characers of a play stadium with minimul geomatric shape but well marking some should have wide entrance to bring car inside from outside. mke like one say  what stadium it is
+
+[done] 10. i have seen one thing that many items dont have logical formation like i saw a ev chargning station beside random road and between 2 buildings, such formation is unrealistic, i have seen any car refil stations, car showroom or ev stationsuch itemsand probs are needed identity
+want you to make the item formation more logical, update variants, make them logical 
+
+11. next is the roads,the roads you made are bearly enough to move one car. thats very wrong whole world doesnt have such. your next task is to research all sort of road lenghts, len, devider all over to world based on different  places.
+like highway, inside town, etc, the roads do need appropriate width and content and lane, fix them

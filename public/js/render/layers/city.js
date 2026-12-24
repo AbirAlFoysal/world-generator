@@ -3,6 +3,7 @@
 
 import { BIGK, BLD_LINE, FAC, S, SHAPE_COL, SHAPE_ORDER, USE_COL, USE_WALL, bldTone } from '../palette.js';
 import { ART, hash3 } from '../../world/index.js';
+import { drawStadium } from './stadium.js';
 
 // ------------------------------------------------------------ cities: ground layer
 const shadeCol = (h, k) => '#' + [1, 3, 5].map(i => Math.max(0, Math.min(255, Math.round(parseInt(h.slice(i, i + 2), 16) * (1 + k)))).toString(16).padStart(2, '0')).join('');
@@ -147,7 +148,7 @@ export function cityTop(ctx, world, z, X0, Y0, TW, res, info, entries) {
 
   const lim = 60 / mpp + 40;
   const blds = [], doors = [];
-  const featGreen = new Path2D(), featLines = new Path2D(), stands = new Path2D(), track = new Path2D();
+  const featGreen = new Path2D(), featLines = new Path2D();
   const graves = new Path2D(), parkTrees = new Path2D(), lots = new Path2D(), lotLines = new Path2D();
   const platforms = new Path2D(), tracks = new Path2D();
   const stallPaths = S.stalls.map(() => new Path2D());
@@ -192,14 +193,8 @@ export function cityTop(ctx, world, z, X0, Y0, TW, res, info, entries) {
       if (z >= 16) bnd.push([c, b]);
       const [x0, y0, x1, y1] = b.B, w = x1 - x0, h = y1 - y0, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
       if (b.type === 'stadium') {
-        const rx = Math.min(140, w * 0.38), ry = Math.min(rx * 0.8, h * 0.38);
-        ellipse(stands, f, cx, cy, rx, ry);
-        if (z >= 13) ellipse(track, f, cx, cy, rx * 0.74, ry * 0.7);
-        const s = Math.min(1, rx / 140);
-        rectPath(featGreen, f, cx - 52 * s, cy - 34 * s, cx + 52 * s, cy + 34 * s);
-        if (z >= 14) { rectPath(featLines, f, cx - 50 * s, cy - 32 * s, cx + 50 * s, cy + 32 * s); segPath(featLines, f, cx, cy - 32 * s, cx, cy + 32 * s); }
-        parkingLot(f, x0 + 4, y0 + 4, x0 + w * 0.25, y0 + h * 0.3);
-        continue;
+        const P = world.stadiumPlan(c, b); if (!P) continue;
+        drawStadium(ctx, world, f, P, z, mpp, X0, Y0);
       }
       if (b.type === 'parking') { parkingLot(f, x0 + 2, y0 + 2, x1 - 2, y1 - 2); continue; }
       const treeBlock = b.type === 'park' || b.type === 'cemetery' || b.type === 'vacant' || (b.type === 'suburb' && z >= 15);
@@ -219,6 +214,11 @@ export function cityTop(ctx, world, z, X0, Y0, TW, res, info, entries) {
       if (z < 14 && /^(res|suburb|downtown|industrial)$/.test(b.type)) continue;      // nothing of these shows before their buildings do
       const list = world.buildings(c, b);
       const ex = b.extra;
+      if (ex && ex.auto && z >= 13) {      // a fuel station, showroom or charging station
+        for (const [k, ...a] of ex.auto.ground) rectPath(shapeP[k === 'grass' ? 'verge' : k], f, ...a);
+        if (z >= 15) for (const [a0, b0, a1, b1, k] of ex.auto.bays) rectPath(shapeP[k === 'ev' ? 'bayev' : 'baycar'], f, a0 + 0.2, b0 + 0.2, a1 - 0.2, b1 - 0.2);
+        for (const o of ex.auto.canopies) rectPath(shapeP.canopy, f, ...o.r);
+      }
       if (ex && z >= 13) {
         if (ex.field) { const [a0, b0, a1, b1] = ex.field; rectPath(featGreen, f, a0, b0, a1, b1); if (z >= 14) rectPath(featLines, f, a0 + 3, b0 + 3, a1 - 3, b1 - 3); }
         if (ex.lot) parkingLot(f, ...ex.lot);
@@ -277,8 +277,6 @@ export function cityTop(ctx, world, z, X0, Y0, TW, res, info, entries) {
   for (const k of SHAPE_ORDER) { ctx.fillStyle = SHAPE_COL[k]; ctx.fill(shapeP[k]); }
   ctx.setLineDash([3 * k, 2 * k]); ctx.strokeStyle = '#8f8b84'; ctx.lineWidth = Math.max(0.6, 0.6 / mpp); ctx.stroke(fences); ctx.setLineDash([]);
   ctx.strokeStyle = '#77736c'; ctx.lineWidth = Math.max(1.2, 1.5 / mpp); ctx.stroke(walls);
-  ctx.fillStyle = '#cdc6bb'; ctx.fill(stands);
-  ctx.fillStyle = '#d98d70'; ctx.fill(track);
   ctx.fillStyle = '#8fcf7e'; ctx.fill(featGreen);
   ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = Math.max(0.6, 1.2 / mpp); ctx.stroke(featLines);
   ctx.fillStyle = '#b9c4b5'; ctx.fill(graves);

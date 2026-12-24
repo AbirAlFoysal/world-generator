@@ -2,6 +2,8 @@
 // Mixed into World (see ../World.js): `this` is the World instance.
 
 import { BUSINESS, FAC, GEN, U } from '../catalog/buildings.js';
+import { AUTO } from '../catalog/vehicles.js';
+import { brandOf, layoutAuto, placeAuto } from './vehicles.js';
 import { hash3, rng } from '../util/hash.js';
 import { clamp } from '../util/math.js';
 
@@ -20,12 +22,12 @@ export class CityBuildingsMixin {
     const out = [];
     blk.bld = out;
     const t = blk.type;
-    if (t === 'park' || t === 'plaza' || t === 'cemetery' || t === 'stadium' || t === 'vacant' || t === 'parking') return out;
+    if (t === 'park' || t === 'plaza' || t === 'cemetery' || t === 'vacant' || t === 'parking') return out;
     blk.extra = null;
     const r = rng(blk.seed);
     const [x0, y0, x1, y1] = blk.B;
     const w = x1 - x0, h = y1 - y0;
-    if (w < 10 || h < 10) return out;
+    if (w < 10 || h < 10) { if (t === 'stadium') blk.stadium = null; return out; }
     const f = this.frame(c, blk), p = [0, 0];
     const landAt = (lx, ly) => { this.rigid(f, lx, ly, p); return this.elev(p[0], p[1], 16) > 0.001; };
     const q = [0, 0], BB = blk.B, railPts = blk.cell.nearRail && t !== 'trainstation' ? this.blkRailPts(c, blk) : null;
@@ -45,6 +47,11 @@ export class CityBuildingsMixin {
       }
       return true;
     };
+    if (t === 'stadium') {      // laid out as a whole (see stadiums.js)
+      const P = this.stadiumPlan(c, blk, fits);
+      for (const [a, b, cc, d, use, F, front] of P ? P.buildings : []) out.push([a, b, cc, d, this.bldHeight(use, F, 0), use, F, front, -1, 0]);
+      return out;
+    }
     this._fitFn = fits; blk._B = BB;
     // room: how far back a building in a row may move on its own plot
     const push = (a, b, cc, d, floors, use, front, biz = -1, room = 0) => {
@@ -117,7 +124,7 @@ export class CityBuildingsMixin {
         }
         return null;
       };
-      this.facility(c, blk, t, r, { x0, y0, x1, y1, w, h, F, push, compound, backRect, dens, fitShape });
+      this.facility(c, blk, t, r, { x0, y0, x1, y1, w, h, F, fits, push, compound, backRect, dens, fitShape });
       return out;
     }
     switch (t) {
@@ -370,6 +377,15 @@ export class CityBuildingsMixin {
     const lot = fr => { ex.lot = backRect(fr); };
     const green = fr => { const g = backRect(fr); S('grass', ...g); return g; };
     const G = GEN[t];
+    if (AUTO[t]) {      // fuel stations, showrooms and charging stations have a plan of their own (see vehicles.js)
+      for (const turn of [0, 2, 1, 3]) for (const k of [1, 0.85, 0.7, 0.55]) {      // to its front street, else to another one
+        const F = (blk.front + turn) & 3, hor = F === 0 || F === 2, P = layoutAuto(t, ((hor ? w : h) - 1.6) * k, ((hor ? h : w) - 1.6) * k, r); if (!P) break;
+        const A = placeAuto(P, hor ? cx : F === 1 ? x1 - 0.8 : x0 + 0.8, hor ? (F === 0 ? y0 + 0.8 : y1 - 0.8) : cy, F, brandOf(c.country, blk.seed)); if (!o.fits(...A.site)) continue;
+        for (const [a, b, cc, d] of A.buildings) push(a, b, cc, d, 1, G ? G.use : U.FUEL, F);
+        ex.auto = A; return;
+      }
+      S('pad', x0 + 2, y0 + 2, x1 - 2, y1 - 2); compound(0.4, 0.4, 1, G ? G.use : U.FUEL); return;
+    }
     if (G) {
       const use = G.use, F2 = fl(G.fmin, G.fmax);
       switch (G.form) {
@@ -416,7 +432,6 @@ export class CityBuildingsMixin {
       case 'mall': compound(0.55, 0.88, fl(2, 4), U.MALL); lot(0.62); break;
       case 'hotel': { compound(0.4, 0.5, fl(6, 14) + Math.round(16 * tall), U.HOTEL); const g = green(0.48); S('pad', g[0] + 4, g[1] + 4, g[0] + 34, g[1] + 22); S('pool', g[0] + 8, g[1] + 8, g[0] + 30, g[1] + 18); break; }
       case 'convention': compound(0.55, 0.88, fl(2, 3), U.CONV); lot(0.62); break;
-      case 'fuel': { S('pad', x0 + 2, y0 + 2, x1 - 2, y1 - 2); S('canopy', cx - 14, cy - 8, cx + 14, cy + 8); push(x0 + 6, y0 + 6, x0 + 18, y0 + 16, 1, U.FUEL, blk.front); break; }
       case 'busdepot': { compound(0.35, 0.8, 1, U.DEPOT); const L = backRect(0.4); ex.lot = L; for (let v = L[1] + 6; v + 3 < L[3] - 4; v += 7) for (let u = L[0] + 4; u + 12 < L[2] - 4; u += 16) S('bus', u, v, u + 12, v + 2.6); break; }
       case 'pool': {
         compound(0.25, 0.5, 1, U.POOL);

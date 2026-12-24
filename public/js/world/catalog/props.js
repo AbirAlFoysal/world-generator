@@ -740,6 +740,18 @@ cropcrates|Crates of the harvest|o|flower|b -.35 0 .6 .4 0 .32 wood;b .35 0 .6 .
 strawman|Straw figure for the harvest|o||c 0 0 .5 0 1.2 straw .2;c 0 0 .35 1.2 1.9 straw .15;s 0 2.1 0 .25 straw;l -.9 1.7 0 .9 1.7 0 .15 straw;c 0 0 .4 2.25 2.3 red
 hedgepiece|Stretch of hedge|n|leaf|b 0 0 5 1.1 0 1.4 A;s -1.8 1.4 0 .6 A .4;s .2 1.45 0 .7 A .4;s 1.9 1.35 0 .6 A .4
 fieldshelter|Animal shelter|o||b 0 -1.3 4 .1 0 2 wood;b -2 0 .1 2.6 0 2 wood;b 2 0 .1 2.6 0 2 wood;l 0 2 -1.6 0 2.4 1.6 .08 steel 4.4;b 0 -.4 3.6 1.6 0 .1 straw
+# Cars & charging
+bayev|EV charging bay|o||b 0 0 2.7 5.3 0 .1 #3f8f63;b -1.3 0 .1 5.3 0 .12 white;b 1.3 0 .1 5.3 0 .12 white;b .22 .75 .28 1.1 0 .12 white;b 0 .2 .72 .26 0 .12 white;b -.22 -.4 .28 1.1 0 .12 white
+baycar|Parking bay|o||b 0 0 2.7 5.3 0 .1 #6d7076;b -1.3 0 .1 5.3 0 .12 white;b 1.3 0 .1 5.3 0 .12 white
+baytaxi|Taxi bay|o||b 0 0 2.7 5.3 0 .1 #6d7076;b -1.3 0 .1 5.3 0 .12 yellow;b 1.3 0 .1 5.3 0 .12 yellow;b 0 2.2 2.5 .3 0 .12 yellow
+bayhome|Paved parking place|o|stone|b 0 0 2.8 5.3 0 .08 A
+evrapid|Rapid charger|o|paint|b 0 0 .75 .6 0 .12 conc;b 0 0 .6 .45 .12 2.1 white;b 0 0 .62 .47 1.75 2.15 A;b 0 .235 .4 .02 1.2 1.6 black;l .32 1.3 .1 .4 .4 .3 .05 black;l -.32 1.3 .1 -.4 .4 .3 .05 black
+evsign|EV charging sign|o||c 0 0 .04 0 2.5 steel;b 0 .05 .6 .04 1.8 2.6 #2f8a57;b .07 .08 .1 .01 2.2 2.5 white;b 0 .08 .26 .01 2.14 2.24 white;b -.07 .08 .1 .01 1.88 2.18 white
+taxisign|Taxi rank sign|o||c 0 0 .04 0 2.6 steel;b 0 .05 .8 .04 2 2.5 yellow;b 0 .08 .5 .01 2.18 2.32 black
+fuelpump|Fuel pump island|o|paint|b 0 0 5 1.1 0 .16 conc;b -.9 0 .9 .5 .16 1.9 A;b .9 0 .9 .5 .16 1.9 A;b -.9 0 .7 .52 1.2 1.65 black;b .9 0 .7 .52 1.2 1.65 black;b 0 0 3.2 .3 2 2.25 white;l -1.36 1.3 0 -1.45 .4 .15 .06 black;l 1.36 1.3 0 1.45 .4 -.15 .06 black;c -2.3 0 .09 .16 1.1 yellow;c 2.3 0 .09 .16 1.1 yellow
+vacpoint|Car vacuum|e|paint|b 0 0 .6 .45 0 1.3 A;c 0 0 .22 1.3 1.75 steel;l .3 1.2 0 .5 .2 .2 .07 black
+carwash|Drive-through car wash|o|paint|b -2.25 0 .3 9 0 3.3 A;b 2.25 0 .3 9 0 3.3 A;b 0 0 4.8 9.2 3.3 3.7 white;b 0 4.55 4.8 .15 3 4.3 A;b 0 -4.55 4.8 .15 3 4.3 A;c -1.7 2 .4 .1 2.7 blue;c 1.7 2 .4 .1 2.7 blue;c -1.7 -2 .4 .1 2.7 red;c 1.7 -2 .4 .1 2.7 red
+displaycar|New car on a display stand|o|car|b 0 0 5 2.4 0 .55 #dfe2e4;b 0 0 5.05 2.45 .4 .5 #2f6fb5;b 0 0 4.6 1.8 .83 1.4 A;b -.15 0 2.2 1.55 1.4 1.93 glass;b -.15 0 1.8 1.5 1.93 1.98 A;w -1.4 .88 .8 .33 .22 tyre;w -1.4 .88 -.8 .33 .22 tyre;w 1.4 .88 .8 .33 .22 tyre;w 1.4 .88 -.8 .33 .22 tyre
 `;
 
 // ---------------------------------------------------------------- the table, read

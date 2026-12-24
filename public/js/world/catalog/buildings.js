@@ -41,7 +41,7 @@ export const FAC = {
   mall: { label: 'Shopping mall', g: 'S', col: '#d9822b', z: 13.5, ground: '#e6e5e3', grp: 'Commerce' },
   hotel: { label: 'Hotel', g: 'H', col: '#b0569a', z: 14.5, ground: '#efe8ec', grp: 'Commerce' },
   convention: { label: 'Convention centre', g: 'C', col: '#5a6fb0', z: 13.5, ground: '#e6e5e3', grp: 'Commerce' },
-  fuel: { label: 'Fuel station', g: '⛽', col: '#d4532b', z: 15, ground: '#e3e2e0', grp: 'Transport' },
+  fuel: { label: 'Fuel station', g: '⛽', col: '#d4532b', z: 15, ground: '#d3e4c0', grp: 'Transport' },
   busdepot: { label: 'Bus depot', g: 'B', col: '#2a7de1', z: 14.5, ground: '#e3e2e6', grp: 'Transport' },
   pool: { label: 'Swimming pool', g: '≈', col: '#2a8fd0', z: 14, ground: '#dcecd6', grp: 'Sport & leisure' },
   sports: { label: 'Sports centre', g: '◎', col: '#3b6fb6', z: 14, ground: '#dcecd6', grp: 'Sport & leisure' },
@@ -62,12 +62,12 @@ export const FAC = {
 };
 export const MINISTRIES = ['Finance', 'Foreign Affairs', 'Defence', 'Health', 'Education', 'Transport', 'Agriculture', 'Justice', 'Interior', 'Energy', 'Culture', 'Trade'];
 export const BUSINESS = ['Restaurant', 'Café', 'Bakery', 'Pharmacy', 'Supermarket', 'Bank', 'Hotel', 'Bookshop', 'Clothing store',
-  'Hardware store', 'Fuel station', 'Post office', 'Gym', 'Cinema', 'Barber'];
+  'Hardware store', 'Car parts shop', 'Post office', 'Gym', 'Cinema', 'Barber'];
 export const POI_SUF = {
   park: [' Park', ' Gardens', ' Green', ' Commons', ' Meadow', ' Playground'],
   plaza: [' Plaza', ' Square'], market: [' Market', ' Bazaar', ' Market Square', ' Food Market', ' Flea Market'],
   school: [' School', ' Academy', ' High School', ' Primary School', ' College'], hospital: [' General Hospital', ' Medical Center', ' Hospital'],
-  cemetery: [' Cemetery', ' Memorial Gardens'], stadium: [' Stadium', ' Arena', ' Sports Park'],
+  cemetery: [' Cemetery', ' Memorial Gardens'], stadium: [' Sports Park'],
   police: [' Police Station', ' Police Precinct'], fire: [' Fire Station', ' Fire & Rescue'],
   worship: [' Cathedral', ' Mosque', ' Temple', ' Church', ' Synagogue', ' Shrine'], busstation: [' Bus Terminal', ' Bus Station'],
   trainstation: [' Central Station', ' Railway Station'], parking: [' Parking'], cityhall: [' City Hall'],
@@ -98,7 +98,7 @@ staffquarters|Staff quarters|Housing|q|100000|1000000|4|.4|.9|w|3|4|green| Staff
 supermarket|Supermarket|Commerce|S|5000|15000|40|.1|.85|h|1|1|lot| Supermarket; Hypermarket; Foods; Fresh Market
 deptstore|Department store|Commerce|D|80000|400000|6|0|.25|c|4|7|-| Department Store; & Sons; Galleria
 arcade|Shopping arcade|Commerce|A|30000|200000|6|0|.3|h|1|2|-| Arcade; Passage; Shopping Arcade
-cardealer|Car dealership|Commerce|C|30000|100000|12|.4|.9|h|1|1|lot| Motors; Auto Centre; Car Showroom
+cardealer|Car dealership|Commerce|C|6000|45000|60|.15|.9|h|1|1|lot| Motors; Auto Centre; Car Showroom
 bizcentre|Business centre|Commerce|B|100000|300000|10|0|.35|t|8|20|lot| Business Centre; Trade Tower; Business Park
 coworking|Coworking space|Commerce|W|50000|200000|8|0|.4|c|3|6|-| Hub; Works; Coworking
 exhibition|Exhibition hall|Commerce|E|300000|2000000|3|.3|.8|h|1|2|lot| Exhibition Halls; Fairgrounds
@@ -211,6 +211,7 @@ restroom|Public toilets|Services|WC|20000|50000|20|0|.8|s|1|1|green| Public Toil
 laundry|Laundromat|Services|L|20000|80000|12|0|.8|s|1|1|-| Laundry; Laundromat
 bathhouse|Bathhouse|Services|B|50000|300000|4|0|.7|c|1|2|-| Baths; Bathhouse; Hammam
 sauna|Sauna|Services|S|50000|400000|4|0|.7|s|1|1|green| Sauna
+evhub|EV charging station|Transport|ϟ|6000|35000|70|.05|.9|s|1|1|-| EV Charging; Charge Park; Power Stop
 `;
 export const GEN = {};
 export const GROUP_COLOR = { Housing: '#8a6d3b', Commerce: '#d9822b', Health: '#d23f3f', Education: '#8d6e3f', Transport: '#2a7de1', Industry: '#7a6a5a',
@@ -233,6 +234,9 @@ for (const line of GEN_TABLE.trim().split('\n')) {
   FAC[g.key] = { label: g.label, g: g.glyph, col: GROUP_COLOR[g.grp], z: g.min >= 300000 ? 14.3 : 15, ground: GROUP_GROUND[g.grp], grp: g.grp, gen: true };
   POI_SUF[g.key] = g.suf;
 }
+for (const k of ['cardealer', 'evhub']) FAC[k].ground = FAC.fuel.ground;      // lawn round the forecourt
+// the buildings of a stadium (see catalog/stadiums.js)
+for (const [k, n] of [['ST_MAIN', 'Stadium main building'], ['ST_TICKET', 'Ticket office'], ['ST_SHOP', 'Club shop & museum'], ['ST_TRAIN', 'Training centre'], ['ST_STORE', 'Groundkeeper’s store'], ['ST_GARAGE', 'Team garages']]) { U[k] = USES.length; USES.push(n); USE_GRP.push('Sport & leisure'); }
 // forms of homes and variants of industrial buildings (structure vs. use, kept apart)
 export const WAREHOUSE_KINDS = ['Warehouse', 'Distribution centre', 'Logistics warehouse', 'Cold storage facility', 'Agricultural warehouse', 'Maintenance depot', 'Builders’ merchant'];
 export const FACTORY_KINDS = ['Factory', 'Manufacturing plant', 'Food processing plant', 'Brewery', 'Textile mill', 'Furniture factory', 'Chemical plant', 'Industrial workshop', 'Printing works', 'Metalworks'];

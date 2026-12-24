@@ -12,7 +12,14 @@ import { KINDS as HINTER_KINDS, KIND_ICON as HINTER_ICON, REGIONS as HINTER_REGI
 import { TIERS, QUARTERS, MEGALOPOLIS, OUTLIERS, tierOf } from './catalog/settlements.js';
 import { PROPS, PROP_LIST, PROP_CATEGORIES, VARIANTS, variantNo, propId, propVariant, propColour, partBox } from './catalog/props.js';
 import { PROP_CELL, paveWidth } from './parts/props.js';
+import { RACING, STADIUMS, STADIUM_KEYS, THINGS } from './catalog/stadiums.js';
+import { ROW, layoutStadium, stepHeight } from './parts/stadiums.js';
+import { AUTO, LOOSE_OK, NEVER_ALONE, ROWS } from './catalog/vehicles.js';
+import { layoutAuto, placeAuto } from './parts/vehicles.js';
+import { EACH_ITS_OWN, MANNERS, ORDER } from './catalog/formations.js';
+export { EACH_ITS_OWN, MANNERS, ORDER };
+export { AUTO, LOOSE_OK, NEVER_ALONE, ROWS, layoutAuto, placeAuto };
 import { World } from './World.js';
 
-export { World, W, FOREST_T, FARM_T, ART, STR, CL, CL_NAME, TREE_CL, FAC, GEN, USE_GRP, GROUP_COLOR, USES, U, BUSINESS, strHash, hash3, rnd3, rng, noise2, fbm, indexDist, TIERS, QUARTERS, MEGALOPOLIS, OUTLIERS, tierOf, CROSSING, HINTER_KINDS, HINTER_ICON, HINTER_REGIONS, PROPS, PROP_LIST, PROP_CATEGORIES, propVariant, propColour, partBox, VARIANTS, variantNo, propId, PROP_CELL, paveWidth };
+export { World, W, FOREST_T, FARM_T, ART, STR, CL, CL_NAME, TREE_CL, FAC, GEN, USE_GRP, GROUP_COLOR, USES, U, BUSINESS, strHash, hash3, rnd3, rng, noise2, fbm, indexDist, TIERS, QUARTERS, MEGALOPOLIS, OUTLIERS, tierOf, CROSSING, HINTER_KINDS, HINTER_ICON, HINTER_REGIONS, PROPS, PROP_LIST, PROP_CATEGORIES, propVariant, propColour, partBox, VARIANTS, variantNo, propId, PROP_CELL, paveWidth, RACING, STADIUMS, STADIUM_KEYS, THINGS, ROW, layoutStadium, stepHeight };
 export const SeedWorld = { FAC, GEN, USE_GRP, GROUP_COLOR, World, W, noise2, fbm, hash3, rnd3, rng, strHash, CL, CL_NAME, TREE_CL, USES, U, BUSINESS, FOREST_T, FARM_T, ART, STR, indexDist, TIERS, QUARTERS, MEGALOPOLIS, OUTLIERS, tierOf, CROSSING, HINTER_KINDS, HINTER_ICON, HINTER_REGIONS };

@@ -161,21 +161,21 @@ export class BoundariesMixin {
       ind: { cantilever: 3, car_slide: 2, car_swing2: 1, boom: 0.3 + 2 * sec },
       sec: ctx.type === 'prison' ? { gatehouse: 1 } : ctx.type === 'embassy' || ctx.type === 'ministry' ? { bollards_rise: 2, boom: 1 } : { boom: 2, cantilever: 2, car_swing2: 1 },
       school: { car_swing2: 2, car_slide: 1.5 }, health: { boom: 2.5, car_open: 2 }, civic: { grand: 2, car_open: 2, boom: 0.5 + sec, bollards_rise: sec * (HIGH_SEC[ctx.type] || 0) * 3 },
-      park: { car_swing2: 0.4 }, cem: { grand: 2, car_swing2: 2 }, sport: { car_swing2: 2, car_slide: 1 }, vacant: { car_swing2: 1, chain_across: 1 },
+      park: { car_swing2: 0.4 }, cem: { grand: 2, car_swing2: 2 }, sport: ctx.type === 'stadium' ? { car_open: 3, grand: 2, boom: 1 } : { car_swing2: 2, car_slide: 1 }, vacant: { car_swing2: 1, chain_across: 1 },
       hotel: { boom: 1, grand: 1, car_open: 2 }, farm: { field5: 3 * cul.traits.timber, tubular: 3, cattle_grid: 1.2, car_open: 1.5 },
     }[cls];
     else W = {
       house: { ...cul.ped, wicket: cul.ped.wicket * (tallSolid ? 4 : 0), opening: cul.ped.opening * (fam === 'hedge' || fam === 'timber' || (st && st.h < 1) ? 2 : 0.6), ped_arch: cul.ped.ped_arch * ctx.aff * 2 },
       apt: { ped_swing: 3, turnstile: sec * 1.2, opening: 1.2 - sec }, ind: { ped_swing: 2, turnstile: 0.5 + sec }, sec: { turnstile: 3, ped_swing: 1 },
       school: { ped_double: 2, ped_swing: 2 }, health: { opening: 3, ped_double: 1 }, civic: { opening: 3, ped_double: 1 }, park: { opening: 3, ped_swing: 1.5, kissing: 0.3 },
-      cem: { lych: 1, ped_arch: 1, ped_swing: 2 }, sport: { ped_swing: 2, turnstile: 1 }, vacant: { ped_swing: 1 }, hotel: { opening: 3 }, tower: { opening: 1 }, shop: { opening: 1 },
+      cem: { lych: 1, ped_arch: 1, ped_swing: 2 }, sport: ctx.type === 'stadium' ? { opening: 2, turnstile: 1 } : { ped_swing: 2, turnstile: 1 }, vacant: { ped_swing: 1 }, hotel: { opening: 3 }, tower: { opening: 1 }, shop: { opening: 1 },
       farm: { kissing: 0.5, ped_swing: 1 },
     }[cls];
     if (!W) return null;
     const id = pickW(R, Object.entries(W).filter(([k]) => GATES[k] && GATES[k].kind === kind));
     if (!id) return null;
     const G = GATES[id];
-    let w = G.w[0] + (G.w[1] - G.w[0]) * R();
+    let w = G.w[0] + (G.w[1] - G.w[0]) * R(); if (kind === 'car' && ctx.type === 'stadium') w = Math.max(w, 8);      // both lanes of the avenue
     if (maxW !== undefined) { if (maxW < G.w[0] * 0.9) return null; w = Math.min(w, maxW); }
     // the leaf: matches the boundary (same) or a material that suits its family and the culture
     let leaf = null;
@@ -364,7 +364,7 @@ export class BoundariesMixin {
       if (ped && addGate(s, car ? mid + ped.w / 2 : mid, ped)) pl.gates.push(ped);
       // parks and public grounds have openings on every side; big compounds a service gate
       const others = fronts.filter(q => q !== s && segLen(q) > 25);
-      if (cls === 'park' || cls === 'cem' || cls === 'civic' || cls === 'health') for (const q of others) { const g = this._bGate(R, cul2, cls, pl.frontSt, 'ped', pl.ctx); if (g && R() < 0.75 && addGate(q, segLen(q) / 2, g)) pl.gates.push(g); }
+      if (cls === 'park' || cls === 'cem' || cls === 'civic' || cls === 'health' || t === 'stadium') for (const q of others) { const g = this._bGate(R, cul2, cls, pl.frontSt, 'ped', pl.ctx); if (g && R() < 0.75 && addGate(q, segLen(q) / 2, g)) pl.gates.push(g); }
       else if (others.length && L > 60 && R() < 0.5) { const q = others[Math.floor(R() * others.length)], g = this._bGate(R, cul2, cls, pl.frontSt, 'car', pl.ctx); if (g && addGate(q, segLen(q) / 2, g)) pl.gates.push(g); }
     });
 
