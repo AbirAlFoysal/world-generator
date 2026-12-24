@@ -8,7 +8,7 @@ export function drawRoads(ctx, world, z, X0, Y0, TW, res) {
   if (z < 3) return;
   const mpp = TW / res, k = res / 256, M = 300 * mpp;
   const roads = world.roadsInRect(X0 - M, Y0 - M, X0 + TW + M, Y0 + TW + M);
-  const width = st => Math.max(st.w / mpp, st.px * k * (z < 6 ? 0.7 : 1));
+  const width = st => Math.max((z >= 14.5 ? 0 : st.w) / mpp, st.px * k * (z < 6 ? 0.7 : 1));
   const sx = x => (x - X0) / mpp, sy = y => (y - Y0) / mpp;
   const inView = (ax, ay, bx, by, m) => Math.max(ax, bx) > X0 - m && Math.min(ax, bx) < X0 + TW + m && Math.max(ay, by) > Y0 - m && Math.min(ay, by) < Y0 + TW + m;
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
@@ -80,6 +80,7 @@ export function drawRoads(ctx, world, z, X0, Y0, TW, res) {
     ctx.lineCap = 'round';
   }
   for (let cls = 2; cls >= 0; cls--) { const st = S.road[cls]; ctx.strokeStyle = st.fill; ctx.lineWidth = width(st); ctx.stroke(norm[cls]); }
+  if (z >= 14.5) trueRoads(ctx, world, roads.filter(r => r.cls <= 2), z, X0, Y0, TW, mpp);
   if (portals.length) {
     const pp = new Path2D();
     for (const [x, y, dx, dy, cls] of portals) {
@@ -91,8 +92,29 @@ export function drawRoads(ctx, world, z, X0, Y0, TW, res) {
 }
 
 
+// close up every road has its true width, with its divider, shoulders and lane lines
+function trueRoads(ctx, world, roads, z, X0, Y0, TW, mpp) {
+  const M = 60, sx = x => (x - X0) / mpp, sy = y => (y - Y0) / mpp;
+  const L = roads.map(r => {
+    const P = r.trim, T = r.trimTun, n = P.length / 2, sec = world.roadSection(r), N = [];
+    for (let k = 0; k < n; k++) { const a = Math.max(0, k - 1), b = Math.min(n - 1, k + 1), dx = P[b * 2] - P[a * 2], dy = P[b * 2 + 1] - P[a * 2 + 1], l = Math.hypot(dx, dy) || 1; N.push([-dy / l, dx / l]); }
+    // the road's line moved d metres to its side, where it is in view and above ground
+    const line = d => { const p = new Path2D(); let on = false; for (let k = 0; k + 1 < n; k++) { const ax = P[k * 2], ay = P[k * 2 + 1], bx = P[k * 2 + 2], by = P[k * 2 + 3]; if (T[k] || T[k + 1] || Math.max(ax, bx) < X0 - M || Math.min(ax, bx) > X0 + TW + M || Math.max(ay, by) < Y0 - M || Math.min(ay, by) > Y0 + TW + M) { on = false; continue; } if (!on) p.moveTo(sx(ax + N[k][0] * d), sy(ay + N[k][1] * d)); p.lineTo(sx(bx + N[k + 1][0] * d), sy(by + N[k + 1][1] * d)); on = true; } return p; };
+    return { r, sec, line, mid: line(0) };
+  }).sort((a, b) => b.r.cls - a.r.cls);
+  ctx.save(); ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
+  for (const { r, sec, mid } of L) { ctx.strokeStyle = S.road[r.cls].case; ctx.lineWidth = sec.hw * 2 / mpp + 2; ctx.stroke(mid); }
+  for (const { r, sec, mid } of L) { ctx.strokeStyle = S.road[r.cls].fill; ctx.lineWidth = sec.hw * 2 / mpp; ctx.stroke(mid); if (sec.med) { ctx.strokeStyle = sec.kind === 'barrier' ? '#d5d1c8' : '#bfe0b2'; ctx.lineWidth = sec.med / mpp; ctx.stroke(mid); } }
+  if (z >= 15.5) for (const { sec, line } of L) {
+    const paint = (d, dash, col = 'rgba(120,112,98,0.75)') => { ctx.setLineDash(dash ? [5 / mpp, 8 / mpp] : []); ctx.strokeStyle = col; ctx.lineWidth = Math.max(0.6, 0.18 / mpp); ctx.stroke(line(d)); };
+    const [a, b] = sec.n, w = (a + b) * sec.lane / 2, amber = sec.yellow ? '#c98a12' : undefined;
+    if (sec.med) for (const sd of [-1, 1]) { const x = sec.hw - sec.sh - a * sec.lane; paint(sd * x, false, amber); paint(sd * (x + a * sec.lane), false); for (let k = 1; k < a; k++) paint(sd * (x + k * sec.lane), true); }
+    else { if (sec.sh > 0.3) { paint(-w, false); paint(w, false); } for (let k = 1; k < a + b; k++) paint(-w + k * sec.lane, a === b || k !== b, k === b ? amber : undefined); }
+  }
+  ctx.restore();
+}
+
 // ------------------------------------------------------------ level crossings: the track across the road, signal posts and barriers
-const XHW = [0, 0, 6.5, 3, 1.2];        // road half widths as this map draws them (m)
 export function drawLevelCrossings(ctx, world, z, X0, Y0, TW, res) {
   if (z < 12.5) return;
   const mpp = TW / res, k = res / 256, M = 60;
@@ -103,7 +125,7 @@ export function drawLevelCrossings(ctx, world, z, X0, Y0, TW, res) {
   ctx.save(); ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
   for (const X of xs) {
     const { ux, uy, rx, ry } = X, vx = -uy, vy = ux;
-    const hw = X.town ? Math.max(X.hw + 1, mpp * 0.9) : Math.max(XHW[X.road.cls], (X.road.cls === 2 ? 0.6 : 0.5) * k * mpp);
+    const hw = X.town ? Math.max(X.hw + 1, mpp * 0.9) : Math.max(world.roadHalf(X.road), (X.road.cls === 2 ? 0.6 : 0.5) * k * mpp);
     const cr = ux * ry - uy * rx, sin = Math.max(0.35, Math.abs(cr)), sgn = cr < 0 ? -sin : sin;   // sine of the crossing angle (signed)
     const cx = sx(X.x), cy = sy(X.y);
     if (z < 14) {   // a small red-and-white crossing sign beside the road

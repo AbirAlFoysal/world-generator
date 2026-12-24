@@ -64,7 +64,7 @@ export class CountrysideMixin {
           }
           if (!clear(x, y, 1500) || crowded(x, y, 4500)) continue;
           const n = 8 + Math.floor(r() * r() * 50);
-          add({ type: 'village', x, y, ang, n, road: rd.id, rw: [17, 11, 6.5][rd.cls], name: cityName(langAt(x, y), r), rad: n * 5 + 200 });
+          add({ type: 'village', x, y, ang, n, road: rd.id, rw: Math.max([17, 11, 6.5][rd.cls], this.roadHalf(rd) + 2.5), name: cityName(langAt(x, y), r), rad: n * 5 + 200 });
         }
         walked += L;
       }

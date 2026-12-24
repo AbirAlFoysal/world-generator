@@ -18,8 +18,6 @@ import { clamp } from '../util/math.js';
 const TAU = Math.PI * 2, MAX_BLOCK = 900, MAX_PLACE = 2200, MAX_STREET = 9000;
 const CHAIN = /^(fuelpump|evrapid|vacpoint|carwash|airpump|flagpole)$/;      // what a chain paints in its colours
 export const PROP_CELL = 512;                 // size of a cell of countryProps (m)
-// width of the pavement on each side of a street, from half the street's width (the narrowest lanes have none)
-export const paveWidth = half => half < 2.4 ? 0 : clamp(half * 0.32, 0.8, 3);
 const SOFT = /^(grass|rough|pad|padTop|gravel|yard|savanna|fair)$/;          // ground shapes things may stand on
 const PUBLIC = /^(park|plaza|parkmid|school|campus|health|civic|culture|transit|officefront|stadium|zoo|fair|botanic|cemetery|verge)$/;
 const inPoly = (K, x, y) => { let c = false; for (let i = 0, j = K.length - 1; i < K.length; j = i++) { const a = K[i], b = K[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
@@ -340,16 +338,16 @@ export class PropsMixin {
   }
 
   // ---------------------------------------------------------------- the streets of one city cell
-  // the kerb lines: runs along every block { a, b (world points), ux, uy, L, ox, oy (out over the street), kerb (m from the line out to the kerb), pave, half (carriageway), main, me, type }
+  // the kerb lines: runs along every block { a, b (world points), ux, uy, L, ox, oy (out over the street), kerb (m from the line out to the kerb), pave, half (carriageway), sec (cross-section), side (its strips on this side), first, main, me, type }
   kerbLines(c, cl) {
-    const net = cl.net, polys = [], q = [0, 0], blocks = this.blocks(c, cl);
+    const blocks = this.blocks(c, cl), net = cl.net, polys = [], q = [0, 0];      // the blocks first: they lay out cl.net
     if (net) for (const o of net.polys) polys.push({ K: o.K.map(v => [v[0] + c.x, v[1] + c.y, v[2]]), type: o.type });
     else for (const b of blocks) {
       const [u0, v0, u1, v1] = [b.B[0] - 2.5, b.B[1] - 2.5, b.B[2] + 2.5, b.B[3] + 2.5], K = [];
       [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].forEach((a, i, C) => { const e = C[(i + 1) % 4], n = c.warpA || c.ring ? Math.max(1, Math.ceil(Math.hypot(e[0] - a[0], e[1] - a[1]) / 25)) : 1; for (let k = 0; k < n; k++) { this.toWorld(c, a[0] + (e[0] - a[0]) * k / n, a[1] + (e[1] - a[1]) * k / n, q); K.push([q[0], q[1], { side: i, b }]); } });
       polys.push({ K, type: b.type });
     }
-    const M = [this.mainHalf(c, true, cl.i, cl.j), this.mainHalf(c, true, cl.i + 1, cl.j), this.mainHalf(c, false, cl.j, cl.i), this.mainHalf(c, false, cl.j + 1, cl.i)];
+    const M = this.cellMains(c, cl);
     for (const o of polys) { const x = o.K.map(v => v[0]), y = o.K.map(v => v[1]); o.box = [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)]; }
     const out = [];
     polys.forEach(({ K, type }, me) => {
@@ -358,13 +356,21 @@ export class PropsMixin {
       for (let i = 0; i < n; i++) {
         const a = K[i], e = K[(i + 1) % n], L = Math.hypot(e[0] - a[0], e[1] - a[1]); if (L < 0.5) continue;
         const ux = (e[0] - a[0]) / L, uy = (e[1] - a[1]) / L, ox = uy * sg, oy = -ux * sg, mx = (a[0] + e[0]) / 2, my = (a[1] + e[1]) / 2;
-        this.toLocal(c, mx, my, q); const d = [q[0] - cl.x0 - M[0], cl.x1 - q[0] - M[1], q[1] - cl.y0 - M[2], cl.y1 - q[1] - M[3]], k = d.indexOf(Math.min(...d)), main = d[k] < 5;
-        let half, pave, kerb;
-        if (net) { const w = main ? M[k] : (a[2] || {}).w || 0; pave = kerb = paveWidth(w); half = w - pave; }
-        else { const { side, b } = a[2]; pave = 2.5; kerb = 0; half = main ? M[k] + 4 : this.sideHalf(c, side % 2 === 1, b.L[[1, 2, 3, 0][side]]) - 2.5; }
+        // its cross-section, its half of the street (A or B), and whether this is the side that draws the middle line
+        let sec, kerb, main, isA, first;
+        if (net) {
+          const t = a[2]; if (!t || !t.sec) continue;
+          sec = t.sec; main = !!t.main; kerb = sec.pave;
+          isA = main || (t.mid ? ox * (mx - c.x - t.mid[0]) + oy * (my - c.y - t.mid[1]) > 0 : t.ref[0] * oy - t.ref[1] * ox > 0); first = main ? t.id === -10 || t.id === -13 : isA;
+        } else {
+          const { side, b } = a[2], at = b.L[[1, 2, 3, 0][side]], e = [cl.y0 + this.gridHalf(c, false, cl.j, cl.i), cl.x1 - this.gridHalf(c, true, cl.i + 1, cl.j), cl.y1 - this.gridHalf(c, false, cl.j + 1, cl.i), cl.x0 + this.gridHalf(c, true, cl.i, cl.j)][side];
+          main = Math.abs(at - e) < 0.01; kerb = 0; sec = main ? M[[2, 1, 3, 0][side]] : this.sideSection(c, side % 2 === 1, at, cl);
+          isA = main || side === 1 || side === 2; first = main ? side === 0 || side === 3 : isA;
+        }
+        const half = sec.car, pave = net ? sec.pave : 2.5;
         const tx = mx + ox * (kerb + 2), ty = my + oy * (kerb + 2);
-        if (half < 1 || polys.some((o, z) => z !== me && tx > o.box[0] && tx < o.box[2] && ty > o.box[1] && ty < o.box[3] && inPoly(o.K, tx, ty))) continue;      // no street on this side
-        out.push({ a, b: e, ux, uy, L, ox, oy, kerb, pave, half, main, me, type });
+        if (polys.some((o, z) => z !== me && tx > o.box[0] && tx < o.box[2] && ty > o.box[1] && ty < o.box[3] && inPoly(o.K, tx, ty))) continue;      // no street on this side
+        out.push({ a, b: e, ux, uy, L, ox, oy, kerb, pave, half, sec, side: isA ? sec.A : sec.B, first, main, me, type });
       }
     });
     return { lines: out, polys };
@@ -374,7 +380,7 @@ export class PropsMixin {
     const C = this._propS || (this._propS = new WeakMap()); if (C.has(cl)) return C.get(cl);
     const pave = [], road = [], verge = [], res = { pave, road, verge }, blocks = this.blocks(c, cl); C.set(cl, res);
     if (!blocks.length) return res;
-    const { lines, polys } = this.kerbLines(c, cl), R = rng(hash3(cl.i * 7919 + 13, cl.j, c.ns + 0x9a2)), taste = this.propTaste(c.x, c.y, c.country, c.ns), q = [0, 0], S = this.S;
+    const { polys } = this.kerbLines(c, cl), R = rng(hash3(cl.i * 7919 + 13, cl.j, c.ns + 0x9a2)), taste = this.propTaste(c.x, c.y, c.country, c.ns), q = [0, 0], S = this.S;
     const f = { ox: c.x, oy: c.y, cx: 0, cy: 0, ux: 1, uy: 0 }, rail = cl.nearRail;
     // one look per 32 m square tells that most of them are far from any river or track
     const far = (f, m) => { const M = new Map(); return (x, y, r) => { const i = Math.floor(x / 32), j = Math.floor(y / 32), k = i * 1000003 + j; let d = M.get(k); if (d === undefined) M.set(k, d = f((i + 0.5) * 32, (j + 0.5) * 32)); return d > 48 + r || f(x, y) >= m + r; }; };
@@ -389,13 +395,7 @@ export class PropsMixin {
       for (const s of this.boundaries(c, b).segs) if (s.street) for (const g of s.gates) { const L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]) || 1, e = (g.s0 + g.s1) / 2 / L; add(s.a[0] + (s.b[0] - s.a[0]) * e, s.a[1] + (s.b[1] - s.a[1]) * e, s.side, g.g && g.g.kind === 'car' ? 2.4 : 0.8); }
     }
     const clear = (x, y, r, foot) => !(mouths.get(Math.floor(x / 24) * 1000003 + Math.floor(y / 24)) || []).some(m => (foot || m[4] > 1) && segDist(x, y, m[0], m[1], m[2], m[3]) < m[4] + r);
-    // a curved kerb comes in short pieces: those that bend gently make one run, so that rows carry on round the curve and only real corners are kept free
-    const runs = [];
-    for (const l of lines) {
-      const g = runs[runs.length - 1], z = g && g.parts[g.parts.length - 1];
-      if (z && z.me === l.me && Math.hypot(z.b[0] - l.a[0], z.b[1] - l.a[1]) < 0.1 && z.ux * l.ux + z.uy * l.uy > 0.9 && z.main === l.main && Math.abs(z.pave - l.pave) < 0.3 && Math.abs(z.half - l.half) < 1.5) { g.parts.push(l); g.from.push(g.L); g.L += l.L; g.half = Math.min(g.half, l.half); g.pave = Math.min(g.pave, l.pave); }
-      else runs.push({ ...l, parts: [l], from: [0] });
-    }
+    const { runs } = this.streetRuns(c, cl);
     const part = (g, s) => { let k = g.parts.length - 1; while (k > 0 && g.from[k] > s) k--; return k; };
     const at = (g, s, d) => { const k = part(g, s), l = g.parts[k], t = s - g.from[k]; return [l.a[0] + l.ux * t + l.ox * (l.kerb - d) - c.x, l.a[1] + l.uy * t + l.oy * (l.kerb - d) - c.y, l]; };      // s along the kerb, d in from it
     const stand = (to, it, l, s, d, face, r) => {      // face: 1 looks at the street, 0 at the houses, 2 along the street
@@ -423,7 +423,12 @@ export class PropsMixin {
         const it = PROPS[(pick(rng(hash3(Math.round(l.ox * 9), Math.round(l.oy * 9), hs & 3)), treesOf, k => k[1] * taste.like(k[0], 2)) || ['treegrate'])[0]], gap = 8 + 5 * hh(6);
         for (let s = end; s < l.L - end; s += gap) stand(pave, it, l, s, Math.min(0.85, l.pave / 2), 2, 0.7);
       }
-      const parks = l.half >= (l.ox + l.oy * 0.01 > 0 ? 3.2 : 4.9) && !(l.main && hh(24) < 0.55), charge = parks && l.pave > 1.2 && kind !== 'green' && hh(18) < 0.05;      // may cars stand at this kerb, and do they charge there
+      const parks = l.side.some(b => b.t === 'park'), charge = parks && l.pave > 1.2 && kind !== 'green' && hh(18) < 0.05;      // may cars stand at this kerb, and do they charge there
+      // a planted divider: trees down the middle, set by one side for both
+      if (l.sec.centre === 'median' && l.first && l.sec.med >= 2 && l.L > 40) {
+        const it = PROPS[(pick(rng(hash3(Math.round(l.ox * 9), Math.round(l.oy * 9), 7)), treesOf, k => /treegrate|treeguard/.test(k[0]) ? 0 : k[1] * taste.like(k[0], 2)) || ['treeround'])[0]];
+        if (hh(22) < 0.4 + leafy * 0.6) for (let s = 16; s < l.L - 14; s += 14) stand(pave, it, l, s, -l.half, 2, 0.6);
+      }
       // everything else a pavement has
       if (l.pave >= 0.8) for (let s = end + R() * 5; s < l.L - end; s += (kind === 'bazaar' ? 4 : kind === 'centre' ? 5.5 : 9) * (0.6 + R())) {
         const k = pick(R, STREET[kind], w => !parks && /^(parkmeter|ticketmachine|parkingsign)$/.test(w[0]) ? 0 : w[1] * clamp(taste.like(w[0], 2.2), 0.2, 4)), it = k && PROPS[k[0]]; if (!it) continue;
@@ -433,8 +438,8 @@ export class PropsMixin {
       // parked cars: both sides of a wide street, one side of a narrow one
       if (parks) {
         const p1 = carful * (kind === 'works' ? 0.7 : kind === 'green' ? 0.6 : 1), dir = hh(2) < 0.5 ? 0 : 1;
-        for (let s = end + 3; s < l.L - end - 2; s += 5.6 + R() * 0.5) {
-          if (R() > p1) continue;
+        for (let bay = 1; bay * 6 + 6 < l.L - end; bay++) {      // one car to a bay (bays of 6 m, drawn by the 3D view and the map)
+          if (R() > p1) continue; const s = bay * 6 + 3 + (R() - 0.5) * 0.5;
           const it = PROPS[pick(R, KERB_CARS, k => k[1] * taste.like(k[0], 1.8))[0]], P = at(l, s, -((it.rx < 1.2 ? it.rx : it.rz) + 0.12));      // motorbikes stand nose to the kerb
           if (!clear(P[0] + c.x, P[1] + c.y, it.rx, false)) continue;
           const n = bed.out.length, a = Math.atan2(P[2].uy, P[2].ux) + (dir ? Math.PI : 0) + (it.rx < 1.2 ? Math.PI / 2 : 0);
@@ -491,7 +496,7 @@ export class PropsMixin {
   // nothing on roads, rails, rivers or in the sea: a test for points in a world rectangle
   _propDry(x0, y0, x1, y1, m) {
     const S = [], add = (P, w) => { if (P) for (let k = 0; k + 3 < P.length; k += 2) if (Math.max(P[k], P[k + 2]) > x0 - 40 && Math.min(P[k], P[k + 2]) < x1 + 40 && Math.max(P[k + 1], P[k + 3]) > y0 - 40 && Math.min(P[k + 1], P[k + 3]) < y1 + 40) S.push([P[k], P[k + 1], P[k + 2], P[k + 3], w]); };
-    for (const r of this.roadsInRect(x0 - 40, y0 - 40, x1 + 40, y1 + 40)) add(r.trim || r.pts, [18, 11.5, 7, 3.5, 1.6][r.cls] || 3);
+    for (const r of this.roadsInRect(x0 - 40, y0 - 40, x1 + 40, y1 + 40)) add(r.trim || r.pts, this.roadHalf(r) + 1);
     for (const r of this.railsInRect(x0 - 40, y0 - 40, x1 + 40, y1 + 40)) add(r.p, 6);
     return (x, y, r, lo = 0.0002) => !S.some(s => segDist(x, y, s[0], s[1], s[2], s[3]) < s[4] + r + m) && this.riverDist(x, y) > 5 + r && this.elev(x, y, 13) > lo;
   }
@@ -581,7 +586,7 @@ export class PropsMixin {
     const roads = this.roadsInRect(X0 - 30, Y0 - 30, X0 + S + 30, Y0 + S + 30);
     for (const rd of roads) {
       const P = rd.trim || rd.pts, T = rd.trimTun; if (!P || rd.cls < 1 || rd.cls > 3) continue;
-      const hr = hash3(Math.round(rd.pts[0]), Math.round(rd.pts[1]), this.S + 0x9ac), hw = [0, 10.5, 6, 3.5][rd.cls];
+      const hr = hash3(Math.round(rd.pts[0]), Math.round(rd.pts[1]), this.S + 0x9ac), hw = this.roadHalf(rd);
       for (let k = 0, s = 0; k + 3 < P.length; k += 2) {
         const dx = P[k + 2] - P[k], dy = P[k + 3] - P[k + 1], l = Math.hypot(dx, dy), s0 = s; s += l; if (l < 0.01 || (T && T[k / 2])) continue;
         if (Math.max(P[k], P[k + 2]) < X0 || Math.min(P[k], P[k + 2]) > X0 + S || Math.max(P[k + 1], P[k + 3]) < Y0 || Math.min(P[k + 1], P[k + 3]) > Y0 + S) continue;
@@ -630,7 +635,7 @@ export class PropsMixin {
     // beside the roads, walked from their own start so that rows run on from cell to cell
     for (const rd of this.roadsInRect(X0 - 30, Y0 - 30, X1 + 30, Y1 + 30)) {
       const P = rd.trim || rd.pts, T = rd.trimTun; if (!P || rd.cls > 2) continue;
-      const hr = hash3(Math.round(rd.pts[0]), Math.round(rd.pts[1]), this.S + 0x9a9), poles = rd.cls > 0 && (hr & 7) < 3, side = hr & 8 ? 1 : -1, hw = [17, 10.5, 6][rd.cls];
+      const hr = hash3(Math.round(rd.pts[0]), Math.round(rd.pts[1]), this.S + 0x9a9), poles = rd.cls > 0 && (hr & 7) < 3, side = hr & 8 ? 1 : -1, hw = this.roadHalf(rd);
       for (let k = 0, s = 0; k + 3 < P.length; k += 2) {
         const ax = P[k], ay = P[k + 1], dx = P[k + 2] - ax, dy = P[k + 3] - ay, l = Math.hypot(dx, dy), s0 = s; s += l;
         if (l < 0.01 || (T && T[k / 2] && T[k / 2 + 1]) || Math.max(ax, ax + dx) < X0 - 30 || Math.min(ax, ax + dx) > X1 + 30 || Math.max(ay, ay + dy) < Y0 - 30 || Math.min(ay, ay + dy) > Y1 + 30) continue;

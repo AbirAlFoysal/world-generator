@@ -2,9 +2,7 @@
 // parks and cemeteries, pavements in settlements, and dirt footpaths across the country between places that lie near each other.
 
 import { CS, SW, clamp, hex } from './config.js';
-import { paveWidth } from '../world/index.js';
 import { litPlace } from './lamps.js';
-import { roadHalf } from './palette.js';
 
 const PAVE = hex('#c3beb4'), KERB = hex('#8f8c86'), FLAG = hex('#cbc3b3'), GRAVEL = hex('#cdbf9f'), DRIVE = hex('#a9a6a0'), DIRT = hex('#b0946a');
 const TAU = Math.PI * 2;
@@ -14,14 +12,6 @@ const inside = (K, x, y) => { let c = false; for (let i = 0, j = K.length - 1; i
 export function createPaths(t) {
   const { world, occMark, lamps, landmarks } = t, { pad, patch, patchPoly, paintBay, isBay } = landmarks;
 
-  // half the width of the street in front of edge a of a block outline (a point of it in world coordinates given)
-  function halfAt(c, cl, a, x, y, q) {
-    if (a[2] && a[2].w > 0) return a[2].w;
-    world.toLocal(c, x, y, q);
-    const D = [[q[0] - cl.x0, true, cl.i, cl.j], [cl.x1 - q[0], true, cl.i + 1, cl.j], [q[1] - cl.y0, false, cl.j, cl.i], [cl.y1 - q[1], false, cl.j + 1, cl.i]].map(([d, v, l, k]) => [d, world.mainHalf(c, v, l, k)]);
-    D.sort((p, r) => (p[0] - p[1]) - (r[0] - r[1]));
-    return D[0][0] - D[0][1] < 3 ? D[0][1] : 0;
-  }
   // raised pavements round every block of an irregular street cell (grid blocks have theirs on their own base)
   function pavements(out, X0, Y0, c, cl, sg) {
     const net = cl.net; if (!net) return;
@@ -32,7 +22,7 @@ export function createPaths(t) {
       for (let i = 0; i < n; i++) {
         const a = K[i], b = K[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
         N.push([(b[1] - a[1]) / l * sg2, -(b[0] - a[0]) / l * sg2]);
-        W.push(l < 0.05 ? -1 : paveWidth(halfAt(c, cl, a, (a[0] + b[0]) / 2 + c.x, (a[1] + b[1]) / 2 + c.y, q)));
+        W.push(l < 0.05 ? -1 : a[2] && a[2].sec ? a[2].sec.pave : 0);
       }
       for (let i = 0; i < n; i++) if (W[i] < 0) W[i] = W[(i + n - 1) % n];
       const corner = i => {      // the outline moved out by the pavement width, mitred at the corners
@@ -157,7 +147,7 @@ export function createPaths(t) {
     const { X0, Y0, out } = c, lit = lamps.litAt(X0, Y0, marks);
     for (const r of world.roadsInRect(X0 - 50, Y0 - 50, X0 + CS + 50, Y0 + CS + 50)) {
       if (r.cls !== 1 && r.cls !== 2) continue;
-      const P = r.trim || r.pts, T = r.trimTun, o = roadHalf(r) + 2.7; if (!P) continue;
+      const P = r.trim || r.pts, T = r.trimTun, o = world.roadHalf(r) + 2.7; if (!P) continue;
       for (let k = 0; k + 3 < P.length; k += 2) {
         const ax = P[k], ay = P[k + 1], dx = P[k + 2] - ax, dy = P[k + 3] - ay, l = Math.hypot(dx, dy);
         if (l < 0.01 || (T && T[k / 2] && T[k / 2 + 1]) || Math.max(ax, ax + dx) < X0 - 10 || Math.min(ax, ax + dx) > X0 + CS + 10 || Math.max(ay, ay + dy) < Y0 - 10 || Math.min(ay, ay + dy) > Y0 + CS + 10) continue;

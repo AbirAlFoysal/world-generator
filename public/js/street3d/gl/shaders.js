@@ -249,10 +249,44 @@ if (kind > 0.5 && kind < 1.5) {
     }
   }
 }
-if (kind > 2.5 && kind < 3.5) {   // road markings: dashed centre line, solid edge lines
-  float hw = vM.w, a = abs(vUV.y);
-  if (hw > 2.5 && a < 0.12 && fract(vUV.x / 12.0) < 0.5) c = vec3(0.95);
-  if (hw > 2.5 && abs(a - (hw - 0.45)) < 0.1) c = vec3(0.92);
+if (kind > 2.5 && kind < 3.5) {   // country roads: lanes, dividers and shoulders from the cross-section packed into the vertices
+  float hw = vM.w / 10.0, lw = vM.x / 50.0, bits = floor(vM.y + 0.5), yel = step(63.5, bits), nn = mod(bits, 64.0), nb = floor(nn / 8.0), na = nn - nb * 8.0;
+  float med = vC.r * 12.75, sh = vC.g * 5.1, cls = vC.b * 2.55, a = abs(vUV.y), s = vUV.x, e = 0.075 + dist * 0.0006, fade = clamp(1.3 - dist / 500.0, 0.0, 1.0);
+  c = cls < 0.5 ? vec3(0.290, 0.302, 0.322) : cls < 1.5 ? vec3(0.329, 0.341, 0.361) : vec3(0.369, 0.380, 0.400);
+  vec3 white = vec3(0.93), mid = mix(white, vec3(0.93, 0.74, 0.22), yel);
+  float m = 0.0; vec3 mc = white;
+  if (med > 0.05) {
+    float x0 = hw - sh - na * lw, d = a - x0, k = floor(d / lw + 0.5);
+    if (a < med * 0.5) c = med > 1.9 ? vec3(0.47, 0.64, 0.35) * (0.97 + 0.06 * hash(floor(vUV * 0.7))) : vec3(0.70, 0.69, 0.66);
+    else if (d > na * lw + 0.1) c *= 1.1;
+    if (abs(d) < e) { m = 1.0; mc = mid; }
+    else if (abs(d - na * lw) < e) m = 1.0;
+    else if (k > 0.5 && k < na - 0.5 && abs(d - k * lw) < e && fract(s / 15.0) < 0.36) m = 1.0;
+  } else {
+    float half0 = (na + nb) * lw * 0.5, y = vUV.y + half0, k = floor(y / lw + 0.5), d = abs(y - k * lw);
+    if (a > half0 + 0.1) c *= 1.1;
+    if (abs(a - half0) < e && sh > 0.3) m = 1.0;
+    else if (k > 0.5 && k < na + nb - 0.5) {
+      if (abs(k - nb) < 0.5) { mc = mid; if (na != nb ? abs(d - 0.13) < e * 0.8 : d < e && fract(s / 12.0) < 0.4) m = 1.0; }
+      else if (d < e && fract(s / 12.0) < 0.4) m = 1.0;
+    }
+  }
+  c = mix(c, mc, m * fade);
+}
+if (kind > 5.5 && kind < 6.5) {   // strips of town streets: uv = (metres along, metres in from the kerb side of the strip)
+  float w = vM.x / 20.0, n = vM.y, yel = step(15.5, vM.w), t = vM.w - 16.0 * yel, s = vUV.x, y = vUV.y, e = 0.06 + dist * 0.0006, fade = clamp(1.25 - dist / 320.0, 0.0, 1.0), m = 0.0;
+  vec3 white = vec3(0.92), mc = white, mid = mix(white, vec3(0.93, 0.74, 0.22), yel);
+  if (t < 0.5) { c *= 1.07; if (abs(y - w + 0.06) < e || abs(fract(s / 6.0 + 0.5) - 0.5) * 6.0 < e) m = 0.85; }                // parking bays
+  else if (t < 2.5) { if (abs(y - w + 0.07) < e || abs(y - 0.07) < e) m = 0.9; }                                              // cycle lane
+  else if (t < 3.5) { if (abs(y - w + 0.12) < e + 0.05) m = 0.95; }                                                            // bus lane
+  else if (t < 7.5) {
+    float lw = w / max(n, 1.0), k = floor(y / lw + 0.5);
+    if (k > 0.5 && k < n - 0.5 && abs(y - k * lw) < e && fract(s / 9.0) < 0.34) m = 1.0;
+    if (t > 4.5 && t < 5.5 && w - y < e * 2.0 && fract(s / 6.0) < 0.5) { m = 1.0; mc = mid; }
+    if (t > 5.5 && t < 6.5 && abs(w - y - 0.14) < e * 0.8) { m = 1.0; mc = mid; }
+    if (t > 6.5 && abs(w - y - 0.25) < e) { m = 1.0; mc = mid; }
+  } else if (t < 8.5) { if (fract(y) < 0.5) m = 0.95; }                                                                        // zebra
+  c = mix(c, mc, m * fade);
 }
 if (kind > 3.5 && kind < 4.5) {   // rail track: alternating black and white bands along its length
   c = fract(vUV.x / 3.0) < 0.5 ? vec3(0.07) : vec3(0.93);

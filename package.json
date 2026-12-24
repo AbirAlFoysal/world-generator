@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node server.js 5000",
-    "test": "node --test --test-timeout=600000 test/props.test.mjs test/stadiums.test.mjs test/vehicles.test.mjs test/formations.test.mjs test/golden.test.mjs",
+    "test": "node --test --test-timeout=600000 test/props.test.mjs test/stadiums.test.mjs test/vehicles.test.mjs test/formations.test.mjs test/roads.test.mjs test/golden.test.mjs",
     "golden:update": "UPDATE_GOLDEN=1 node --test --test-timeout=600000 test/golden.test.mjs"
   }
 }

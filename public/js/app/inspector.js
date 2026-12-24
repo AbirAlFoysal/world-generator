@@ -1,6 +1,6 @@
 // Hover inspector: what is under the mouse, at every zoom (cards for cities, buildings, stations, ports, places...).
 
-import { SeedWorld } from '../world/index.js';
+import { SeedWorld, describeRoad, describeStreet } from '../world/index.js';
 import { canvas, mppAt, view } from './context.js';
 import { pointers } from './input.js';
 import { ch, cw, invalidate, world } from './map.js';
@@ -229,8 +229,8 @@ export function inspect(mx, my) {
       }
       const here = c2 <= 2 && (TT[seg] || TT[seg + 1]) ? 'In a tunnel through the hills' : world.riverDist(wx, wy) < 2 ? 'On a bridge over the river'
         : world.railBridgeAt(wx, wy, c2, 8) ? 'On a bridge over the railway' : world.crossingNear(wx, wy, 30) ? 'At a level crossing' : world.elev(wx, wy, 10) > 0.3 ? 'Mountain road' : 'At ground level';
-      const rows2 = c2 <= 2 ? [row('Here', here), row('Length', Math.round(bestRoad.len / 1000) + ' km'), row('Lanes', ['2 × 3', '2 × 1', '1 + 1'][c2]), row('Speed limit', ['120 km/h', '90 km/h', bestRoad.alt ? '60 km/h' : '70 km/h'][c2])]
-        : [row('Length', (bestRoad.len / 1000).toFixed(1) + ' km'), row('Surface', c2 === 3 ? 'gravel / dirt' : 'footpath, marked trail'), row('Suitable for', c2 === 3 ? '4×4, bikes, walkers' : 'walkers only')];
+      const rows2 = c2 <= 2 ? [row('Here', here), row('Length', Math.round(bestRoad.len / 1000) + ' km'), ...describeRoad(world.roadSection(bestRoad)).map(q => row(...q)), row('Speed limit', ['120 km/h', '90 km/h', bestRoad.alt ? '60 km/h' : '70 km/h'][c2])]
+        : [row('Length', (bestRoad.len / 1000).toFixed(1) + ' km'), ...describeRoad(world.roadSection(bestRoad)).map(q => row(...q)), row('Surface', c2 === 3 ? 'gravel / dirt' : 'footpath, marked trail'), row('Suitable for', c2 === 3 ? '4×4, bikes, walkers' : 'walkers only')];
       if (bestRoad.scenic) {
         const sc = bestRoad.scenic, col = { Easy: '#2f8f3f', Medium: '#2a6fd0', Hard: '#c0392b', Expert: '#222' }[sc.difficulty];
         rows2.splice(1, 1, row('Length', (sc.length / 1000).toFixed(1) + ' km (' + Math.round(sc.length / Math.hypot(bestRoad.a.x - bestRoad.b.x, bestRoad.a.y - bestRoad.b.y) * 100 - 100) + ' % longer than the main way)'));
@@ -292,12 +292,15 @@ export function inspect(mx, my) {
       const de = [l[1] - cl.y0, cl.x1 - l[0], cl.y1 - l[1], l[0] - cl.x0];
       const k = de.indexOf(Math.min(...de));
       state.pick = { k: 'street', c, cl, side: k };
-      const vertical = k === 1 || k === 3, half = world.mainHalf(c, vertical, k === 0 ? cl.j : k === 1 ? cl.i + 1 : k === 2 ? cl.j + 1 : cl.i, vertical ? cl.j : cl.i);
-      if (de[k] <= half + 1) {
-        return card(world.streetName(c, vertical, k === 0 ? cl.j : k === 1 ? cl.i + 1 : k === 2 ? cl.j + 1 : cl.i), half < 7 ? 'Street' : 'Main road (arterial)', [row('Width', `${Math.round(half * 2)} m, ${half >= 11 ? 4 : 2} lanes`), row('City', c.name)]);
-      }
+      const vertical = k === 1 || k === 3, line = k === 0 ? cl.j : k === 1 ? cl.i + 1 : k === 2 ? cl.j + 1 : cl.i, sec = world.mainSection(c, vertical, line, vertical ? cl.j : cl.i);
+      const built = q => cl.net ? q : { ...q, pave: 2.5 };      // blocks of the rectangular grid have one width of pavement
+      if (de[k] <= sec.half + 1) return card(world.streetName(c, vertical, line), sec.label, [...describeStreet(built(sec)).map(q => row(...q)), row('City', c.name)]);
+      // a side street: the nearest kerb says what it is
+      let near = null, nd = 14;
+      for (const r of world.streetRuns(c, cl).runs) if (!r.main) for (const p of r.parts) { const t = (wx - p.a[0]) * p.ux + (wy - p.a[1]) * p.uy, d = (wx - p.a[0]) * p.ox + (wy - p.a[1]) * p.oy; if (t > -3 && t < p.L + 3 && d > -3 && d < nd) { nd = d; near = r.sec; } }
+      if (near && !(cl.net && cl.net.polys.some(b => inRing(b.K, wx - c.x, wy - c.y)))) return card(near.label, c.name, [...describeStreet(built(near)).map(q => row(...q)), ...(cl.net ? [row('Street plan', MODE_NAME[cl.net.mode])] : [])]);
       if (cl.net) return cl.net.polys.some(b => inRing(b.K, wx - c.x, wy - c.y)) ? card('Yards and gardens', c.name, [row('Behind', 'the buildings of this block')]) : card(cl.net.mode === 'lanes' ? 'Lane' : 'Local street', c.name, [row('Street plan', MODE_NAME[cl.net.mode])]);
-      return card('Local street', c.name, [row('Width', '9–17 m, 2 lanes')]);
+      return card('Local street', c.name, []);
     }
   }
   if (c) { state.pick = { k: 'city', c }; return cityCard(c); }

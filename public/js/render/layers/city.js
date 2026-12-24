@@ -2,6 +2,7 @@
 // Every draw* function paints one map tile: (ctx, world, z, X0, Y0, TW, res) = canvas, world, zoom, tile origin (m), tile width (m), pixels.
 
 import { BIGK, BLD_LINE, FAC, S, SHAPE_COL, SHAPE_ORDER, USE_COL, USE_WALL, bldTone } from '../palette.js';
+import { drawStreetMarks } from './street-marks.js';
 import { ART, hash3 } from '../../world/index.js';
 import { drawStadium } from './stadium.js';
 
@@ -65,6 +66,8 @@ export function cityGround(ctx, world, z, X0, Y0, TW, res, info) {
         fillAll(cells.filter(cl => cl.kind === kind), kind === 'urban' ? S.urban : S.blocks[kind], cl => rect(c, cl.x0 + A, cl.y0 + A, cl.x1 - A, cl.y1 - A, segStep));
       continue;
     }
+    // the main road at the edge of town is whole: its outer half lies past the cell
+    const whole = (c, cl) => { const M = world.cellMains(c, cl), o = (i, j, k) => world.cell(c, cl.i + i, cl.j + j) ? 0 : M[k].half; return [cl.x0 - o(-1, 0, 0), cl.y0 - o(0, -1, 2), cl.x1 + o(1, 0, 1), cl.y1 + o(0, 1, 3)]; };
     const blocks = [];
     for (const cl of cells) for (const b of world.blocks(c, cl)) blocks.push(b);
     entry.blocks = blocks;
@@ -72,9 +75,10 @@ export function cityGround(ctx, world, z, X0, Y0, TW, res, info) {
     // riverside / railside cells: keep the main-road ring, open land inside
     const nets = cells.filter(cl => cl.net), grid = blocks.filter(b => !b.own);
     const openCells = cells.filter(cl => !cl.net && (cl.nearRiver || cl.nearRail));
-    fillAll(openCells, S.arterial, cl => rect(c, cl.x0, cl.y0, cl.x1, cl.y1, segStep));
+    fillAll(openCells, S.arterial, cl => rect(c, ...whole(c, cl), segStep));
     fillAll(openCells.filter(cl => cl.nearRiver), '#d6e9cc', cl => rect(c, cl.x0 + world.mainHalf(c, true, cl.i, cl.j), cl.y0 + world.mainHalf(c, false, cl.j, cl.i), cl.x1 - world.mainHalf(c, true, cl.i + 1, cl.j), cl.y1 - world.mainHalf(c, false, cl.j + 1, cl.i), segStep));
     fillAll(openCells.filter(cl => !cl.nearRiver), '#e4e1dc', cl => rect(c, cl.x0 + world.mainHalf(c, true, cl.i, cl.j), cl.y0 + world.mainHalf(c, false, cl.j, cl.i), cl.x1 - world.mainHalf(c, true, cl.i + 1, cl.j), cl.y1 - world.mainHalf(c, false, cl.j + 1, cl.i), segStep));
+    if (z >= 13) fillAll(cells.filter(cl => !cl.net && !cl.nearRiver && !cl.nearRail && [[-1, 0], [1, 0], [0, -1], [0, 1]].some(([i, j]) => !world.cell(c, cl.i + i, cl.j + j))), S.arterial, cl => rect(c, ...whole(c, cl), segStep));
     fillAll(grid, S.arterial, b => rect(c, b.pad[0], b.pad[1], b.pad[2], b.pad[3], segStep));
     fillAll(grid, S.street, b => rect(c, b.L[0], b.L[1], b.L[2], b.L[3], segStep));
     const byType = {};
@@ -85,7 +89,7 @@ export function cityGround(ctx, world, z, X0, Y0, TW, res, info) {
       const poly = K => { for (let k = 0; k < K.length; k++) { const X = (K[k][0] + c.x - X0) / mpp, Y = (K[k][1] + c.y - Y0) / mpp; if (k) ctx.lineTo(X, Y); else ctx.moveTo(X, Y); } ctx.closePath(); };
       const disc = (o, r) => { const X = (o.x + c.x - X0) / mpp, Y = (o.y + c.y - Y0) / mpp; ctx.moveTo(X + r / mpp, Y); ctx.arc(X, Y, r / mpp, 0, Math.PI * 2); };
       const dry = nets.filter(cl => !cl.net.shore), shore = nets.filter(cl => cl.net.shore);
-      fillAll(dry, S.arterial, cl => rect(c, cl.x0, cl.y0, cl.x1, cl.y1, segStep));
+      fillAll(dry, S.arterial, cl => rect(c, ...whole(c, cl), segStep));
       fillAll(dry.filter(cl => cl.net.inner), S.street, cl => poly(cl.net.inner));
       if (shore.length) {      // on the shore: only the streets round the blocks, none out on the water
         ctx.beginPath(); for (const cl of shore) { for (const b of cl.net.polys) poly(b.K); for (const K of cl.net.open) poly(K); }
@@ -145,6 +149,8 @@ export function cityTop(ctx, world, z, X0, Y0, TW, res, info, entries) {
     ctx.strokeStyle = '#ffffff'; ctx.lineWidth = bw; ctx.stroke(bridge);
   }
   if (z < 12) return;
+
+  if (z >= 15.5) for (const { c, cells } of entries) for (const cl of cells) drawStreetMarks(ctx, world, c, cl, X0, Y0, mpp, res);
 
   const lim = 60 / mpp + 40;
   const blds = [], doors = [];

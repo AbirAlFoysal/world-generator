@@ -28,5 +28,10 @@ go on do it,
 [done] 10. i have seen one thing that many items dont have logical formation like i saw a ev chargning station beside random road and between 2 buildings, such formation is unrealistic, i have seen any car refil stations, car showroom or ev stationsuch itemsand probs are needed identity
 want you to make the item formation more logical, update variants, make them logical 
 
-11. next is the roads,the roads you made are bearly enough to move one car. thats very wrong whole world doesnt have such. your next task is to research all sort of road lenghts, len, devider all over to world based on different  places.
+[done] 11. next is the roads,the roads you made are bearly enough to move one car. thats very wrong whole world doesnt have such. your next task is to research all sort of road lenghts, len, devider all over to world based on different  places.
 like highway, inside town, etc, the roads do need appropriate width and content and lane, fix them
+
+
+12. look at the images from it: /home/abir/Desktop/test./seedmap/images  the image are about a city which is not plane land, the thing is for this curved city the formation did not happen properly, but this sort of are is real, people curve such area make micro plane lands, plans the city differently that other places of earth
+you need to do research on how such city look like and take proper approach so that if any city forms in such too leaning area it need a different formation, it need a safe approach to keep buildings full over ground, stairways to get tomain gate etc, and also the roads in the are are different than others for sideway low and front back low  areas
+do a research how such city are made, if you think its getting too difficult to make it, you can make whole area ground holder for different parts and connect the city logically too,

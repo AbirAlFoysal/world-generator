@@ -3,8 +3,6 @@
 // they run through a settlement, near a town or over a level crossing. The open countryside stays dark.
 
 import { CS, hex } from './config.js';
-import { roadHalf } from './palette.js';
-import { paveWidth } from '../world/index.js';
 
 const STEEL = hex('#5b6168'), IRON = hex('#2f3a36'), HEAD = hex('#d9dcdf'), GLOW = hex('#fff3c4');
 const LIT = /^(village|fishing|resort|rest|toll|hotel|visitor|beach)$/, LIT_HL = /^(hamlet|commuter|market|border|truckstop|military|greenhouse|mining|river|agri)$/;
@@ -22,7 +20,7 @@ export function createLamps(t) {
   function lines(out, X0, Y0) {
     if (out.lineSegs) return out.lineSegs;
     const S = out.lineSegs = [], add = (P, w, id) => { if (P) for (let k = 0; k + 3 < P.length; k += 2) if (near(X0, Y0, P[k], P[k + 1], P[k + 2], P[k + 3], M)) S.push([P[k], P[k + 1], P[k + 2], P[k + 3], w, id]); };
-    for (const r of world.roadsInRect(X0 - 50, Y0 - 50, X0 + CS + 50, Y0 + CS + 50)) add(r.trim || r.pts, roadHalf(r), r);
+    for (const r of world.roadsInRect(X0 - 50, Y0 - 50, X0 + CS + 50, Y0 + CS + 50)) add(r.trim || r.pts, world.roadHalf(r), r);
     for (const r of world.railsInRect(X0 - 50, Y0 - 50, X0 + CS + 50, Y0 + CS + 50)) add(r.p, 3.5, r);
     return S;
   }
@@ -68,7 +66,7 @@ export function createLamps(t) {
     }
     const boxOf = K => { const b = [1e18, 1e18, -1e18, -1e18]; for (const q of K) { b[0] = Math.min(b[0], q[0]); b[1] = Math.min(b[1], q[1]); b[2] = Math.max(b[2], q[0]); b[3] = Math.max(b[3], q[1]); } return b; }, B = outlines.map(boxOf);
     const taken = (x, y, me) => outlines.some((K, k) => k !== me && x > B[k][0] && x < B[k][2] && y > B[k][1] && y < B[k][3] && inPoly(K, x, y));
-    const half = [world.mainHalf(c, true, cl.i, cl.j), world.mainHalf(c, true, cl.i + 1, cl.j), world.mainHalf(c, false, cl.j, cl.i), world.mainHalf(c, false, cl.j + 1, cl.i)];
+    const mains = world.cellMains(c, cl), half = mains.map(m => net ? m.half : m.car);
     const floor = floorOf(c, cl, sg, bases);
     outlines.forEach((K, me) => {
       let A = 0; const n = K.length, L = [];
@@ -82,7 +80,7 @@ export function createLamps(t) {
           world.toLocal(c, kx, ky, p);
           const main = Math.min(p[0] - cl.x0 - half[0], cl.x1 - p[0] - half[1], p[1] - cl.y0 - half[2], cl.y1 - p[1] - half[3]) < 4;
           // on the pavement by the kerb: outside the outline of an irregular block, inside that of a grid block
-          const w = net ? paveWidth(main ? Math.min(...[p[0] - cl.x0, cl.x1 - p[0], p[1] - cl.y0, cl.y1 - p[1]].map((d, q) => d - half[q] < 4 ? half[q] : 99)) : (net.polys[me].K[i][2] || {}).w || 0) : 0, io = net ? Math.max(0.1, w - 0.3) : -0.65;
+          const w = net ? ((net.polys[me].K[i][2] || {}).sec || { pave: 0 }).pave : 0, io = net ? Math.max(0.1, w - 0.3) : -0.65;
           const x = kx + ox * io, y = ky + oy * io, old = !main && net && net.mode === 'lanes';
           const ok = !taken(kx + ox * 2.5, ky + oy * 2.5, me) && !(cl.nearRiver && world.riverDist(kx + ox * 2, ky + oy * 2) < 1) && post(out, X0, Y0, x, y, floor(x, y), ox, oy, main ? 9 : old ? 4 : 6, old ? 'lantern' : 'arm');
           next += ok ? main ? 62 : old ? 60 : 78 : 5;      // no room here: try a little further on
@@ -113,7 +111,7 @@ export function createLamps(t) {
     const lit = litAt(X0, Y0, marks);
     for (const r of R) {
       if (r.cls > 2) continue;
-      const P = r.trim || r.pts, T = r.trimTun, wide = r.cls === 0, gap = wide ? 80 : 72, hw = roadHalf(r) + 1.1; if (!P) continue;
+      const P = r.trim || r.pts, T = r.trimTun, wide = r.cls === 0, gap = wide ? 80 : 72, hw = world.roadHalf(r) + 1.1; if (!P) continue;
       for (let k = 0, s = 0; k + 3 < P.length; k += 2) {
         const ax = P[k], ay = P[k + 1], dx = P[k + 2] - ax, dy = P[k + 3] - ay, l = Math.hypot(dx, dy), s0 = s; s += l;
         if (l < 0.01 || (T && T[k / 2] && T[k / 2 + 1]) || !near(X0, Y0, ax, ay, ax + dx, ay + dy, 15)) continue;

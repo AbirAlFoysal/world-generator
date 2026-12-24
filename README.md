@@ -67,6 +67,27 @@ A settlement's footprint comes from a realistic gross density: ≈ 1,500 people/
 
 **Building forms.** A neighbourhood (a wobbly patch of ≈ 380 m) is built in one form, and a few blocks break the pattern. Houses can be detached, semi-detached pairs, terraces, villas, bungalows, cottages or mixed with small blocks of flats. Flats can be apartment rows, courtyard (perimeter) blocks, slab estates, towers in a park, garden courts or shophouses. Offices (the `offices` block type, common downtown, in the financial and commercial districts and by the station) can be business parks, office blocks or towers on a plaza. Each country has a favourite form and each city drifts from it (`cityTaste` in `parts/city-blocks.js`), so cities look different from each other. The 2D map also gives each neighbourhood a few roof and facade colours of its own (`bldTone` in `render/palette.js`).
 
+### Roads and streets
+
+How wide a road is, how many lanes it has and what divides them follows real design standards. `catalog/roads.js` holds six of them (North American, Central European, British, Japanese, East Asian, South Asian), taken from FHWA/AASHTO, the German RAA, the UK's CD 127, Japan's Road Structure Ordinance, China's CJJ 37, India's IRC:86 and Bangladesh's LGED standard. Every country builds by one of them, so lane widths, dividers, parking lanes and the colour of centre lines change at the border.
+
+| Road | Lanes | Divider | Paved width |
+|---|---|---|---|
+| Motorway | 2 × 2 to 2 × 4, each 3.5–3.75 m | grass, hedge or barrier, 2–11 m | 23–42 m |
+| Dual carriageway | 2 × 2 | crash barrier, 1.5 m | 17–18 m |
+| Overtaking-lane road, two-lane highway | 2 + 1, 1 + 1 | painted lines | 8–13.5 m |
+| Country road | 1 + 1, each 2.75–3.25 m | dashed line | 6.5–8 m |
+| Unpaved road | none marked, two cars can pass | none | 5.5 m |
+| Avenue, boulevard | 2 × 2 or 2 × 3, some with bus lanes, cycle lanes or parking | raised and planted, 2.5–8 m | 18–34 m between the kerbs |
+| Main, high and collector streets | 1 + 1 or 2 × 2, parking at the kerb | dashed or double line | 10–18 m |
+| Residential street, industrial road | 1 + 1, parking on one or both sides | none or dashed | 7.5–13.5 m |
+| Old-town lane, one-way street, close | 1 + 1, or one lane and parking | none | 5.5–6.5 m |
+| Main road of an unplanned town | 1 + 1, some with parking on one side | dashed line | 6.5–9.5 m |
+
+No road for cars is narrower than 5.5 m (`MIN_CAR`), so two cars can always pass. Traffic keeps to the right everywhere.
+
+`parts/road-sections.js` gives every road its cross-section (`roadSection(road)`, `mainSection`, `sideSection`) and lays out the lines of a street cell (`streetRuns(city, cell)`). The map, the 3D view, parked cars, lamps, level crossings and information cards all ask there, so they always agree. `street3d/street-marks.js` paints the lanes, bays, zebras and arrows and builds the dividers; `render/layers/street-marks.js` draws the same on the map from zoom 15.5. `test/roads.test.mjs` checks every cross-section.
+
 ### Scenic roads
 
 `parts/scenic-roads.js` adds winding alternative roads for racing and exploring. They run between neighbouring towns 14–50 km apart, where the country is hilly, on the coast or empty. They sit on top of the finished network and never change an existing road. There are about 550 per world, numbered S1, S2 and so on.
