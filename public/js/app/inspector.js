@@ -56,7 +56,7 @@ function inPoly(P, x, y) {
 const COMPASS = ['east', 'north-east', 'north', 'north-west', 'west', 'south-west', 'south', 'south-east'];
 const compass = (dx, dy) => COMPASS[(Math.round(Math.atan2(-dy, dx) / (Math.PI / 4)) + 8) % 8];
 const FORM_NAME = { grid: 'grid street plan', planned: 'planned sectors', organic: 'unplanned, crooked streets', radial: 'ring roads and avenues', garden: 'garden-suburb plan', suburban: 'suburban closes round a grid centre' };
-const MODE_NAME = { lanes: 'grown without a plan', planned: 'laid-out estate', crescents: 'crescents and greens', boulevards: 'avenues meeting in stars', closes: 'cul-de-sacs' };
+const MODE_NAME = { terraces: 'terraces along the slope', lanes: 'grown without a plan', planned: 'laid-out estate', crescents: 'crescents and greens', boulevards: 'avenues meeting in stars', closes: 'cul-de-sacs' };
 const inRing = (P, x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
 const fmtArea = a => a >= 1e6 ? (a / 1e6).toFixed(a >= 1e7 ? 0 : 1) + ' km²' : a >= 1e4 ? (a / 1e4).toFixed(1) + ' ha' : Math.round(a).toLocaleString() + ' m²';
 const sizeClass = p => SeedWorld.tierOf(p).label;

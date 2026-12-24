@@ -64,7 +64,7 @@ export function mainStreet(std, rank, tier, g) {
 export const oldRoad = (std, g) => { const w = Math.max(3.25, STANDARDS[std].main); return g < 0.5 ? street('oldroad', 'Old main road', std, lanes(1, w), lanes(1, w), 'dash', 2)
   : street('oldparking', 'Old main road', std, [{ t: 'park', w: STANDARDS[std].park }, ...lanes(1, w)], lanes(1, w), 'dash', 2); };
 
-// a street between the main roads: role lane, wide, plot, cross, close, avenue or works; h = 0–1: its own taste
+// a street between the main roads: role lane, wide, plot, cross, close, avenue, works, contour or steps; h = 0–1: its own taste
 export function sideStreet(std, role, h) {
   const s = STANDARDS[std], l = Math.max(MIN_CAR / 2, s.side), park = { t: 'park', w: s.park }, L = lanes(1, l), P = [park, ...L];
   switch (role) {
@@ -75,6 +75,9 @@ export function sideStreet(std, role, h) {
     case 'close': return s.both ? street('residential', 'Residential street', std, P, P, 'none', 1.8) : h < 0.6 ? street('close', 'Residential road', std, L, L, 'none', 2) : street('street', 'Residential road', std, P, L, 'none', 2);
     case 'cross': case 'wide': return street('local2', 'Local street', std, [park, ...lanes(1, Math.max(3, l))], role === 'wide' && h < 0.5 ? lanes(1, Math.max(3, l)) : [park, ...lanes(1, Math.max(3, l))], 'dash', 2.2);
     case 'avenue': return street('avenue2', 'Tree-lined avenue', std, [park, ...lanes(2, 3)], [park, ...lanes(2, 3)], 'median', 3, 2.5);
+    // hillsides: the street along the slope, and the public stairs between two of them
+    case 'contour': return h < 0.5 ? street('contour', 'Hillside street', std, L, L, 'none', 1.5) : street('contour2', 'Hillside street', std, P, L, 'none', 1.6);
+    case 'steps': return Object.freeze({ ...street('steps', 'Stairway', std, [{ t: 'walk', w: h < 0.7 ? 1.5 : 2.2 }], [{ t: 'walk', w: h < 0.7 ? 1.5 : 2.2 }], 'none', 0), steps: true });
     case 'works': return street('works', 'Industrial road', std, [{ t: 'park', w: 3 }, ...lanes(1, 3.75)], [{ t: 'park', w: 3 }, ...lanes(1, 3.75)], 'dash', 2);
     default: return s.both || h < 0.35 ? street('residential', 'Residential street', std, P, P, 'none', 2) : street('street', 'Street', std, P, L, 'none', 2);
   }
@@ -110,6 +113,7 @@ export function describeRoad(s) {
     ...(s.key === 'track' ? [] : [['Divider', s.kind ? `${DIVIDER[s.kind]}, ${m(s.med)} wide` : s.n[0] === s.n[1] ? 'dashed centre line' : 'solid line beside the overtaking lane']])];
 }
 export function describeStreet(s) {
+  if (s.steps) return [['Width', m(s.car * 2)], ['For', 'walkers only, steps with a handrail']];
   const of = (H, t) => H.filter(b => b.t === t).length, a = of(s.A, 'lane'), b = of(s.B, 'lane'), l = s.A.find(q => q.t === 'lane'), parks = of(s.A, 'park') + of(s.B, 'park');
   const beside = [parks && `parking on ${parks === 2 ? 'both sides' : 'one side'}`, of(s.A, 'bike') && (of(s.A, 'verge') ? 'separate cycle tracks' : 'cycle lanes'), of(s.A, 'bus') && 'bus lanes'].filter(Boolean);
   return [['Width', `${m(s.car * 2)} between the kerbs, pavements of ${m(s.pave)}`], ['Lanes', b ? `${a + b}, each ${m(l.w)} wide` : `one, one-way, ${m(l.w)} wide`], ...(b ? [['Divider', s.centre === 'median' ? `raised strip, ${m(s.med)} wide` : LINE[s.centre]]] : []), ...(beside.length ? [['Beside the lanes', beside.join(', ')]] : [])];

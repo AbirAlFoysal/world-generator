@@ -10,7 +10,7 @@ const inside = (K, x, y) => { let c = false; for (let i = 0, j = K.length - 1; i
 
 // t = { world, meshH, occMark, lamps, landmarks }
 export function createPaths(t) {
-  const { world, occMark, lamps, landmarks } = t, { pad, patch, patchPoly, paintBay, isBay } = landmarks;
+  const { world, occMark, lamps, landmarks, hill } = t, { pad, patch, patchPoly, paintBay, isBay } = landmarks;
 
   // raised pavements round every block of an irregular street cell (grid blocks have theirs on their own base)
   function pavements(out, X0, Y0, c, cl, sg) {
@@ -37,7 +37,7 @@ export function createPaths(t) {
         for (let k = 1; k <= m; k++) {
           const q0 = at(a, b, k / m, 0.16), q1 = at(a2, b2, k / m, 0.16);
           F.quad(p0, q0, q1, p1, PAVE);
-          O.wall(p1[0], p1[2], q1[0], q1[2], Math.min(p1[1], q1[1]) - 0.2, Math.max(p1[1], q1[1]), KERB, 0, 0, 0, p0[0], p0[2]);
+          const f0 = [p1[0], p1[1] - 0.2, p1[2]], f1 = [q1[0], q1[1] - 0.2, q1[2]]; O.triC(f0, f1, q1, KERB, ...p0); O.triC(f0, q1, p1, KERB, ...p0);
           p0 = q0; p1 = q1;
         }
       }
@@ -109,14 +109,16 @@ export function createPaths(t) {
       const clear = a => !list.some((q, k) => k !== i && q[0] < a[2] && a[0] < q[2] && q[1] < a[3] && a[1] < q[3]);
       const R = (s0, s1, d0, d1) => { const e0 = lo ? edge + d0 : edge - d1, e1 = lo ? edge + d1 : edge - d0; return hor ? [s0, e0, s1, e1] : [e0, s0, e1, s1]; };      // s along the street, d in from it
       const door = (s, w, col) => { const q = hor ? W(s, edge) : W(edge, s), d = [[0, -1], [1, 0], [0, 1], [-1, 0]][fr]; onward(q[0], q[1], d[0] * p.ca - d[1] * p.sa, d[0] * p.sa + d[1] * p.ca, w, col); };
+      // steps up to the door where the floor lies above the garden; s = the door's place along the wall
+      const climb = s => { const n = [[0, -1], [1, 0], [0, 1], [-1, 0]][fr], q = hor ? W(s, wall) : W(wall, s), dx = n[0] * p.ca - n[1] * p.sa, dy = n[0] * p.sa + n[1] * p.ca, l = fr === 0 || fr === 1 ? s - a0 : a1 - s, z = a1 - a0 - l; if (base.floors && base.floors[i] !== undefined) hill.toDoor(out, X0, Y0, q[0], q[1], dx, dy, gap, l, z, base.floors[i], floor); };
       const G = (gates.get(i) || []).filter(g => g.side === fr); let foot = false;
       for (const g of G) {
         const s = hor ? g.u : g.v, w = g.car ? Math.max(2.4, g.w) : house ? 1.3 : 2.2, inside = s > a0 + w / 2 && s < a1 - w / 2, col = g.car ? DRIVE : FLAG;
         const run = R(s - w / 2, s + w / 2, 0, g.car && !inside ? gap + 4 : inside ? gap : gap - 0.3); if (!clear(run)) continue;
         lay(run, col); door(s, w, col);
-        if (!g.car || G.length === 1) { foot = true; if (!inside) { const e = clamp(mid, a0, a1), k = 1.2; const side = R(Math.min(s, e), Math.max(s, e) + 0.6, Math.max(0, gap - 0.3 - k), gap - 0.3); if (clear(side)) lay(side, FLAG); } }
+        if (!g.car || G.length === 1) { if (!foot) climb(inside ? s : clamp(mid, a0, a1)); foot = true; if (!inside) { const e = clamp(mid, a0, a1), k = 1.2; const side = R(Math.min(s, e), Math.max(s, e) + 0.6, Math.max(0, gap - 0.3 - k), gap - 0.3); if (clear(side)) lay(side, FLAG); } }
       }
-      if (!foot) { const w = house ? 1.3 : Math.min(3.2, (a1 - a0) * 0.4), a = R(mid - w / 2, mid + w / 2, 0, gap); if (clear(a)) { lay(a, FLAG); door(mid, w, FLAG); } }
+      if (!foot) { const w = house ? 1.3 : Math.min(3.2, (a1 - a0) * 0.4), a = R(mid - w / 2, mid + w / 2, 0, gap); if (clear(a)) { lay(a, FLAG); door(mid, w, FLAG); climb(mid); } }
     });
     return null;
   }

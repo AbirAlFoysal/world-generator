@@ -72,7 +72,7 @@ J.quarters = () => {
   return out;
 };
 J.modes = () => {
-  const w = w0(), out = {}, want = new Set(['lanes', 'planned', 'crescents', 'boulevards', 'closes', 'grid']);
+  const w = w0(), out = {}, want = new Set(['lanes', 'planned', 'crescents', 'boulevards', 'closes', 'grid', 'terraces']);
   for (const c of w.cities.filter(c => c.pop > 90000 && c.pop < 900000)) { if (!want.size) break; const n = Math.min(7, w.cellRange(c)); for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const cl = w.cell(c, i, j); if (!cl || cl.kind !== 'urban' || cl.dens < 0.12 || cl.nearRiver || cl.nearRail) continue; const m = w.streetMode(c, cl) || 'grid'; if (!want.has(m)) continue; want.delete(m); const p = w.toWorld(c, (i + 0.5) * c.S, (j + 0.5) * c.S, [0, 0]); out['mode_' + m] = [S.map(p[0], p[1], 1150, 400, 300), `${inCity(c)}, ${at(p[0], p[1])}`]; } }
   return out;
 };
