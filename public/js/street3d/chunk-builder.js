@@ -4,6 +4,7 @@
 import { CL, CS, EH, OCT, SW, USES, clamp, hash2, hex, mix } from './config.js';
 import { ARTERIAL, ASPHALT, BIO, BLOCK, DRYGRASS, HILL, KIND, MEADOW, MOUNT, OPENRIVER, RAILLAND, RIVER, ROAD, SAND, SEABED, SIDEWALK, URBAN, WATER } from './palette.js';
 import { MB } from './gl/mesh-builder.js';
+import { WALL_STONE, createHillside } from './hillside.js';
 import { createLamps } from './lamps.js';
 import { createLandmarks } from './landmarks.js';
 import { createPaths } from './paths.js';
@@ -760,6 +761,11 @@ export function createChunkBuilder(world, R2D) {
         if (s[2] > h) for (const k of k4) H[k] += s[2] - h;  // raising only adds: cells already covered stay covered
       }
     }
+    return finishBase(map, unmap, rect, streetH, U, V, H, plane, flat, bx === 0 && by === 0);
+  }
+  // the base with top heights H at the nodes of U x V, or, when flat, with one plane as its top
+  function finishBase(map, unmap, rect, streetH, U, V, H, plane = null, flat = false, even = false) {
+    const [u0, v0, u1, v1] = rect, p = [0, 0], W1 = U.length, cellOf = (L, t) => { let k = 0; while (k < L.length - 2 && t > L[k + 1]) k++; return k; };
     const q = [0, 0];
     const topUV = (u, v) => {
       const i = cellOf(U, u), j = cellOf(V, v), iA = j * W1 + i;
@@ -782,7 +788,7 @@ export function createChunkBuilder(world, R2D) {
       for (let t = 0; t <= 4; t++) { const u = ua + (ub - ua) * t / 4, v = va + (vb - va) * t / 4; map(u, v, p); low = Math.min(low, groundH(p[0], p[1]), streetH ? streetH(u, v) : 1e9); }
       edges.push([node(ua, va), node(ub, vb), low - 0.5]);
     }
-    return { rect, top, unmap, U, V, N, edges, level: flat && bx === 0 && by === 0, flat };
+    return { rect, top, unmap, U, V, N, edges, level: flat && even, flat };
   }
   // draw a base: side walls (obj mesh) and its top (flat mesh); colourAt(u, v) gives the colour of the top at a grid cell
   function drawBase(out, X0, Y0, base, colourAt, wallCol) {
@@ -795,7 +801,7 @@ export function createChunkBuilder(world, R2D) {
       O.triC([A[0] - X0, low, A[1] - Y0], G(B), G(A), wallCol, cx, cy, cz);
     }
     for (let j = 0; j + 1 < V.length; j++) for (let i = 0; i + 1 < U.length; i++) {
-      const col = colourAt((U[i] + U[i + 1]) / 2, (V[j] + V[j + 1]) / 2);
+      const col = base.steps && (U[i + 1] - U[i] < 0.05 || V[j + 1] - V[j] < 0.05) ? WALL_STONE : colourAt((U[i] + U[i + 1]) / 2, (V[j] + V[j + 1]) / 2);
       F.quad(G(N[j][i]), G(N[j][i + 1]), G(N[j + 1][i + 1]), G(N[j + 1][i]), col);
     }
     // walkable: the camera stands on the base
@@ -813,7 +819,8 @@ export function createChunkBuilder(world, R2D) {
         const A = L[j * (nu + 1) + i], B = L[j * (nu + 1) + i + 1], C = L[(j + 1) * (nu + 1) + i], D = L[(j + 1) * (nu + 1) + i + 1], k = [(1 - s) * (1 - t), s * (1 - t), (1 - s) * t, s * t];
         return sg.heightAt(A[0] * k[0] + B[0] * k[1] + C[0] * k[2] + D[0] * k[3], A[1] * k[0] + B[1] * k[1] + C[1] * k[2] + D[1] * k[3]);
       } : null;
-      const base = makeBase((u, v, o) => world.rigid(f, u, v, o), (x, y, o) => world.unrigid(f, x, y, o), r, streetH, { u: [b.B[0], b.B[2]], v: [b.B[1], b.B[3]] });
+      const map = (u, v, o) => world.rigid(f, u, v, o), unmap = (x, y, o) => world.unrigid(f, x, y, o);
+      const base = b.cell.net.mode === 'terraces' ? hill.terraces(c, b, map, unmap, r, streetH) : makeBase(map, unmap, r, streetH, { u: [b.B[0], b.B[2]], v: [b.B[1], b.B[3]] });
       base.covers = (x, y) => { world.unrigid(f, x, y, q); return q[0] > r[0] + 0.5 && q[0] < r[2] - 0.5 && q[1] > r[1] + 0.5 && q[1] < r[3] - 0.5; };
       return base;
     }
@@ -823,15 +830,18 @@ export function createChunkBuilder(world, R2D) {
   const KERB_COL = hex('#a9a59c'), PORTLAND = hex('#aaa9a6');
   // the floor of a building or tree standing on a base, and how deep its walls go (below the base top and the ground)
   const footing = (base, x, y, corners) => {
-    let low = 1e9;
-    for (const [cx, cy] of corners) low = Math.min(low, base.top(cx, cy), meshH(cx, cy, 8));
-    return { floor: base.top(x, y), bottom: low - 0.3 };
+    // the floor lies on the highest ground under the building, so no side of it is buried
+    let low = 1e9, high = base.top(x, y);
+    for (const [cx, cy] of corners) { low = Math.min(low, base.top(cx, cy), meshH(cx, cy, 8)); high = Math.max(high, base.top(cx + (x - cx) * 0.03, cy + (y - cy) * 0.03)); }
+    corners.forEach(([ax, ay], k) => { const [bx, by] = corners[(k + 1) % corners.length]; for (const t of [0.25, 0.5, 0.75]) low = Math.min(low, meshH(ax + (bx - ax) * t, ay + (by - ay) * t, 8)); });
+    return { floor: high, bottom: low - 0.3 };
   };
   function blockGeometry(out, X0, Y0, c, b, base, cl, sg) {
     const f = world.frame(c, b), [x0, y0, x1, y1] = b.B;
     const gc = hex((BLOCK[b.type] || (SW.FAC[b.type] && SW.FAC[b.type].ground) || BLOCK.res));
     const inner = b.type === 'park' || b.type === 'cemetery' || b.type === 'suburb' ? gc : mix(gc, [184, 180, 172], 0.2);
-    drawBase(out, X0, Y0, base, (u, v) => u > x0 && u < x1 && v > y0 && v < y1 ? inner : SIDEWALK, KERB_COL);
+    drawBase(out, X0, Y0, base, (u, v) => u > x0 && u < x1 && v > y0 && v < y1 ? inner : SIDEWALK, base.steps ? WALL_STONE : KERB_COL);
+    base.floors = [];
     const list = world.buildings(c, b), p = [0, 0];
     const nm = world.blockName ? world.blockName(c, b) : '';
     list.forEach((B, idx) => {
@@ -841,6 +851,7 @@ export function createChunkBuilder(world, R2D) {
       if (ha < 0.5 || hc < 0.5) return;
       // standing on the base: the floor at its centre, the walls reaching down into the slab
       const vx = -f.uy, vy = f.ux, ft = footing(base, p[0], p[1], [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, d]) => [p[0] + f.ux * ha * a + vx * hc * d, p[1] + f.uy * ha * a + vy * hc * d]));
+      base.floors[idx] = ft.floor;
       let fc = null;
       try { fc = world.facade(c, b, idx); } catch (e) { fc = null; }
       const wall = fc && fc.wall ? hex(fc.wall[1]) : hex('#d8d2c8'), roof = fc && fc.roof ? hex(fc.roof[1]) : hex('#77787c'), acc = fc && fc.accent ? hex(fc.accent[1]) : null;
@@ -848,6 +859,8 @@ export function createChunkBuilder(world, R2D) {
       let style = STYLE_OF[USES[B[5]]]; if (style === undefined) style = 1;
       if (B[9] && style <= 1) style = 3;                      // flats or offices over shops
       building(out, X0, Y0, p[0], p[1], f.ux, f.uy, ha, hc, ft.bottom, ft.floor + B[4], wall, roof, acc, label, ft.floor, { floors: B[6], style, front: B[7] === undefined ? -1 : B[7] });
+      // on a slope the storeys below the entrance show on the downhill side
+      if (base.steps) { const fh = clamp(B[4] / Math.max(1, B[6]), 2.7, 3.6), n = hill.lower(base, f, p, ha, hc, ft.floor, fh); if (n) building(out, X0, Y0, p[0], p[1], f.ux, f.uy, ha + 0.02, hc + 0.02, ft.bottom, ft.floor, wall, roof, null, label, ft.floor - n * fh, { floors: n, style: style === 3 ? 0 : style, front: 9, under: true }); }
     });
     landmarks.blockGrounds(out, X0, Y0, c, b, base);      // courts, pools, stands, car parks, stalls
     const onPath = paths.block(out, X0, Y0, c, b, base, cl, sg);
@@ -869,7 +882,7 @@ export function createChunkBuilder(world, R2D) {
     const P = [[A[0] - X0, ya0, A[1] - Y0, ua, ya0 - fa], [B[0] - X0, yb0, B[1] - Y0, ub, yb0 - fb], [B[0] - X0, yb1, B[1] - Y0, ub, yb1 - fb], [A[0] - X0, ya1, A[1] - Y0, ua, ya1 - fa]];
     for (const k of [0, 1, 2, 0, 2, 3]) { const q = P[k]; O.v(q[0], q[1], q[2], nx, 0, nz, col, m0, m1, KIND.FENCE, p, q[3], q[4]); }
   }
-  function drawBoundaries(out, X0, Y0, segs, pathOf, gAt, insideOf) {
+  function drawBoundaries(out, X0, Y0, segs, pathOf, gAt, insideOf, fine = 3) {
     const O = out.obj;
     for (const s of segs) {
       const st = s.st, L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]);
@@ -880,7 +893,7 @@ export function createChunkBuilder(world, R2D) {
       for (const g of [...s.gates].sort((a, b) => a.s0 - b.s0)) { if (g.s0 - from > 0.05) runs.push([from, g.s0]); from = g.s1; }
       if (L - from > 0.05) runs.push([from, L]);
       for (const [r0, r1] of runs) {
-        const n = Math.max(1, Math.ceil((r1 - r0) / 3)), pts = [];
+        const n = Math.max(1, Math.ceil((r1 - r0) / fine)), pts = [];
         for (let k = 0; k <= n; k++) { const d = r0 + (r1 - r0) * k / n, P = at(d); pts.push([P, gAt(P[0], P[1]), d]); }
         if (!st.bollardsOnly) for (const ly of st.layers) {
           const H = ly.y1 - ly.y0, col = HX(ly.col), foot = ly.y0 === 0 ? -0.3 : ly.y0;
@@ -996,7 +1009,7 @@ export function createChunkBuilder(world, R2D) {
     if (!B.segs.length) return;
     const f = world.frame(c, b);
     drawBoundaries(out, X0, Y0, B.segs, s => d => world.boundaryPoint(s, d), (x, y) => base.top(x, y),
-      s => { const r = B.plots[s.plot].rect; return world.rigid(f, (r[0] + r[2]) / 2, (r[1] + r[3]) / 2, [0, 0]); });
+      s => { const r = B.plots[s.plot].rect; return world.rigid(f, (r[0] + r[2]) / 2, (r[1] + r[3]) / 2, [0, 0]); }, base.steps ? 0.8 : 3);
   }
   // facade style from what the building is used for
   const STYLE_OF = (() => {
@@ -1042,6 +1055,7 @@ export function createChunkBuilder(world, R2D) {
         O.wall(A[0], A[1], B2[0], B2[1], ya, yb, acc, 0, 0, 0, cx, cz);
       }
     }
+    if (f && f.under) return;      // the lower storeys of the house above
     let yTop = y1;
     if (f && f.gable) {    // pitched roof along the long side, gable ends in the wall colour
       const alongU = ha >= hc, rh = Math.min(6, Math.min(ha, hc) * (f.pitch || 0.6)), yr = y1 + rh;
@@ -1223,7 +1237,8 @@ export function createChunkBuilder(world, R2D) {
   }
   const lamps = createLamps({ world, meshH, drape, box });
   const landmarks = createLandmarks({ world, meshH, nodeH, drape, box, building, tree, convexParts, lamps });
-  const paths = createPaths({ world, meshH, occMark, lamps, landmarks }), marksOn = createStreetMarks({ world, landmarks });
+  const hill = createHillside({ world, box, groundH, finish: finishBase });
+  const paths = createPaths({ world, meshH, occMark, lamps, landmarks, hill }), marksOn = createStreetMarks({ world, landmarks, hill });
   const props = createProps({ world, meshH, drape, lamps });
   return { meshH, buildChunk, cityList, box, kit: { tree, drawBoundaries, post: lamps.post, SPECIES, CROP } };      // kit: single things, for the pictures in docs/tenants
 }

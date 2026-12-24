@@ -5,6 +5,7 @@ import { STREET_H, STREET_V, cap, makeWord } from '../names.js';
 import { FAC } from '../catalog/buildings.js';
 import { hash3, rnd3, rng } from '../util/hash.js';
 import { fbm, noise2 } from '../util/noise.js';
+import { CLIFF } from './hillside.js';
 import { bend, unbend } from '../streets/cityMap.js';
 
 export class CityGridMixin {
@@ -106,7 +107,8 @@ export class CityGridMixin {
     const planned = c.plan.has(key);
     // scattered suburbs at the fringe instead of one solid mass
     const scattered = dens < 0.2 && !planned && noise2(i * 0.42, j * 0.42, c.ns + 13) < -0.05;
-    if (dens > 0 && !scattered) {
+    // nor on a slope where no street could climb (hillside.js), except right in the middle
+    if (dens > 0 && !scattered && (planned || (i >= -1 && i < 1 && j >= -1 && j < 1) || this.cellSlope(c, i, j) < CLIFF)) {
       const p = this.toWorld(c, lx, ly, [0, 0]);
       if (this.elev(p[0], p[1], 16) > 0.002) {
         const r = Math.hypot(lx, ly) / c.R;
@@ -115,6 +117,7 @@ export class CityGridMixin {
         let kind = 'urban';
         if (!planned && h < (qt === 'industrial' || qt === 'downtown' || qt === 'financial' ? 0.02 : 0.05) && r > 0.12) kind = 'park';
         else if (!planned && h < (qt === 'entertainment' ? 0.12 : 0.065) && c.pop > 120000 && r > 0.15 && r < 0.8 && qt !== 'downtown' && qt !== 'financial' && qt !== 'oldtown') kind = 'stadium';
+        if (kind === 'stadium' && this.cellSlope(c, i, j) > 0.05) kind = 'park';      // no level ground for one
         const pt = c.plan.get(key);
         if (pt && FAC[pt] && FAC[pt].big) kind = pt;
         v = {

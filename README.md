@@ -88,6 +88,15 @@ No road for cars is narrower than 5.5 m (`MIN_CAR`), so two cars can always pass
 
 `parts/road-sections.js` gives every road its cross-section (`roadSection(road)`, `mainSection`, `sideSection`) and lays out the lines of a street cell (`streetRuns(city, cell)`). The map, the 3D view, parked cars, lamps, level crossings and information cards all ask there, so they always agree. `street3d/street-marks.js` paints the lanes, bays, zebras and arrows and builds the dividers; `render/layers/street-marks.js` draws the same on the map from zoom 15.5. `test/roads.test.mjs` checks every cross-section.
 
+### Towns on slopes
+
+A street cell whose ground rises more than 9 % is laid out the way real hill towns are (`world/parts/hillside.js`, the `terraces` engine in `world/streets/engines.js`, `street3d/hillside.js`):
+
+- **The site:** a town that would stand on ground steeper than 32 % on average moves to the nearest buildable slope, at most 4 km away. In small hill towns the main roads run at 45° to the slope, so they climb less.
+- **Streets** follow the contours and are nearly level. **Public stairways** with handrails join them, straight up the slope.
+- **Plots** are level terraces behind retaining walls. A floor is never below the ground, steps lead up to the front door, and the lower storeys show on the downhill side.
+- **Too steep:** blocks steeper than 62 % stay green, and there are no street cells above 38 % outside the middle of a town. Car parks, stadiums and works are not put on steep blocks unless they are planned there.
+
 ### Scenic roads
 
 `parts/scenic-roads.js` adds winding alternative roads for racing and exploring. They run between neighbouring towns 14–50 km apart, where the country is hilly, on the coast or empty. They sit on top of the finished network and never change an existing road. There are about 550 per world, numbered S1, S2 and so on.

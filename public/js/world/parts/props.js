@@ -409,6 +409,7 @@ export class PropsMixin {
     const kindOf = t => { const k = kinds[t] || (FAC[t] && FAC[t].grp === 'Industry' ? 'works' : FAC[t] && FAC[t].grp === 'Utilities' ? 'works' : 'centre'); return (k === 'centre' || k === 'home') && taste.is.warm && hash3(cl.i, cl.j, c.ns + 0x9a4) / 4294967296 < clamp(0.25 * taste.like('bazaar', 3), 0, 0.6) ? 'bazaar' : k; };
     const treesOf = STREET_TREES[taste.is.cold ? 'cold' : taste.is.warm ? 'warm' : 'any'], carful = clamp(0.5 * taste.like('kerbcars', 1.6), 0.18, 0.85), leafy = clamp(0.55 * taste.like('streettrees', 1.8), 0.15, 0.95);
     for (const l of runs) {
+      if (l.sec.steps) continue;      // a stairway stays clear
       if (sea && !l.parts.every(e => dryAt(e.a[0] + e.ox * 4, e.a[1] + e.oy * 4) && dryAt(e.b[0] + e.ox * 4, e.b[1] + e.oy * 4))) continue;      // a quay or a beach, not a street
       const kind = kindOf(l.type), hs = hash3(Math.round((l.a[0] + l.b[0]) / 2), Math.round((l.a[1] + l.b[1]) / 2), S + 0x9a3), hh = k => (hs >>> k & 255) / 255, end = 6, old = cl.net && cl.net.mode === 'lanes';
       // the corner: the street's name, a sign or lights

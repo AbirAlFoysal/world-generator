@@ -294,6 +294,7 @@ export class CityBuildingsMixin {
       shophouse: { lot: [5, 8], fr: [0.5, 1.5], sd: [0, 0], dp: [14, 26], fl: [3, 5.5 + 3 * tall], built: 0.97, shop: 0.35 },
     };
     const P = down ? null : RF[form] || (sub ? RF.detached : null);
+    if (P && blk.own && blk.cell.net && blk.cell.net.mode === 'terraces' && P.fr[0] < 2.2) P.fr = [2.2, 3.2];      // room for the steps to the door
     const horiz = w >= h;
     const Ul = horiz ? w : h, V = horiz ? h : w;
     const rows = V > (blk.own ? 30 : 40) ? 2 : 1;

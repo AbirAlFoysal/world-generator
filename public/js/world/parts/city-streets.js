@@ -21,6 +21,7 @@ import { noise2 } from '../util/noise.js';
 import { area, bbox, centroid, chord, cutPath, inset, inside, orientedBox } from '../streets/geom.js';
 import { layStreets, segDist } from '../streets/engines.js';
 import { innerRect, strips } from '../streets/plots.js';
+import { STEEP, TOO_STEEP } from './hillside.js';
 
 export const CITY_FORMS = ['grid', 'planned', 'organic', 'radial', 'garden', 'suburban'];
 // block types that need one undivided piece of land
@@ -65,6 +66,7 @@ export class CityStreetsMixin {
   streetMode(c, cell) {
     const f = c.form, q = cell.q.type, x = (cell.i + 0.5) * c.S, y = (cell.j + 0.5) * c.S;
     if (!f) return null;
+    if (this.cellSlope(c, cell.i, cell.j) > STEEP) return 'terraces';          // steep ground decides for itself
     const n = noise2(x / 2600 + 3.1, y / 2600 + 8.7, c.ns + 91);          // neighbouring cells mostly agree
     if (q === 'industrial') return f === 'grid' ? null : 'planned';
     if (q === 'oldtown') return f === 'radial' && n > 0 ? 'boulevards' : 'lanes';
@@ -108,7 +110,7 @@ export class CityStreetsMixin {
   }
   sideStreetName(c, cell, id) {
     const r = rng(hash3(cell.i * 4099 + cell.j, id, c.ns + 813)), lang = this.countries[c.country].lang;
-    const suf = { lanes: ['Lane', 'Alley', 'Row', 'Passage', 'Road'], crescents: ['Crescent', 'Avenue', 'Gardens', 'Close', 'Drive'], boulevards: ['Street', 'Passage', 'Boulevard', 'Street', 'Place'],
+    const suf = { terraces: ['Terrace', 'Rise', 'View', 'Hill', 'Road'], lanes: ['Lane', 'Alley', 'Row', 'Passage', 'Road'], crescents: ['Crescent', 'Avenue', 'Gardens', 'Close', 'Drive'], boulevards: ['Street', 'Passage', 'Boulevard', 'Street', 'Place'],
       closes: ['Close', 'Court', 'Drive', 'Way', 'Place'], planned: ['Road', 'Street', 'Road', 'Avenue', 'Road'] }[cell.net && cell.net.mode] || ['Street'];
     return cap(makeWord(lang, r, 2)) + ' ' + suf[Math.floor(r() * suf.length)];
   }
@@ -194,8 +196,9 @@ export class CityStreetsMixin {
     }
     const k = clamp((mode === 'lanes' ? (cell.dens > 0.5 ? 0.95 : cell.dens > 0.3 ? 1.25 : 1.7) : mode === 'planned' && cell.q.type === 'industrial' ? 3.6 : cell.dens < 0.3 ? 1.3 : 1) * (Q0.small || 1) * (0.8 + 0.2 * c.sprawl), 0.7, 4);
     const pitch = rng(hash3(c.ns, 77, 0x917c)), T = { greens: [], blocks: [] };
+    const hill = mode === 'terraces' ? this.landOver(c, I) : null;
     for (const G of land) {
-      const Lx = layStreets(G, mode, r, choose, k, { grand: c.form === 'radial' && Math.max(Math.abs(i + 0.5), Math.abs(j + 0.5)) < 1.6 && c.pop >= 100000, pitch: 56 + pitch() * 22 });
+      const Lx = layStreets(G, mode, r, choose, k, { grand: c.form === 'radial' && Math.max(Math.abs(i + 0.5), Math.abs(j + 0.5)) < 1.6 && c.pop >= 100000, pitch: 56 + pitch() * 22, hill });
       T.blocks.push(...Lx.blocks); T.greens.push(...Lx.greens); net.circles.push(...Lx.circles);
     }
     const list = [];
@@ -214,6 +217,7 @@ export class CityStreetsMixin {
     for (const b of list) {
       const { K } = b, m = centroid(K);
       if (!b.ok) { if (atSea(K)) net.shore = true; else net.open.push(K); continue; }
+      if (hill && Math.hypot(...hill.grad(m[0], m[1])) > TOO_STEEP && !planned.has(b)) { net.polys.push({ K, type: 'vacant' }); continue; }      // stays a green slope
       this.toLocal(c, m[0] + c.x, m[1] + c.y, p);
       const lx = p[0], ly = p[1], q = this.quarterAt(c, lx, ly), dens = this.density(c, lx, ly) + QUARTERS[q.type].dens;
       const pl = planned.get(b);
@@ -221,9 +225,10 @@ export class CityStreetsMixin {
       let form = this.blockForm(c, type, q, lx, ly, dens), A = pl ? pl.A : null;
       const extra = pl ? { planned: true, central: pl.first && i === 0 && j === 0 } : null;
       // offices among old streets stand wall to wall along them, not in a park of their own
-      const inRow = type === 'offices' && form !== 'tower' && (mode === 'lanes' || mode === 'boulevards');
+      const inRow = type === 'offices' && form !== 'tower' && (mode === 'lanes' || mode === 'boulevards' || hill);
       if (inRow) form = 'haus';
-      const wholeForm = type === 'res' && (form === 'slabs' || form === 'towers' || form === 'courts') && b.a > 6500 && mode !== 'lanes';
+      const wholeForm = type === 'res' && (form === 'slabs' || form === 'towers' || form === 'courts') && b.a > 6500 && mode !== 'lanes' && !hill;
+      if (hill && !pl && /^(parking|stadium|industrial|market)$/.test(type)) { type = dens > 0.5 ? 'res' : 'suburb'; form = this.blockForm(c, type, q, lx, ly, dens); }      // these need level ground
       if (!A && !inRow && (WHOLE.has(type) || FAC[type] || wholeForm)) {
         A = innerRect(K);
         // too small or crooked for that: ordinary houses or shops instead
@@ -233,12 +238,13 @@ export class CityStreetsMixin {
       net.polys.push({ K, type });
       // back-to-back rows where the block is close to a rectangle
       const box = orientedBox(K);
-      if (mode !== 'lanes' && box && b.a > 0.8 * box.a * box.b && box.b < 80) { const R = innerRect(K); if (R && R.fill > 0.8 && R.d < 74 && R.d > 30) { add(R, type, q, dens, type === 'res' && /slabs|towers|courts/.test(form) ? 'haus' : form, null); continue; } }
+      if (mode !== 'lanes' && !hill && box && b.a > 0.8 * box.a * box.b && box.b < 80) { const R = innerRect(K); if (R && R.fill > 0.8 && R.d < 74 && R.d > 30) { add(R, type, q, dens, type === 'res' && /slabs|towers|courts/.test(form) ? 'haus' : form, null); continue; } }
       if (type === 'res') { if (form !== 'shophouse' && (form !== 'rows' || mode === 'boulevards')) form = 'haus'; }
-      if (mode === 'lanes' && type !== 'downtown' && form !== 'shophouse') form = type === 'suburb' && dens < 0.25 ? 'cottage' : 'lane';
+      if ((mode === 'lanes' || hill) && type !== 'downtown' && form !== 'shophouse') form = type === 'suburb' && dens < 0.25 ? 'cottage' : 'lane';
       if (type === 'downtown' && form === 'towers') form = 'rows';
-      const depth = Math.min(type === 'downtown' ? 24 : mode === 'lanes' ? (form === 'cottage' ? 19 : 14.5) : form === 'haus' ? 16 : type === 'res' ? 20 : 27, box ? Math.max(12, box.b * 0.5 - 0.5) : 20);
-      for (const G of strips(K, depth, net.circles)) add(G, type, q, dens, form, null);
+      const depth = Math.min(type === 'downtown' ? 24 : mode === 'lanes' || hill ? (form === 'cottage' ? 19 : hill ? 17 : 14.5) : form === 'haus' ? 16 : type === 'res' ? 20 : 27, box ? Math.max(12, box.b * 0.5 - 0.5) : 20);
+      for (const G of strips(hill ? K.map(v => v[2].sec && v[2].sec.steps ? [v[0], v[1], { ...v[2], w: 0 }] : v) : K, depth, net.circles))      // no doors on the stairways
+        add(G, type, q, dens, form, null);
     }
     return out;
   }

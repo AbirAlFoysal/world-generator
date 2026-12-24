@@ -15,6 +15,7 @@ export function drawStreetMarks(ctx, world, c, cl, X0, Y0, mpp, res) {
     const lo = d => -g.e0 + g.c0 * d + z0, hi = d => L + g.e1 - g.c1 * d - z1;
     const line = (p, d, s0 = lo(d), s1 = hi(d), on = false) => { if (s1 - s0 < 0.5) return; const S = [s0, ...from.filter(s => s > s0 && s < s1), s1]; S.forEach((s, i) => { const q = at(s, d); if (i || on) p.lineTo(q[0], q[1]); else p.moveTo(q[0], q[1]); }); };
     const area = (p, a, b) => { if (hi(b) - lo(b) < 1 || hi(a) - lo(a) < 1) return; line(p, a); for (const s of [hi(b), ...from.filter(s => s > lo(b) && s < hi(b)).reverse(), lo(b)]) { const q = at(s, b); p.lineTo(q[0], q[1]); } p.closePath(); };
+    if (sec.steps) { if (g.first) for (let s = 0.6; s < L; s += 1.2) { const q = at(s, 0), r = at(s, sec.car * 2); P.zebra.moveTo(q[0], q[1]); P.zebra.lineTo(r[0], r[1]); } continue; }      // a public stairway
     let d = 0, prev = '';
     for (const b of side) {
       const e = d + b.w;

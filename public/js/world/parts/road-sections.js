@@ -47,7 +47,7 @@ export class RoadSectionsMixin {
   // the cross-sections the street engines of a cell use: (role, 0–1) => section
   streetChoice(c, cell) {
     const std = this.roadStandard(c.country), works = cell.q.type === 'industrial', busy = /^(downtown|financial|commercial)$/.test(cell.q.type);
-    return (role, h) => sideStreet(std, works ? 'works' : busy && role === 'plot' ? 'cross' : role, h);
+    return (role, h) => sideStreet(std, role === 'steps' ? role : works ? 'works' : busy && role === 'plot' ? 'cross' : role, h);
   }
 
   // ---------------------------------------------------------------- the street lines of a city cell

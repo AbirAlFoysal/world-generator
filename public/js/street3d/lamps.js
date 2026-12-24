@@ -81,7 +81,7 @@ export function createLamps(t) {
           const main = Math.min(p[0] - cl.x0 - half[0], cl.x1 - p[0] - half[1], p[1] - cl.y0 - half[2], cl.y1 - p[1] - half[3]) < 4;
           // on the pavement by the kerb: outside the outline of an irregular block, inside that of a grid block
           const w = net ? ((net.polys[me].K[i][2] || {}).sec || { pave: 0 }).pave : 0, io = net ? Math.max(0.1, w - 0.3) : -0.65;
-          const x = kx + ox * io, y = ky + oy * io, old = !main && net && net.mode === 'lanes';
+          const x = kx + ox * io, y = ky + oy * io, old = !main && net && (net.mode === 'lanes' || net.mode === 'terraces');
           const ok = !taken(kx + ox * 2.5, ky + oy * 2.5, me) && !(cl.nearRiver && world.riverDist(kx + ox * 2, ky + oy * 2) < 1) && post(out, X0, Y0, x, y, floor(x, y), ox, oy, main ? 9 : old ? 4 : 6, old ? 'lantern' : 'arm');
           next += ok ? main ? 62 : old ? 60 : 78 : 5;      // no room here: try a little further on
         }

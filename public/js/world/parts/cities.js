@@ -87,12 +87,14 @@ export class CitiesMixin {
     return true;
   }
   newCity(o) {
-    const { x, y, pop, R } = o, S = this.S;
+    const { pop, R } = o, S = this.S, slope = this.siteSlope(o.x, o.y, R), moved = this.gentlerSite(o.x, o.y, R, slope);
+    if (moved) o = { ...o, x: moved.x, y: moved.y, e: moved.e, coastal: moved.e < 0.045, river: this.riverDist(moved.x, moved.y) < 600 };
+    const { x, y } = o, climb = this.climbAngle(R, moved ? moved.s : slope);
     const id = this.cities.length;
     const r = rng(o.seed);
     const country = this.countries[this.countryAt(x, y)];
     r();
-    const angle = r() * Math.PI / 2;
+    const turned = r() * Math.PI / 2, angle = climb === null ? turned : climb;
     const i = Math.floor(x / CITY_CELL), j = Math.floor(y / CITY_CELL);
     const city = {
       id, i, j, x, y, pop, R, coastal: !!o.coastal, river: !!o.river,

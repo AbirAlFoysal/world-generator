@@ -4,6 +4,7 @@
 //   planned     a laid-out housing estate: long parallel streets, back-to-back plots, now and then turned a quarter
 //   crescents   garden suburb: a loop road following the edge, crescents and closes round a green
 //   boulevards  avenues meeting in a star, wedge-shaped and triangular blocks between them
+//   terraces    hillside: streets along the contours, public stairways straight up the slope between them
 //   closes      car suburb: a few winding collectors, and cul-de-sacs with a turning circle
 //
 // An engine gets one polygon (a street cell inside its main roads) and returns { blocks, circles, greens }.
@@ -177,10 +178,84 @@ const ENGINES = {
     }
     for (const Q of W) subdivide(L, Q, { min: 4800 * k, max: 11500 * k, role: 'plot', wide: 'cross', thin: 48, uneven: 0.36, skew: 0.24, bend: 0.03, dead: 0.06, smooth: false, bulb: 11, turn: 0.35 });
   },
+  terraces(L, P, k, o) { slopes(L, P, o.hill, (50 + L.r() * 5) * Math.sqrt(Math.min(k, 1.7)), 0); },
   closes(L, P, k) {
     subdivide(L, P, { min: 10000 * k, max: 23500 * k, role: 'close', wide: 'wide', thin: 71, uneven: 0.24, skew: 0.3, bend: 0.19, dead: 0.7, smooth: true, bulb: 14, turn: 0.5 });
   },
 };
+
+// ---------------------------------------------------------------- hillsides
+// where the segment a -> b leaves P: the crossing nearest to a, as chord() gives it
+function leaves(P, a, b) {
+  let best = null; const dx = b[0] - a[0], dy = b[1] - a[1];
+  for (let i = 0; i < P.length; i++) {
+    const p = P[i], q = P[(i + 1) % P.length], ex = q[0] - p[0], ey = q[1] - p[1], den = dx * ey - dy * ex; if (Math.abs(den) < 1e-9) continue;
+    const t = ((p[0] - a[0]) * ey - (p[1] - a[1]) * ex) / den, u = ((p[0] - a[0]) * dy - (p[1] - a[1]) * dx) / den;
+    if (t >= 0 && t <= 1 && u >= 0 && u < 1 && (!best || t < best.t)) best = { t, i, x: a[0] + dx * t, y: a[1] + dy * t };
+  }
+  return best;
+}
+// from s along the contour (way = 1 or -1) until it leaves P: { mids, end }, null when it winds round a hilltop
+function contour(P, H, s, way) {
+  const z = H.h(s[0], s[1]), mids = []; let [x, y] = s, px = 0, py = 0, turned = 0;
+  for (let k = 0; k < 80; k++) {
+    const [gx, gy] = H.grad(x, y), g = Math.hypot(gx, gy) || 1e-9; let tx = -gy / g * way, ty = gx / g * way;
+    if (k) { if (g < 0.02) { tx = px; ty = py; } tx += px; ty += py; const l = Math.hypot(tx, ty); if (l < 0.6) return null; tx /= l; ty /= l; turned += Math.asin(Math.max(-1, Math.min(1, px * ty - py * tx))); if (Math.abs(turned) > 2.6) return null; }
+    let nx = x + tx * 13, ny = y + ty * 13;
+    const G = H.grad(nx, ny), l2 = G[0] * G[0] + G[1] * G[1], e = l2 > 4e-4 ? Math.max(-4, Math.min(4, (z - H.h(nx, ny)) / Math.sqrt(l2))) : 0, l = Math.sqrt(l2) || 1;
+    nx += G[0] / l * e; ny += G[1] / l * e;
+    const end = leaves(P, [x, y], [nx, ny]);
+    if (end) return { mids, end };
+    if (!inside(P, nx, ny)) return null;
+    mids.push([nx, ny]); px = tx; py = ty; x = nx; y = ny;
+  }
+  return null;
+}
+// a street along the contour through s
+function along(L, P, H, s, role) {
+  const a = contour(P, H, s, -1), b = a && contour(P, H, s, 1); if (!b || a.end.i === b.end.i) return null;
+  // a bend every 26 m or so, none right at the ends
+  let way = [...a.mids.reverse(), s, ...b.mids].filter((_, k) => k % 2 === 0);
+  const far = (p, q) => Math.hypot(p[0] - q.x, p[1] - q.y) > 11; way = way.filter(p => far(p, a.end) && far(p, b.end));
+  way = way.map((p, k) => k && k < way.length - 1 ? [(way[k - 1][0] + 2 * p[0] + way[k + 1][0]) / 4, (way[k - 1][1] + 2 * p[1] + way[k + 1][1]) / 4] : p);
+  if (Math.hypot(a.end.x - b.end.x, a.end.y - b.end.y) < 25) return null;
+  const pts = [[a.end.x, a.end.y], ...way, [b.end.x, b.end.y]], cls = [], st = L.street(role, s[0], s[1], {});
+  // every stretch has its own direction, one street all the same
+  for (let k = 0; k + 1 < pts.length; k++) cls.push({ ...st, ref: [pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]] });
+  return cutPath(P, a.end, b.end, way, cls);
+}
+function slopes(L, P, H, pitch, lvl) {
+  const A = area(P), C = centroid(P), r = L.r; let gx = 0, gy = 0, lo = 1e9, hi = -1e9;
+  for (const v of P) { const g = H.grad((v[0] + C[0]) / 2, (v[1] + C[1]) / 2), z = H.h(v[0], v[1]); gx += g[0]; gy += g[1]; lo = Math.min(lo, z); hi = Math.max(hi, z); }
+  gx /= P.length; gy /= P.length;
+  let g = 0; for (const v of P) g += Math.hypot(...H.grad((v[0] + C[0]) / 2, (v[1] + C[1]) / 2)) / P.length;
+  if (A < 2600 || lvl > 16) { L.blocks.push(P); return; }
+  if (g < 0.05) { subdivide(L, P, { min: 3600, max: 8500, role: 'lane', wide: 'wide', thin: 38, uneven: 0.4, skew: 0.3, bend: 0.1, dead: 0.2, smooth: false, bulb: 8, turn: 0.2 }); return; }
+  const G = Math.hypot(gx, gy), n = G > 0.01 ? [gx / G, gy / G] : [1, 0], deep = (hi - lo) / g, ok = R => R && Math.min(area(R[0]), area(R[1])) > 900;
+  const next = R => { slopes(L, R[0], H, pitch, lvl + 1); slopes(L, R[1], H, pitch, lvl + 1); };
+  // too deep down the slope: a street along the contour
+  if (deep > pitch * 1.5) {
+    const m = Math.max(2, Math.round(deep / pitch)), h = chord(P, C[0], C[1], n[0], n[1]);
+    if (h) for (const f of [Math.floor(m / 2) / m, 0.5, 0.42, 0.6]) {
+      // the point of that height on the line up the slope through the middle
+      const z = lo + (hi - lo) * f; let a = 0.02, b = 0.98; const at = t => [h[0].x + (h[1].x - h[0].x) * t, h[0].y + (h[1].y - h[0].y) * t];
+      if (H.h(...at(a)) > z || H.h(...at(b)) < z) continue;
+      for (let k = 0; k < 14; k++) { const c = (a + b) / 2; if (H.h(...at(c)) < z) a = c; else b = c; }
+      const s = at(a); if (!inside(P, s[0], s[1])) continue;
+      const R = along(L, P, H, s, 'contour'); if (ok(R)) { next(R); return; }
+    }
+    const R = L.cut(P, C[0], C[1], -n[1], n[0], { role: 'contour', bend: 0.04, smooth: true }); if (ok(R)) { next(R); return; }
+  }
+  // too long: a stairway up the slope
+  const long = A / Math.max(20, Math.min(deep, pitch * 1.5));
+  if (long > 135 + r() * 40) for (const f of [0.5, 0.42, 0.58, 0.34]) {
+    let a = 1e9, b = -1e9; for (const v of P) { const t = -v[0] * n[1] + v[1] * n[0]; a = Math.min(a, t); b = Math.max(b, t); }
+    const t = a + (b - a) * (f + (r() - 0.5) * 0.06) + C[0] * n[1] - C[1] * n[0], q = chord(P, C[0] - n[1] * t, C[1] + n[0] * t, n[0], n[1]); if (!q) continue;
+    const x = (q[0].x + q[1].x) / 2, y = (q[0].y + q[1].y) / 2, d = H.grad(x, y), l = Math.hypot(d[0], d[1]);
+    const R = l > 0.03 && L.cut(P, x, y, d[0] / l, d[1] / l, { role: l > 0.11 ? 'steps' : 'lane' }); if (ok(R)) { next(R); return; }
+  }
+  L.blocks.push(P);
+}
 
 const inBand = (Q, px, py, s) => { let a = 1e30, b = -1e30; for (const [x, y] of Q) { const t = x * px + y * py; if (t < a) a = t; if (t > b) b = t; } return s > a + 12 && s < b - 12; };
 const near = (Q, dx, dy, box) => { const c = centroid(Q); return (c[0] - box.cx) * dx + (c[1] - box.cy) * dy; };
@@ -268,8 +343,9 @@ export function segDist(x, y, a, b) {
   return Math.hypot(x - a[0] - ex * t, y - a[1] - ey * t);
 }
 
-export const MODES = ['lanes', 'planned', 'crescents', 'boulevards', 'closes'];
-// choose: (role, 0–1) => the cross-section of a street; k: size of the blocks (1 = usual), o: { grand } avenues for a capital's centre
+export const MODES = ['terraces', 'lanes', 'planned', 'crescents', 'boulevards', 'closes'];
+// choose: (role, 0–1) => the cross-section of a street; k: size of the blocks (1 = usual),
+// o: { grand (avenues for a capital's centre), hill (terraces: { h(x, y), grad(x, y) } the lie of the land in metres) }
 export function layStreets(P, mode, r, choose, k = 1, o = null) {
   const L = new Layout(r, choose);
   if (area(P) < 3000) L.blocks.push(P); else ENGINES[mode](L, P, k, o);

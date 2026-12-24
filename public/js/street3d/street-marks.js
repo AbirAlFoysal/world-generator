@@ -12,7 +12,7 @@ const SHAFT = [[-2, -0.08], [0.4, -0.08], [0.4, 0.08], [-2, 0.08]], HEAD = [[0.4
 const turn = s => [[[-0.6, 0.08 * -s], [-0.05, 0.62 * s], [0.12, 0.62 * s], [-0.3, 0.08 * -s]], [[-0.45, 0.6 * s], [0.03, 1.15 * s], [0.5, 0.6 * s]]];
 
 export function createStreetMarks(t) {
-  const { world } = t, q = [0, 0];
+  const { world, hill } = t, q = [0, 0];
 
   // a convex polygon [[x, y, u, v]] cut into the triangles of a cell's street surface: put(points [[x, height, y, u, v]], normal)
   function lay(sg, c, K, lift, put) {
@@ -58,6 +58,7 @@ export function createStreetMarks(t) {
       // the marks keep back from the crossing: behind a zebra where main roads meet, a little way elsewhere
       const z0 = g.main && g.x0 ? 5.2 : g.x0 ? 2 : 0.6, z1 = g.main && g.x1 ? 5.2 : g.x1 ? 2 : 0.6;
       const lo = (d, z = z0) => -g.e0 + g.c0 * d + z, hi = (d, z = z1) => L + g.e1 - g.c1 * d - z;
+      if (sec.steps) { if (g.first) hill.stairway(out, X0, Y0, at, -g.e0, L + g.e1, sec.car, H); continue; }      // stairs, from one street to the next
       // a strip between d = a and b from s0 to s1 (true ends slanted with the crossing when given null)
       const strip = (a, b, s0, s1, each) => {
         const A0 = s0 === null ? lo(a) : s0, B0 = s0 === null ? lo(b) : s0, A1 = s1 === null ? hi(a) : s1, B1 = s1 === null ? hi(b) : s1; if (A1 - A0 < 0.3 || B1 - B0 < 0.3) return;
@@ -73,7 +74,8 @@ export function createStreetMarks(t) {
           paint([[...at(pa, a), 0, 0], [...at(na, a), 0, 0], [...at(nb, b), 0, 0], [...at(pb, b), 0, 0]], col, 0, 0, 0, 0.16, 0);
           for (const [d, p, n, on] of [[a, pa, na, walls & 1], [b, pb, nb, walls & 2]]) if (on) for (let k = 0, m = Math.max(1, Math.ceil((n - p) / 4)); k < m; k++) {
             const x = at(p + (n - p) * k / m, d), y = at(p + (n - p) * (k + 1) / m, d), i = at(p + (n - p) * (k + 0.5) / m, (a + b) / 2), h0 = H(x[0], x[1]), h1 = H(y[0], y[1]);
-            O.wall(x[0] - X0, x[1] - Y0, y[0] - X0, y[1] - Y0, Math.min(h0, h1) - (d < 0 ? 0.9 : 0.1), Math.max(h0, h1) + 0.16, KERB, 0, 0, 0, i[0] - X0, i[1] - Y0);
+            const X = x[0] - X0, Y = x[1] - Y0, Z = y[0] - X0, W = y[1] - Y0, dn = d < 0 ? 0.9 : 0.1, A = [X, h0 - dn, Y], C = [Z, h1 + 0.16, W], mid = [i[0] - X0, (h0 + h1) / 2, i[1] - Y0];      // sloping with the street
+            O.triC(A, [Z, h1 - dn, W], C, KERB, ...mid); O.triC(A, C, [X, h0 + 0.16, Y], KERB, ...mid);
           }
         });
         if (z) for (const e of [0, 1]) { const x = at(e ? hi(a) : lo(a), a), y = at(e ? hi(b) : lo(b), b), i = at(L / 2, (a + b) / 2), h = [H(x[0], x[1]), H(y[0], y[1])]; if (hi(b) - lo(b) > 0.3) O.wall(x[0] - X0, x[1] - Y0, y[0] - X0, y[1] - Y0, Math.min(...h) - 0.1, Math.max(...h) + 0.16, KERB, 0, 0, 0, i[0] - X0, i[1] - Y0); }

@@ -32,6 +32,19 @@ want you to make the item formation more logical, update variants, make them log
 like highway, inside town, etc, the roads do need appropriate width and content and lane, fix them
 
 
-12. look at the images from it: /home/abir/Desktop/test./seedmap/images  the image are about a city which is not plane land, the thing is for this curved city the formation did not happen properly, but this sort of are is real, people curve such area make micro plane lands, plans the city differently that other places of earth
+[done] 12. look at the images from it: /home/abir/Desktop/test./seedmap/images  the image are about a city which is not plane land, the thing is for this curved city the formation did not happen properly, but this sort of are is real, people curve such area make micro plane lands, plans the city differently that other places of earth
 you need to do research on how such city look like and take proper approach so that if any city forms in such too leaning area it need a different formation, it need a safe approach to keep buildings full over ground, stairways to get tomain gate etc, and also the roads in the are are different than others for sideway low and front back low  areas
 do a research how such city are made, if you think its getting too difficult to make it, you can make whole area ground holder for different parts and connect the city logically too,
+
+
+13. road formation has issues, i have seen market parking area exists every where in all city of the generated world, thats wrong, in most part of the real world such thing doesnt exist, only few part of few city in the world has it
+also road leangth are not right, long high way from city to city are often 8 12 len wide, your one is always 2 len.  thats wrong. also the 2 len peralally goes all the way without any u turns, but in real there are ofter u turns, your generation of road doesnt follow faciltitys of travelling like its really hard to follow the path ligaly and reach destination. pleane reasearch on road width, lane count, relaiable width of roads for game etc.
+
+
+14. add traffic light on appropriate places, not every road has it, some has traffic police, some has nothing do research, keep variation and implement it
+
+
+15. the roads dont have enough events, roads can sometimes have events too, like contruction in some places, block, checks, toll plaza, accident events, etc. do a deep research of things that road can have and implement them, make sure to make variations of each incident and make it, dont make everything too common, keep rare things rare, so yeas some events need rearity score based on real world.
+
+
+16. look this: /home/abir/Desktop/test./seedmap/images/image copy 3.png and /home/abir/Desktop/test./seedmap/images/image copy 4.png this image, one about the road go side way of hill and another of parking lot those have no way to move the car out, for this srt of areas car need a solution get to road, and one side down road is not worthy, so need to solve both of them in realistic wa, solve them there are hillside cities like Finhelera
