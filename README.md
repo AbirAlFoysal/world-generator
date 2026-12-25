@@ -73,8 +73,8 @@ How wide a road is, how many lanes it has and what divides them follows real des
 
 | Road | Lanes | Divider | Paved width |
 |---|---|---|---|
-| Motorway | 2 × 2 to 2 × 4, each 3.5–3.75 m | grass, hedge or barrier, 2–11 m | 23–42 m |
-| Dual carriageway | 2 × 2 | crash barrier, 1.5 m | 17–18 m |
+| Motorway | 2 × 2 to 2 × 6, each 3.5–3.75 m | grass, hedge or barrier, 2–11 m | 23–57 m |
+| Dual carriageway | 2 × 2 or 2 × 3 | crash barrier, 1.5 m | 17–25 m |
 | Overtaking-lane road, two-lane highway | 2 + 1, 1 + 1 | painted lines | 8–13.5 m |
 | Country road | 1 + 1, each 2.75–3.25 m | dashed line | 6.5–8 m |
 | Unpaved road | none marked, two cars can pass | none | 5.5 m |
@@ -87,6 +87,12 @@ How wide a road is, how many lanes it has and what divides them follows real des
 No road for cars is narrower than 5.5 m (`MIN_CAR`), so two cars can always pass. Traffic keeps to the right everywhere.
 
 `parts/road-sections.js` gives every road its cross-section (`roadSection(road)`, `mainSection`, `sideSection`) and lays out the lines of a street cell (`streetRuns(city, cell)`). The map, the 3D view, parked cars, lamps, level crossings and information cards all ask there, so they always agree. `street3d/street-marks.js` paints the lanes, bays, zebras and arrows and builds the dividers; `render/layers/street-marks.js` draws the same on the map from zoom 15.5. `test/roads.test.mjs` checks every cross-section.
+
+**Lanes follow traffic.** A road's traffic grows with both towns it joins: √(people in one × people in the other). Two big cities are joined by 8 to 12 lanes, middling ones by 6, and a road between small towns keeps its two (`countryRoad` in `catalog/roads.js`).
+
+**Turning round.** A divider would trap you on the wrong side, so every divided road has places to turn round, announced by blue signs (`catalog/road-turns.js`, `parts/road-turns.js`). Dual carriageways have a gap in the divider about every 1.5 km, with a widened edge opposite so that a car can finish its turn. Motorways have a turnaround about every 5 km: slip roads climb to a small roundabout on each side, joined by a bridge over the lanes. They need level open ground, so the distance grows in hills, by the sea and near towns. The map marks them from zoom 13, and the card of a road says how far the nearest one is. `street3d/turnarounds.js` builds the ramps and bridges.
+
+**Markets and car parks** that fill a whole block are rare: most towns have a square in the middle and no market. Whether a town has one depends on its country, its role and its quarters (`blockShare` in `parts/city-blocks.js`).
 
 ### What happens on the roads
 

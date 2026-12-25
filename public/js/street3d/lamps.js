@@ -108,7 +108,7 @@ export function createLamps(t) {
   // country roads: walked from their own start, so the spacing runs on from one chunk to the next
   function roads(out, X0, Y0, marks) {
     const R = world.roadsInRect(X0 - 50, Y0 - 50, X0 + CS + 50, Y0 + CS + 50);
-    const lit = litAt(X0, Y0, marks), tolls = world.placesInRect(X0 - 150, Y0 - 150, X0 + CS + 150, Y0 + CS + 150).filter(p => p.type === 'toll' && world.plazaEvent(p));
+    const lit = litAt(X0, Y0, marks), tolls = world.placesInRect(X0 - 150, Y0 - 150, X0 + CS + 150, Y0 + CS + 150).filter(p => p.type === 'toll' && world.plazaEvent(p)), turns = world.turnsInRect(X0, Y0, X0 + CS, Y0 + CS);
     for (const r of R) {
       if (r.cls > 2) continue;
       const P = r.trim || r.pts, T = r.trimTun, wide = r.cls === 0, gap = wide ? 80 : 72, hw = world.roadHalf(r) + 1.1; if (!P) continue;
@@ -119,7 +119,7 @@ export function createLamps(t) {
           const d = (n * gap - s0) / l;
           for (const sd of wide ? [1, -1] : [n % 2 ? 1 : -1]) {      // both sides of a motorway, else left and right in turn
             const nx = -dy / l * sd, ny = dx / l * sd, x = ax + dx * d + nx * hw, y = ay + dy * d + ny * hw;
-            if (x < X0 || x >= X0 + CS || y < Y0 || y >= Y0 + CS || !lit(x, y) || meshH(x, y, 8) < 0.5 || world.riverDist(x, y) < 6 || tolls.some(p => Math.hypot(p.x - x, p.y - y) < 92)) continue;      // not in the lanes of a toll plaza
+            if (x < X0 || x >= X0 + CS || y < Y0 || y >= Y0 + CS || !lit(x, y) || meshH(x, y, 8) < 0.5 || world.riverDist(x, y) < 6 || tolls.some(p => Math.hypot(p.x - x, p.y - y) < 92) || turns.some(t => world.turnCovers(t, x, y, 1))) continue;      // not in the lanes of a toll plaza
             post(out, X0, Y0, x, y, drape(x, y, 8, 1) + 0.05, -nx, -ny, wide ? 11 : 8);
           }
         }

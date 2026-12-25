@@ -90,12 +90,16 @@ function road(key, label, std, n, lane, sh, med = 0, kind = null, ish = 0) {
   const hw = r2(med / 2 + ish + (n[0] + n[1]) / 2 * lane + sh);
   return Object.freeze({ key, label, std, n, lane, sh, med, kind, ish, hw, yellow: STANDARDS[std].yellow });
 }
-// cls as in ../parts/roads.js; pop: people in the smaller of the towns it joins; h = 0–1
+// Lanes follow traffic, and traffic grows with both towns a road joins (the gravity rule): pop = √(people in one × people in the other).
+// So two big cities are joined by 8 to 12 lanes, middling ones by 6, and a road between small towns keeps its two.
+const motorwayLanes = (pop, h) => pop >= 3e6 ? 6 : pop >= 1.2e6 ? h < 0.5 ? 5 : 6 : pop >= 5e5 ? h < 0.7 ? 4 : 5 : pop >= 2e5 ? h < 0.45 ? 3 : 4 : pop >= 1e5 ? h < 0.25 ? 2 : 3 : 2;
+// cls as in ../parts/roads.js; h = 0–1
 export function countryRoad(std, cls, pop, h) {
   const s = STANDARDS[std], f = s.fast, r = s.rural, l = s.local;
-  if (cls === 0) { const n = pop >= 3e6 ? 4 : pop >= 6e5 || h < 0.2 ? 3 : 2; return road('motorway' + n * 2, 'Motorway', std, [n, n], f.lane, f.sh, n === 4 ? Math.min(f.med, 4.5) : f.med, f.kind, f.ish); }
+  if (cls === 0) { const n = motorwayLanes(pop, h); return road('motorway' + n * 2, 'Motorway', std, [n, n], f.lane, f.sh, n >= 4 ? Math.min(f.med, 4.5) : f.med, f.kind, f.ish); }
   if (cls === 1) {
-    if (pop >= 150000 ? h < 0.6 : h < 0.1) return road('dual4', 'Dual carriageway', std, [2, 2], Math.min(3.5, r.lane), 0.75, 1.5, 'barrier', 0.5);
+    const wide = pop >= 250000 && h < 0.6 ? 3 : pop >= 120000 || h < (pop >= 50000 ? 0.7 : 0.2) ? 2 : 0;
+    if (wide) return road('dual' + wide * 2, 'Dual carriageway', std, [wide, wide], Math.min(3.5, r.lane), 0.75, 1.5, 'barrier', 0.5);
     if (h > 0.86) return road('road3', 'Road with an overtaking lane', std, [2, 1], Math.min(3.5, r.lane), Math.min(1.5, r.sh));
     return road('road2', 'Two-lane highway', std, [1, 1], r.lane, r.sh);
   }

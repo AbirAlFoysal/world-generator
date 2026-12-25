@@ -1,5 +1,6 @@
 // The 3D viewer: WebGL setup, chunk streaming around the camera, walk / fly / car controls, HUD and minimap.
 
+import { overAt } from './turnarounds.js';
 import { createChunkBuilder } from './chunk-builder.js';
 import { CS, R_VIEW, WW, clamp, hex } from './config.js';
 import { KIND, ROAD } from './palette.js';
@@ -103,14 +104,15 @@ export function open(opts) {
       for (let q = 0; q < o.surf.length; q += 4) { const key = Math.floor(o.surf[q] / 32) * 1e6 + Math.floor(o.surf[q + 1] / 32); let a = sb.get(key); if (!a) sb.set(key, a = []); a.push(q); }
       things.set(j.key, o.props);
       if (opts.debug) o.flat.keep = true;
-      chunks.set(j.key, { dbgFlat: opts.debug ? o.flat : null, ci: j.ci, cj: j.cj, step: j.step, sites: o.sites || [], meshes: { terrain: upload(o.terrain), flat: upload(o.flat), obj: upload(o.obj) }, blds: o.blds, surf: o.surf, sb, minH: o.minH, maxH: o.maxH });
+      chunks.set(j.key, { dbgFlat: opts.debug ? o.flat : null, ci: j.ci, cj: j.cj, step: j.step, sites: o.sites || [], over: o.over, meshes: { terrain: upload(o.terrain), flat: upload(o.flat), obj: upload(o.obj) }, blds: o.blds, surf: o.surf, sb, minH: o.minH, maxH: o.maxH });
     }
   }
 
   // ---------------------------------------------------------------- queries for the camera, car and reticle
   const nearChunks = (x, y, r) => { const out = []; for (const ch of chunks.values()) { const X0 = ch.ci * CS, Y0 = ch.cj * CS; if (x + r >= X0 && x - r < X0 + CS && y + r >= Y0 && y - r < Y0 + CS) out.push(ch); } return out; };
   // the walkable / drivable surface: terrain, sea level, road decks and bridges (a point with a negative radius counts at any height)
-  function surfaceH(x, y) {
+  // from: how high you are now; a bridge over the road (chunk.over: x, y, radius, height) carries you only when you come up its ramp
+  function surfaceH(x, y, from) {
     let h = meshH(x, y, 8);
     const bi = Math.floor(x / 32), bj = Math.floor(y / 32), g = landH(x, y), low = g - h; let laid = false;      // under steep towns the terrain is lowered
     for (const ch of nearChunks(x, y, 14)) {
@@ -120,6 +122,7 @@ export function open(opts) {
         for (const k of a) { const dx = S[k] - x, dy = S[k + 1] - y, r = S[k + 2]; if (dx * dx + dy * dy < r * r && S[k + 3] > g - 0.2 - low && (r < 0 || S[k + 3] < Math.max(g, 0) + 8)) { h = Math.max(h, S[k + 3]); laid = true; } }
       }
     }
+    if (from !== undefined) for (const ch of nearChunks(x, y, 8)) { const o = overAt(ch.over, x, y, from); if (o > h) { h = o; laid = true; } }
     return laid || low < 1 ? h : g;      // the street there is not built yet
   }
   const inBld = (b, x, y, m) => { const dx = x - b.x, dy = y - b.y, u = dx * b.ux + dy * b.uy, v = -dx * b.uy + dy * b.ux; return Math.abs(u) < b.ha + m && Math.abs(v) < b.hc + m; };
@@ -267,7 +270,7 @@ export function open(opts) {
   };
   function setMode(m) {
     if (m === 'car' && mode !== 'car') {
-      car.x = cam.x; car.y = cam.y; car.yaw = cam.yaw; car.v = 0; car.cap = moveSpeed * SPRINT; car.h = surfaceH(car.x, car.y);
+      car.x = cam.x; car.y = cam.y; car.yaw = cam.yaw; car.v = 0; car.cap = moveSpeed * SPRINT; car.h = surfaceH(car.x, car.y, cam.h - 1.7 - hover);
       if (blocked(car.x, car.y, car.h + 1, 2)) flash('Too close to a building to park here — move into the street first');
     }
     if (mode === 'car' && m !== 'car') { cam.x = car.x; cam.y = car.y; cam.yaw = car.yaw; hover = 0; }
@@ -296,17 +299,17 @@ export function open(opts) {
       const sp = moveSpeed * (fast ? SPRINT : 1);
       const nx = cam.x + (fx * fwd + rx * str) * sp * dt, ny = cam.y + (fy * fwd + ry * str) * sp * dt;
       hover = Math.max(0, hover + upd * sp * dt);
-      const g = surfaceH(nx, ny), eye = Math.max(g, 0) + 1.7 + hover;
+      const g = surfaceH(nx, ny, cam.h - 1.7 - hover), eye = Math.max(g, 0) + 1.7 + hover;
       if (!blocked(nx, ny, eye - 1, 0.4)) { cam.x = nx; cam.y = ny; }
       else if (!blocked(nx, cam.y, eye - 1, 0.4)) cam.x = nx;
       else if (!blocked(cam.x, ny, eye - 1, 0.4)) cam.y = ny;
-      const target = Math.max(surfaceH(cam.x, cam.y), 0) + 1.7 + hover;
+      const target = Math.max(surfaceH(cam.x, cam.y, cam.h - 1.7 - hover), 0) + 1.7 + hover;
       cam.h += (target - cam.h) * Math.min(1, dt * 12);
     } else if (mode === 'fly') {
       const sp = moveSpeed * (fast ? SPRINT : 1) * 2, cp = Math.cos(cam.pitch);
       cam.x += (fx * cp * fwd + rx * str) * sp * dt; cam.y += (fy * cp * fwd + ry * str) * sp * dt;
       cam.h += (Math.sin(cam.pitch) * fwd + upd) * sp * dt;
-      cam.h = Math.max(cam.h, Math.max(surfaceH(cam.x, cam.y), 0) + 1.2);
+      cam.h = Math.max(cam.h, Math.max(surfaceH(cam.x, cam.y, cam.h - 1.2), 0) + 1.2);
     } else {
       // car: bicycle model, cruise at the normal speed, Shift accelerates up to the cap
       const base = moveSpeed, target = fwd > 0 ? (fast ? car.cap : Math.min(base, car.cap)) : 0;
@@ -316,17 +319,17 @@ export function open(opts) {
       const steer = str * 0.55 / (1 + Math.abs(car.v) / 14);
       car.yaw += car.v / 2.7 * Math.tan(steer) * dt;
       const cfx = Math.sin(car.yaw), cfy = -Math.cos(car.yaw);
-      const nx = car.x + cfx * car.v * dt, ny = car.y + cfy * car.v * dt, g = surfaceH(nx, ny);
+      const nx = car.x + cfx * car.v * dt, ny = car.y + cfy * car.v * dt, g = surfaceH(nx, ny, car.h);
       const wet = g < 0.3 && meshH(nx, ny) < 0.3;
       if (wet || blocked(nx, ny, g + 1, 1.2) || blocked(nx + cfx * 2 * Math.sign(car.v || 1), ny + cfy * 2 * Math.sign(car.v || 1), g + 1, 1.0)) {
         if (Math.abs(car.v) > 2) flash(wet ? 'Water ahead' : 'Bump! The car stopped at a building');
         car.v = 0;
       } else { car.x = nx; car.y = ny; }
-      const hf = surfaceH(car.x + cfx * 1.8, car.y + cfy * 1.8), hb = surfaceH(car.x - cfx * 1.8, car.y - cfy * 1.8);
-      car.h += (Math.max((hf + hb) / 2, surfaceH(car.x, car.y)) - car.h) * Math.min(1, dt * 15);
+      const hf = surfaceH(car.x + cfx * 1.8, car.y + cfy * 1.8, car.h), hb = surfaceH(car.x - cfx * 1.8, car.y - cfy * 1.8, car.h);
+      car.h += (Math.max((hf + hb) / 2, surfaceH(car.x, car.y, car.h)) - car.h) * Math.min(1, dt * 15);
       car.pitch = Math.atan2(hf - hb, 3.6);
       // chase camera behind the car
-      const tx = car.x - cfx * 9, ty = car.y - cfy * 9, th = Math.max(car.h + 3.6, surfaceH(tx, ty) + 1.5);
+      const tx = car.x - cfx * 9, ty = car.y - cfy * 9, th = Math.max(car.h + 3.6, surfaceH(tx, ty, car.h) + 1.5);
       const a = Math.min(1, dt * 6);
       cam.x += (tx - cam.x) * a; cam.y += (ty - cam.y) * a; cam.h += (th - cam.h) * a;
       cam.yaw = Math.atan2(car.x - cam.x, -(car.y - cam.y));

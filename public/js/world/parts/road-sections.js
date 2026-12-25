@@ -15,9 +15,11 @@ export class RoadSectionsMixin {
   roadSection(r) {
     const C = this._roadSec || (this._roadSec = new WeakMap()); let s = C.get(r); if (s) return s;
     const P = r.pts, m = Math.floor(P.length / 4) * 2;
-    s = countryRoad(this.roadStandard(Math.max(0, this.countryAt(P[m], P[m + 1]))), r.cls, Math.min(r.a.pop || 0, r.b.pop || 0), rnd3(Math.round(P[0]), Math.round(P[1]), 0x21d));
+    s = countryRoad(this.roadStandard(Math.max(0, this.countryAt(P[m], P[m + 1]))), r.cls, this._roadPull(r), rnd3(Math.round(P[0]), Math.round(P[1]), 0x21d));
     C.set(r, s); return s;
   }
+  // how much traffic a road draws, as the size of two equal towns that would draw as much. An airport or a district counts as a twentieth of its town
+  _roadPull(r) { const a = r.a.pop, b = r.b.pop; return a && b ? Math.sqrt(a * b) : (a || b || 0) / 20; }
   roadHalf(r) { return this.roadSection(r).hw; }
 
   // ---------------------------------------------------------------- in towns

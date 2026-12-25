@@ -117,9 +117,10 @@ test('public car parks and crossings of every kind can be built in 3D', { timeou
   const w = world(), b = createChunkBuilder(w, null), spots = new Map();      // a chunk has the cells whose middle lies in it
   for (const c of w.cities.filter((c, i) => c.pop > 60000 && i % 3 === 0)) {
     if (spots.size > 5) break;
-    for (const [i, j] of [[0, 0], [1, 0], [0, 1]]) { const cl = w.cell(c, i, j); if (!cl) continue; const p = w.blocks(c, cl).find(b => b.type === 'parking'); if (p && !spots.has('parking')) { spots.set('parking', w.toWorld(c, (i + 0.5) * c.S, (j + 0.5) * c.S, [0, 0])); } }
     for (let i = -2; i < 3; i++) for (let j = -2; j < 3; j++) { const X = w.mainCrossing(c, i, j); if (X && /^(signals|assisted|police|deadpolice|give)$/.test(X.kind) && !spots.has(X.kind)) spots.set(X.kind, w.toWorld(c, (X.owner[0] + 0.5) * c.S, (X.owner[1] + 0.5) * c.S, [0, 0])); }
   }
+  // car parks as big as a block are rare: look in the quarters that may have one
+  search: for (const c of w.cities.filter(c => c.pop > 60000)) { const n = Math.min(8, w.cellRange(c)); for (let i = -n; i < n; i++) for (let j = -n; j < n; j++) { const cl = w.cell(c, i, j); if (cl && w.blockShare(c, cl.q, 'parking') && w.blocks(c, cl).some(b => b.type === 'parking')) { spots.set('parking', w.toWorld(c, (i + 0.5) * c.S, (j + 0.5) * c.S, [0, 0])); break search; } } }
   assert.ok(spots.has('parking') && spots.has('signals') && spots.size > 3, [...spots.keys()].join());
   for (const [k, [x, y]] of spots) { const g = b.buildChunk(Math.floor(x / 512), Math.floor(y / 512), 8); let r; do r = g.next(); while (!r.done); assert.ok(r.value.flat.n > 1000, k); if (k === 'signals') assert.ok(r.value.props.some(p => /^(trafficlight|signal)/.test(PROP_LIST[p[0]].key)), 'lights are there'); if (k === 'police') assert.ok(r.value.props.some(p => /^(trafficcop|policestand)$/.test(PROP_LIST[p[0]].key)), 'an officer is there'); }
 });

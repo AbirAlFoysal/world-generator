@@ -505,7 +505,8 @@ export class PropsMixin {
     const S = [], add = (P, w) => { if (P) for (let k = 0; k + 3 < P.length; k += 2) if (Math.max(P[k], P[k + 2]) > x0 - 40 && Math.min(P[k], P[k + 2]) < x1 + 40 && Math.max(P[k + 1], P[k + 3]) > y0 - 40 && Math.min(P[k + 1], P[k + 3]) < y1 + 40) S.push([P[k], P[k + 1], P[k + 2], P[k + 3], w]); };
     for (const r of this.roadsInRect(x0 - 40, y0 - 40, x1 + 40, y1 + 40)) add(r.trim || r.pts, this.roadHalf(r) + 1);
     for (const r of this.railsInRect(x0 - 40, y0 - 40, x1 + 40, y1 + 40)) add(r.p, 6);
-    return (x, y, r, lo = 0.0002) => !S.some(s => segDist(x, y, s[0], s[1], s[2], s[3]) < s[4] + r + m) && this.riverDist(x, y) > 5 + r && this.elev(x, y, 13) > lo;
+    const turns = this.turnsInRect(x0 - 40, y0 - 40, x1 + 40, y1 + 40);
+    return (x, y, r, lo = 0.0002) => !S.some(s => segDist(x, y, s[0], s[1], s[2], s[3]) < s[4] + r + m) && !turns.some(t => this.turnCovers(t, x, y, r + m)) && this.riverDist(x, y) > 5 + r && this.elev(x, y, 13) > lo;
   }
   placeProps(p) {
     const C = this._propP || (this._propP = new WeakMap()); if (C.has(p)) return C.get(p);
@@ -637,7 +638,8 @@ export class PropsMixin {
     for (const s of this.sitesInRect(X0 - 1500, Y0 - 1500, X1 + 1500, Y1 + 1500)) spots.push([s, -s.w / 2 - 10, -s.h / 2 - 10, s.w / 2 + 10, s.h / 2 + 10]);
     for (let b = Math.floor((Y0 - 100) / 3000); b <= Math.floor((Y1 + 100) / 3000); b++) for (let a = Math.floor((X0 - 100) / 3000); a <= Math.floor((X1 + 100) / 3000); a++) for (const fm of this.farmsteads(a, b)) { const y = this.farmLayout(fm).yard; spots.push([fm, y[0] - 4, y[1] - 4, y[2] + 4, y[3] + 4]); }
     const free = (x, y) => !spots.some(([p, a, b, d, e]) => { const dx = x - p.x, dy = y - p.y, u = dx * p.ca + dy * p.sa, v = -dx * p.sa + dy * p.ca; return u > a && u < d && v > b && v < e; }) && !(cities.length && this.inCity(x, y, cities));
-    const bed = this._propBed({ ox: X0, oy: Y0, cx: 0, cy: 0, ux: 1, uy: 0 }, taste, this.S, 2600, (x, y, r) => free(x, y) && (bed.on === 'kerb' || (bed.on === 'sea' ? this.elev(x, y, 12) < -0.0002 : dry(x, y, r, bed.on === 'shore' ? 0.00002 : undefined)))), rect = [0, 0, PROP_CELL, PROP_CELL];
+    const turns = this.turnsInRect(X0, Y0, X1, Y1);
+    const bed = this._propBed({ ox: X0, oy: Y0, cx: 0, cy: 0, ux: 1, uy: 0 }, taste, this.S, 2600, (x, y, r) => free(x, y) && (bed.on === 'kerb' ? !turns.some(t => this.turnCovers(t, x, y, r)) : (bed.on === 'sea' ? this.elev(x, y, 12) < -0.0002 : dry(x, y, r, bed.on === 'shore' ? 0.00002 : undefined)))), rect = [0, 0, PROP_CELL, PROP_CELL];
     const sites = bed.out.sites = this._outings(bed, X0, Y0, cities, dry, free, rect);
     for (const q of this.eventPropsInRect(X0, Y0, X1, Y1)) { const it = PROP_LIST[q[0]], a = Math.abs(q[3]) * it.rx + Math.abs(q[4]) * it.rz, b = Math.abs(q[4]) * it.rx + Math.abs(q[3]) * it.rz; bed.G.add(q[1] - X0 - a, q[2] - Y0 - b, q[1] - X0 + a, q[2] - Y0 + b, true); }      // room for what happens on them
     // beside the roads, walked from their own start so that rows run on from cell to cell
