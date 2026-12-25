@@ -157,6 +157,14 @@ export function inspect(mx, my) {
       row('Area', `${d ? d.name + ', ' : ''}${c.name}`), dir,
     ]);
   }
+  for (const X of state.crossList || []) if (Math.hypot(wx - X.x, wy - X.y) < Math.max(8, 8 * mpp)) {      // lights, officers or signs at a crossing
+    state.pick = { k: 'crossing', X, wx, wy, z }; return card(SeedWorld.CONTROLS[X.kind].label, 'Crossing', world.describeCrossing(X).map(q => row(...q)));
+  }
+  for (const e of state.eventList || []) {      // what happens on the road there
+    const dx = wx - e.x, dy = wy - e.y, s = dx * e.ux + dy * e.uy, d = -dx * e.uy + dy * e.ux; if (Math.hypot(dx, dy) > 9 * mpp && !(s > -6 && s < e.W + 6 && Math.abs(d + e.off) < e.half + 1)) continue;
+    state.pick = { k: 'event', e, wx, wy, z };
+    return card(e.name, SeedWorld.EVENT_GROUPS[e.group][0], e.rows.map(q => row(...q)));
+  }
   for (const s of state.stopList) if (Math.hypot(s.x - mx, s.y - my) < 8) {
     state.pick = { k: 'stop', s };
     const r1 = 1 + (s.seed * 7) % 90, r2 = 1 + (s.seed * 13 + 5) % 120;
@@ -448,7 +456,7 @@ function placeCard(wx, wy, z) {
           row('Getting there', ar ? `${(ar.len / 1000).toFixed(1)} km ${ar.cls === 3 ? 'gravel track' : 'access road'} from ${ar.a.name}` : 'beside the road'),
           row('Price', `≈ ${(p.stars * 35 + p.seed % 40)} per night`)]);
       }
-      case 'toll': return card(p.name, 'Motorway toll plaza', [row('Booths', '8 lanes (4 each way), 2 electronic-tag lanes'), row('Toll', `${(2 + hash(p.id) % 6).toFixed(2)} for cars, ×3 for lorries`), row('Buildings', B.map(b => b[5]).join(', ')), row('Motorway', rd ? rd.ref : '–')]);
+      case 'toll': return card(p.name, 'Motorway toll plaza', [row('Booths', (q => q ? `${q * 2} lanes (${q} each way), 4 of them for electronic tags` : 'closed, no longer in use')(world.plazaEvent(p) ? world.plazaEvent(p).props.filter(q => SeedWorld.PROP_LIST[q[0]].key === 'tollbooth').length / 2 : 0)), row('Toll', `${(2 + hash(p.id) % 6).toFixed(2)} for cars, ×3 for lorries`), row('Buildings', B.map(b => b[5]).join(', ')), row('Motorway', rd ? rd.ref : '–')]);
       case 'lookout': return card(p.name, 'Fire lookout tower', [row('Height', '≈ 20 m, 6 levels'), row('Manned', 'dry season, by forest rangers'), row('Watches over', world.places[p.parent] ? world.places[p.parent].name : 'the forest'), row('Access', 'unpaved forest track')]);
       case 'village': {
         const houses = B.filter(b => b[5] === 'House').length;

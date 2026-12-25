@@ -16,6 +16,8 @@
 // Every prop carries a variant number 0-999, shown as its id ("bench-417"). The number alone decides shape and colours, so
 // two props with one id always look alike, while two with different ids may look alike today and differ once a shape is added.
 
+import { CONTROL_PROPS, SIGNAL_SHAPES } from './traffic-control.js';
+
 export const MATERIALS = {
   wood: '#a07a4f', dwood: '#6b4a30', iron: '#2f3336', steel: '#9aa1a8', stone: '#b5afa3', dstone: '#8b867c', conc: '#bdb9b1', white: '#f1f0ec', black: '#1f2124', glass: '#9fc3d4',
   soil: '#6b4f37', water: '#4d93c9', leaf: '#4f8a3c', dleaf: '#356e2e', grass: '#79a852', straw: '#d2b45f', red: '#c23b2e', yellow: '#e3b32f', blue: '#2f69a8', green: '#3f8a4c', orange: '#e07b2c',
@@ -382,7 +384,7 @@ stopsign|Stop sign|o||c 0 0 .035 0 2.4 steel;w 0 2.3 .05 .38 .03 red;b 0 .07 .5 
 parkingsign|Parking sign|o||c 0 0 .035 0 2.5 steel;b 0 .05 .45 .03 2 2.5 blue;b -.06 .07 .06 .01 2.1 2.4 white;b .03 .07 .18 .01 2.26 2.4 white
 warnsign|Warning sign|o||c 0 0 .035 0 2.4 steel;l -.35 2 .05 0 2.55 .05 .08 red;l .35 2 .05 0 2.55 .05 .08 red;l -.35 2 .05 .35 2 .05 .08 red
 streetname|Street-name sign|o|paint|c 0 0 .03 0 2.6 steel;b 0 0 .9 .03 2.4 2.6 A;b 0 0 .03 .8 2.2 2.38 A
-trafficlight|Traffic light|o||c 0 0 .07 0 3.2 iron;b 0 .12 .3 .22 2.3 3.2 black;w 0 3.03 .24 .1 .02 red;w 0 2.75 .24 .1 .02 yellow;w 0 2.47 .24 .1 .02 green
+${SIGNAL_SHAPES}
 cone|Traffic cone|o||b 0 0 .38 .38 0 .04 orange;c 0 0 .14 .04 .72 orange .03;c 0 0 .1 .32 .48 white .07
 roadworks|Roadworks|o||b 0 0 1.6 1 0 .04 mud;b 0 -.7 1.8 .06 .7 .95 red;b -.8 -.7 .06 .4 0 .95 white;b .8 -.7 .06 .4 0 .95 white;c -.9 .6 .14 0 .7 orange .03;c .9 .6 .14 0 .7 orange .03;c .2 0 .5 0 .4 dstone 0
 manhole|Manhole cover|o||c 0 0 .33 0 .02 iron
@@ -752,6 +754,102 @@ fuelpump|Fuel pump island|o|paint|b 0 0 5 1.1 0 .16 conc;b -.9 0 .9 .5 .16 1.9 A
 vacpoint|Car vacuum|e|paint|b 0 0 .6 .45 0 1.3 A;c 0 0 .22 1.3 1.75 steel;l .3 1.2 0 .5 .2 .2 .07 black
 carwash|Drive-through car wash|o|paint|b -2.25 0 .3 9 0 3.3 A;b 2.25 0 .3 9 0 3.3 A;b 0 0 4.8 9.2 3.3 3.7 white;b 0 4.55 4.8 .15 3 4.3 A;b 0 -4.55 4.8 .15 3 4.3 A;c -1.7 2 .4 .1 2.7 blue;c 1.7 2 .4 .1 2.7 blue;c -1.7 -2 .4 .1 2.7 red;c 1.7 -2 .4 .1 2.7 red
 displaycar|New car on a display stand|o|car|b 0 0 5 2.4 0 .55 #dfe2e4;b 0 0 5.05 2.45 .4 .5 #2f6fb5;b 0 0 4.6 1.8 .83 1.4 A;b -.15 0 2.2 1.55 1.4 1.93 glass;b -.15 0 1.8 1.5 1.93 1.98 A;w -1.4 .88 .8 .33 .22 tyre;w -1.4 .88 -.8 .33 .22 tyre;w 1.4 .88 .8 .33 .22 tyre;w 1.4 .88 -.8 .33 .22 tyre
+# On the road
+workssign|Roadworks sign|o||b 0 -.12 .7 .05 0 .06 iron;b 0 -.08 .05 .05 0 .7 iron;l -.3 .62 0 .3 1.22 0 .85 orange .03;b 0 .02 .1 .01 .75 1.1 black;b .1 .02 .2 .01 .75 .85 black
++|on a post|c 0 0 .035 0 2.6 steel;l -.3 1.85 .04 .3 2.45 .04 .85 orange .03;b 0 .07 .1 .01 1.95 2.3 black;b .1 .07 .2 .01 1.95 2.05 black
+diversionsign|Diversion sign|o||b -.5 0 .05 .3 0 .06 iron;b .5 0 .05 .3 0 .06 iron;b -.5 0 .05 .05 0 1.4 iron;b .5 0 .05 .05 0 1.4 iron;b 0 .03 1.3 .03 .75 1.35 yellow;b -.05 .055 .7 .01 1.01 1.09 black;l .15 1.05 .055 .4 1.05 .055 .22 black .01
+roadclosed|Road-closed barrier|o||b -1.05 0 .08 .7 0 .08 iron;b 1.05 0 .08 .7 0 .08 iron;b -1.05 0 .07 .07 0 1.55 white;b 1.05 0 .07 .07 0 1.55 white;b 0 0 2.4 .05 .45 .65 red;b 0 0 2.4 .05 .85 1.05 red;b 0 0 2.4 .05 1.3 1.5 red;b -.6 0 .35 .06 .45 .65 white;b .6 0 .35 .06 .45 .65 white;b 0 0 .35 .06 .85 1.05 white;b -.9 0 .3 .06 .85 1.05 white;b .9 0 .3 .06 .85 1.05 white;b -.6 0 .35 .06 1.3 1.5 white;b .6 0 .35 .06 1.3 1.5 white;c -1.05 0 .07 1.55 1.72 orange;c 1.05 0 .07 1.55 1.72 orange
+drumtraffic|Traffic drum|o||c 0 0 .3 0 .08 black;c 0 0 .26 .08 1 orange .2;c 0 0 .255 .35 .5 white .245;c 0 0 .235 .68 .83 white .225;c 0 0 .05 1 1.1 black
+jersey|Concrete barrier block|o||b 0 0 3 .6 0 .22 conc;b 0 0 3 .36 .22 .4 conc;b 0 0 3 .22 .4 .85 conc
++|with reflectors|b 0 0 3 .6 0 .22 conc;b 0 0 3 .36 .22 .4 conc;b 0 0 3 .22 .4 .85 conc;b -1 0 .1 .26 .65 .75 yellow;b 1 0 .1 .26 .65 .75 yellow
+plasticblock|Water-filled barrier|o||b 0 0 1.5 .45 0 .35 red;b 0 0 1.5 .3 .35 .9 red
++|white|b 0 0 1.5 .45 0 .35 white;b 0 0 1.5 .3 .35 .9 white
+worksfence|Works barrier|o||b -.95 0 .06 .5 0 .06 black;b .95 0 .06 .5 0 .06 black;b 0 0 2 .05 .15 .3 orange;b 0 0 2 .05 .8 1 orange;b -.5 0 .3 .06 .8 1 white;b .5 0 .3 .06 .8 1 white;b -.95 0 .05 .05 0 1 orange;b .95 0 .05 .05 0 1 orange
+tempsignal|Portable traffic light|o||b 0 0 .75 .5 0 .6 yellow;c 0 0 .05 .6 2.2 steel;b 0 .05 .34 .24 2.1 3 black;w 0 2.84 .18 .1 .03 red;w 0 2.55 .18 .1 .03 yellow;w 0 2.26 .18 .1 .03 green
+stopgo|Worker with a stop-go sign|o|paint cloth skin|b -.1 0 .16 .2 0 .85 B;b .1 0 .16 .2 0 .85 B;b 0 0 .44 .26 .85 1.45 orange;b 0 0 .45 .27 1.08 1.14 white;s 0 1.63 0 .13 C .16;c 0 0 .16 1.7 1.84 A .1;l -.26 1.4 0 -.29 .85 .05 .1 orange;l .26 1.4 0 .45 1.15 .2 .1 orange;c .47 .22 .025 0 2 steel;w .47 2.2 .22 .3 .03 red;b .47 .24 .4 .01 2.15 2.25 white
++|showing go|b -.1 0 .16 .2 0 .85 B;b .1 0 .16 .2 0 .85 B;b 0 0 .44 .26 .85 1.45 orange;b 0 0 .45 .27 1.08 1.14 white;s 0 1.63 0 .13 C .16;c 0 0 .16 1.7 1.84 A .1;l -.26 1.4 0 -.29 .85 .05 .1 orange;l .26 1.4 0 .45 1.15 .2 .1 orange;c .47 .22 .025 0 2 steel;w .47 2.2 .22 .3 .03 green;b .47 .24 .4 .01 2.15 2.25 white
+arrowboard|Flashing arrow trailer|o||b 0 0 1.5 1.1 .4 .6 yellow;w -.8 .32 0 .32 .18 tyre x;w .8 .32 0 .32 .18 tyre x;b 0 -.1 .1 .1 .6 1.6 iron;b 0 0 2.4 .1 1.5 2.7 black;b .1 .06 1.5 .02 2.05 2.15 lamp;l -.65 2.1 .06 -.25 2.5 .06 .1 lamp .02;l -.65 2.1 .06 -.25 1.7 .06 .1 lamp .02
+crashtruck|Truck with a crash cushion|o||b -.6 0 4.8 2.4 1 1.9 yellow;b 2.6 0 1.7 2.4 .55 2.6 yellow;b 3.3 0 .35 2.1 1.6 2.35 glass;b 0 0 6.4 1 .6 1 iron;b -4.1 0 2.2 2.2 .45 1.05 #e9d24a;b -5.22 0 .05 2.2 .45 1.05 red;b -2.95 0 .1 2.2 2 3.2 black;l -3.02 2.6 -.8 -3.02 2.6 .8 .12 lamp;l -3.02 2.6 -.8 -3.02 2.95 -.4 .12 lamp;l -3.02 2.6 -.8 -3.02 2.25 -.4 .12 lamp;w -2 .5 1 .5 .35 tyre;w -2 .5 -1 .5 .35 tyre;w 2.4 .5 1 .5 .35 tyre;w 2.4 .5 -1 .5 .35 tyre
+paver|Asphalt paver|o||b 0 0 3.4 2.4 .3 1.5 yellow;b 0 1.05 3.2 .4 0 .75 black;b 0 -1.05 3.2 .4 0 .75 black;b 2.4 0 1.5 2.9 .4 1.25 iron;b 2.4 0 1.2 2.4 1.25 1.3 black;b -2.3 0 .9 3.2 .02 .55 iron;b -.6 0 2 2.4 2.75 2.85 yellow;b -1.4 1 .07 .07 1.5 2.75 iron;b -1.4 -1 .07 .07 1.5 2.75 iron;b .3 1 .07 .07 1.5 2.75 iron;b .3 -1 .07 .07 1.5 2.75 iron;b -1 0 .5 .5 1.5 2 black
+milling|Road milling machine|o||b 0 0 5.6 2.3 .7 2.2 orange;b -2.2 0 .9 .8 0 .75 black;b 2.2 0 .9 .8 0 .75 black;b 0 0 1.6 2.4 .1 .9 iron;l 2.8 1.6 0 6.2 3.4 0 .5 iron .9;b -.8 0 1.6 2 2.2 2.3 iron;b -.8 0 2 2.2 3 3.1 orange;b -1.6 0 .08 1.8 2.2 3 iron;b 0 0 .08 1.8 2.2 3 iron
+linemarker|Line-marking machine|o||b 0 0 1.5 .7 .3 .9 orange;w -.5 .25 .3 .25 .1 tyre;w -.5 .25 -.3 .25 .1 tyre;w .55 .22 0 .22 .12 tyre;c .1 0 .22 .9 1.35 steel;l -.7 .8 0 -1.05 1.15 0 .05 black;l -1.05 1.15 -.3 -1.05 1.15 .3 .05 black
+sweeper|Road sweeper|o||b -.7 0 3.6 2.2 .7 2.6 orange;b 1.9 0 1.6 2.2 .5 2.5 white;b 2.55 0 .35 2 1.4 2.3 glass;c .6 1 .4 0 .3 black;c .6 -1 .4 0 .3 black;w -1.6 .45 .9 .45 .3 tyre;w -1.6 .45 -.9 .45 .3 tyre;w 1.8 .45 .9 .45 .3 tyre;w 1.8 .45 -.9 .45 .3 tyre;b 1.9 0 .3 1.2 2.5 2.65 orange
+mowertractor|Verge mower|o||b .4 0 2.6 1 .7 1.5 green;b -.6 0 1.3 1.5 1.3 2.6 glass;b -.6 0 1.4 1.6 2.6 2.7 green;w -.8 .75 .85 .75 .4 tyre;w -.8 .75 -.85 .75 .4 tyre;w 1.3 .45 .75 .45 .3 tyre;w 1.3 .45 -.75 .45 .3 tyre;l -1.5 1.2 .4 -1.6 2 1.8 .18 iron;l -1.6 2 1.8 -1.6 .5 3 .16 iron;b -1.6 3 .9 1.5 .1 .5 orange;b -.6 0 .25 .25 2.7 2.9 orange
+platformtruck|Platform lift truck|o||b -.8 0 4.4 2.2 .9 1.2 white;b 2.2 0 1.6 2.2 .5 2.4 white;b 2.85 0 .35 2 1.4 2.2 glass;c -1 0 .4 1.2 1.8 orange;l -1 1.7 0 .8 6.2 0 .3 orange;l .8 6.2 0 -.9 9.4 0 .24 orange;b -1.3 0 1 1.3 9.2 10.2 yellow;w -1.9 .45 .9 .45 .3 tyre;w -1.9 .45 -.9 .45 .3 tyre;w 2 .45 .9 .45 .3 tyre;w 2 .45 -.9 .45 .3 tyre
+mobilecrane|Mobile crane|o||b 0 0 9 2.5 .8 1.5 yellow;b 3.8 0 1.4 2.4 1.5 2.6 yellow;b 4.3 0 .5 2.1 1.8 2.5 glass;b -1.6 0 3 2.3 1.5 2.8 yellow;b -2.6 0 1 2.4 1.6 2.6 iron;l -1.6 2.8 0 5 11.8 0 .55 yellow;l 5 11.6 0 5 7 0 .04 black;b 5 0 .3 .3 6.6 7 orange;b -3.6 0 .4 5.4 .1 .5 yellow;b 2.4 0 .4 5.4 .1 .5 yellow;w -3 .6 1 .6 .4 tyre;w -3 .6 -1 .6 .4 tyre;w 0 .6 1 .6 .4 tyre;w 0 .6 -1 .6 .4 tyre;w 3.2 .6 1 .6 .4 tyre;w 3.2 .6 -1 .6 .4 tyre
+snowplough|Snowplough|o||b -1 0 4.4 2.4 1.1 2.4 orange;b 2.1 0 1.7 2.4 .6 2.7 orange;b 2.8 0 .35 2.1 1.6 2.45 glass;b 0 0 6 1 .6 1.1 iron;l 3.9 .55 -1.6 4.5 .55 1.6 .9 yellow .15;c -3.4 0 .35 .4 .9 iron;b 2.1 0 .3 1.4 2.7 2.88 orange;w -2.2 .5 1 .5 .35 tyre;w -2.2 .5 -1 .5 .35 tyre;w 2 .5 1 .5 .35 tyre;w 2 .5 -1 .5 .35 tyre
+workstent|Works tent|o||b 0 0 1.8 1.6 0 1.4 white;g 0 0 1.9 1.7 1.4 2 white;b 0 0 1.82 1.62 .5 .7 red
+trench|Open trench|o||b 0 0 6 1.3 0 .03 mud;b 0 0 5.8 .8 .03 .04 #231a13;l -2.8 .06 0 2.8 .06 0 .2 yellow
++|water main|b 0 0 6 1.3 0 .03 mud;b 0 0 5.8 .8 .03 .04 #231a13;l -2.8 .08 0 2.8 .08 0 .28 blue
++|cables|b 0 0 6 1 0 .03 mud;b 0 0 5.8 .6 .03 .04 #231a13;l -2.8 .06 -.12 2.8 .06 -.1 .08 orange;l -2.8 .06 .05 2.8 .06 .08 .08 black;l -2.8 .06 .16 2.8 .06 .18 .06 red
+spoil|Heap of dug-up earth|n||s 0 0 0 1.1 mud .75;s .9 0 .2 .8 mud .5;s -.9 0 -.1 .8 soil .5
+freshasphalt|Fresh asphalt|o||b 0 0 12 3 0 .02 #1d1e20
+milled|Milled road surface|o||b 0 0 12 3 0 .015 #77726a;b 0 -1 12 .12 .015 .02 #625d56;b 0 -.3 12 .12 .015 .02 #625d56;b 0 .4 12 .12 .015 .02 #625d56;b 0 1.1 12 .12 .015 .02 #625d56
+asphaltpatch|Patched asphalt|o||b 0 0 3.2 1.8 0 .02 #2c2d30
++|small|b 0 0 1.4 1.1 0 .02 #2c2d30
+potholes|Potholes|o||c 0 0 .5 0 .015 #3a332c;c 0 0 .34 .015 .02 #7f8a8c;c 1.2 .6 .32 0 .015 #3a332c;c -1.1 -.5 .4 0 .015 #3a332c;c -.4 .9 .22 0 .015 #2f2a25
++|deep|c 0 0 .8 0 .015 #3a332c;c .1 0 .55 .015 .02 #2a241f;c -1.2 .5 .45 0 .015 #3a332c;s .7 .02 .5 .12 dstone .06;s -.6 .02 -.6 .1 dstone .05
+sinkhole|Sinkhole|o||c 0 0 2.7 0 .03 #5b5650;c .1 0 2.3 .03 .045 #3b2f25;c .15 .05 1.7 .045 .055 #0f0c0a;l 2.2 .1 1 2.9 .25 1.4 .12 #44464a .9;l -2.3 .1 -.8 -2.9 .22 -1.3 .12 #44464a .8
+coach|Coach|o|paint|b 0 0 11.8 2.5 .4 1.4 A;b 0 0 11.7 2.45 1.4 2.6 glass;b 0 0 11.8 2.5 2.6 3.2 white;b 5.7 0 .3 2.3 1 2.6 glass;w -3.8 .5 1.1 .5 .3 tyre;w -3.8 .5 -1.1 .5 .3 tyre;w 3.6 .5 1.1 .5 .3 tyre;w 3.6 .5 -1.1 .5 .3 tyre
+towtruck|Recovery truck|o||b -1.2 0 4.6 2.3 .9 1.15 iron;b 2 0 1.8 2.3 .55 2.4 yellow;b 2.7 0 .35 2 1.5 2.2 glass;l -2.6 1.1 0 -4 2.2 0 .22 yellow;l -4 2.2 0 -4 .8 0 .04 black;b 2 0 .3 1.4 2.4 2.6 orange;w -2 .45 1 .45 .3 tyre;w -2 .45 -1 .45 .3 tyre;w 2 .45 1 .45 .3 tyre;w 2 .45 -1 .45 .3 tyre
+carcrashed|Crashed car|o|car|b -.4 0 3.5 1.8 .25 .85 A;b -.3 0 2.1 1.5 .85 1.35 glass;b -.35 0 1.7 1.45 1.35 1.4 A;l 1.3 .75 0 1.95 1.05 .1 .1 A 1.6;b 1.6 0 .7 1.5 .25 .6 iron;w -1.4 .33 .8 .33 .22 tyre;w -1.4 .33 -.8 .33 .22 tyre;w 1.25 .3 .85 .3 .22 tyre;w 1.3 .3 -.75 .3 .22 tyre
++|hit from behind|b .35 0 3.7 1.8 .28 .85 A;b .1 0 2.2 1.55 .85 1.38 glass;b .1 0 1.8 1.5 1.38 1.43 A;l -1.5 .8 0 -2 1.1 -.1 .1 A 1.6;b -1.75 0 .5 1.5 .25 .6 iron;w -1.3 .33 .8 .33 .22 tyre;w -1.3 .33 -.8 .33 .22 tyre;w 1.5 .33 .8 .33 .22 tyre;w 1.5 .33 -.8 .33 .22 tyre
++|hit in the side|b 0 -.15 4.4 1.5 .28 .85 A;b -.15 -.1 2.1 1.35 .85 1.3 glass;b -.15 -.1 1.7 1.3 1.3 1.35 A;l -.9 .55 .62 .9 .6 .5 .5 iron .1;w -1.4 .33 .8 .33 .22 tyre;w -1.4 .33 -.8 .33 .22 tyre;w 1.4 .33 .8 .33 .22 tyre;w 1.4 .33 -.8 .33 .22 tyre
+caroverturned|Overturned car|o|car|b 0 0 4.4 1.8 .55 1.12 A;b .1 0 2 1.45 .1 .55 glass;b .1 0 1.8 1.4 0 .1 A;b 0 0 4 1.5 1.12 1.18 iron;w -1.4 1.2 .8 .33 .22 tyre;w -1.4 1.2 -.8 .33 .22 tyre;w 1.4 1.2 .8 .33 .22 tyre;w 1.4 1.2 -.8 .33 .22 tyre
+lorryoverturned|Overturned lorry|o|paint|b -1 0 6.2 2.5 .02 2.4 A;b 3.1 .1 1.7 2 .02 2.3 white;b 3.95 .1 .1 1.2 .3 2 glass;b 0 -1.45 7.4 .4 .7 1.7 iron;c -2.5 -1.55 .5 .2 .55 tyre;c -2.5 -1.55 .5 1.85 2.2 tyre;c 2.6 -1.55 .5 .2 .55 tyre;c 2.6 -1.55 .5 1.85 2.2 tyre
+motorbikedown|Motorcycle on its side|o|paint|c -.7 0 .31 .05 .18 black;c .7 .05 .31 .05 .18 black;b 0 0 1 .4 .08 .4 steel;b .1 .35 .6 .5 .1 .4 A
+triangle|Warning triangle|o||l -.25 .06 0 .25 .06 0 .06 red;l -.25 .06 0 0 .48 0 .06 red;l .25 .06 0 0 .48 0 .06 red;b 0 0 .4 .12 0 .03 black
+skidmarks|Skid marks|o||l -5 .01 -.7 5 .01 -.5 .02 #26272a .22;l -5 .01 .7 5 .01 .9 .02 #26272a .22
+debris|Broken parts|o||b 0 0 .3 .2 0 .08 black;b .7 .5 .18 .12 0 .05 steel;b -.6 .4 .12 .1 0 .04 glass;b .3 -.6 .1 .14 0 .04 glass;b -.8 -.4 .35 .1 0 .06 red;b 1 -.2 .1 .08 0 .03 glass
+tyreshreds|Shredded tyre|o||l -.7 .04 0 -.1 .1 .2 .06 tyre .2;l .2 .04 -.2 .8 .08 .1 .06 tyre .22;b -.3 .7 .3 .12 0 .05 tyre;b .9 .6 .2 .1 0 .04 tyre
+oilslick|Oil on the road|o||c 0 0 1.4 0 .015 #17181b;c 1.1 .4 .8 0 .012 #17181b;c -1 -.3 .7 0 .012 #17181b
+spilledload|Spilled load|o||b 0 0 .8 .6 0 .5 wood;b 1.1 .5 .8 .6 0 .5 wood;b -1 .6 .6 .8 0 .5 wood;l 2 .3 -.5 2.6 .3 .3 .6 wood;s -.3 .15 -1 .45 sand .2;s .9 .1 -.8 .5 sand .15
++|sacks|s 0 .15 0 .5 cream .18;s .9 .15 .4 .5 cream .18;s -.9 .15 .3 .5 cream .18;s .3 .15 -.9 .5 cream .18;s -.8 .15 -.8 .5 cream .18;s 1.7 .15 -.4 .5 cream .18
++|fruit|b 0 0 .6 .4 0 .3 wood;b 1 .6 .6 .4 0 .3 wood;s .5 .08 -.4 .08 orange;s .8 .08 -.7 .08 orange;s -.4 .08 .5 .08 orange;s -.7 .08 -.2 .08 orange;s -.9 .08 .7 .08 orange;s 1.5 .08 0 .08 orange;s .2 .08 .9 .08 orange;s -1.3 .08 .2 .08 orange
+treedown|Fallen tree|o||l -4.6 .45 0 2.6 .5 .1 .55 bark;s -4.9 .3 0 .9 soil .7;l 1 .5 0 3.2 1.4 1.2 .2 bark;l .6 .5 0 2.8 1 -1.3 .2 bark;s 3.4 .9 .2 1.8 green 1.1;s 4.8 .8 -.6 1.4 dleaf .9;s 3.6 .8 -1.4 1.2 dleaf .8
++|bare|l -4.6 .45 0 4.4 .4 .1 .5 bark;s -4.9 .3 0 .9 soil .7;l .5 .5 0 3 1.5 1.5 .18 bark;l 1.2 .5 0 3.6 1 -1.4 .18 bark;l 2.4 .5 0 4.8 1.3 .9 .14 bark
+polesdown|Fallen pole and wires|o||l -4.2 .16 0 3.6 .2 0 .3 dwood;l 3 .3 -.9 3 .3 .9 .14 dwood;l 3 .2 -.8 -5 .05 -2 .04 black;l 3 .2 .8 -5 .05 2.2 .04 black
+mudslide|Landslide|o||s 0 -.2 0 3 mud 1.7;s 2.4 -.2 .8 2.2 mud 1.1;s -2.3 -.2 .5 2.3 soil 1.2;s .6 -.2 1.9 2.2 soil .8;s 1 .8 .6 .6 dstone .5;s -1.4 .5 1.2 .5 stone .4;s 2.6 .3 2 .4 dstone .35;l -1 1 0 1.6 1.7 .8 .2 bark
+rockslide|Rockfall|o||s 0 .5 0 1.1 dstone .9;s 1.7 .3 .6 .7 stone .55;s -1.5 .3 -.4 .75 dstone .6;s .6 .2 1.6 .45 dstone .35;s -.8 .15 1.3 .35 stone .3;s 2.6 .12 -.6 .3 dstone .25;s -2.5 .12 .8 .3 stone .22
+floodwater|Flood water|o||c 0 0 6 0 .04 #8d8266;c 3 1.5 3.4 0 .042 #8d8266;c -3 -1.2 3.6 0 .042 #8d8266
+snowdrift|Snowdrift|o||s 0 -.1 0 3 white 1.1;s 2.3 -.1 .5 2.2 white .8;s -2.4 -.1 -.3 2.3 white .75
+sanddrift|Sand drift|o||s 0 -.1 0 3.2 sand .8;s 2.6 -.1 .4 2.4 sand .55;s -2.6 -.1 -.4 2.5 sand .5
+washout|Washed-out road edge|o||b 0 0 7 2.2 0 .02 mud;b 0 .3 6.4 1.6 .02 .03 #33271c;l -3 .1 -.9 -1 .2 -.8 .1 #44464a .7;l 1 .1 -1 3 .2 -.7 .1 #44464a .6
+burstmain|Burst water main|o||c 0 0 2.4 0 .03 #7f94a3;c 0 0 .5 .03 .05 #2a2420;c 0 0 .22 0 2.6 #dfeef4 .08;s 0 2.7 0 .6 #dfeef4 .5;s .3 1.6 .1 .3 #dfeef4 .4
+speedbump|Speed bump|o||b 0 0 3 .5 0 .04 black;b 0 0 3 .3 .04 .07 black;b -1.1 0 .4 .51 0 .045 yellow;b -.3 0 .4 .51 0 .045 yellow;b .5 0 .4 .51 0 .045 yellow;b 1.2 0 .3 .51 0 .045 yellow
+speedcamera|Speed camera|o||c 0 0 .07 0 2.4 iron;b 0 0 .55 .75 2.4 3.05 yellow;b -.12 .38 .16 .02 2.65 2.85 black;b .14 .38 .16 .02 2.65 2.85 glass
++|grey column|c 0 0 .28 0 2.7 #6d7277;c 0 0 .285 1.7 1.95 black;c 0 0 .285 2.2 2.4 black
++|on an arm|c 0 0 .1 0 6 steel;l 0 5.9 0 -3 5.9 0 .1 steel;b -1.4 .1 .3 .5 5.4 5.8 white;b -2.8 .1 .3 .5 5.4 5.8 white
+speeddisplay|Your-speed display|o||c 0 0 .05 0 2.2 steel;b 0 .06 .75 .1 1.6 2.6 black;b -.15 .12 .06 .01 1.75 2.25 #ff9d3a;b .15 .12 .06 .01 1.75 2.25 #ff9d3a;b .15 .12 .26 .01 2.2 2.26 #ff9d3a;b 0 -.12 .5 .3 2.62 2.66 #24355a
+messageboard|Overhead message sign|o||b 5.6 0 .45 .45 0 7.4 steel;b 0 0 11.4 .3 6.9 7.3 steel;b -1.6 .25 7 .5 5.4 7.2 black;b -1.6 .51 5.6 .02 6.6 6.75 #ffb347;b -1.9 .51 5 .02 6.2 6.35 #ffb347;b -1.4 .51 4 .02 5.8 5.95 #ffb347
+tollgantry|Electronic toll gantry|o||b 5.8 0 .5 .5 0 7.2 steel;b -.2 .5 12 .2 6.7 7.1 steel;b -.2 -.5 12 .2 6.7 7.1 steel;b -4.5 .7 .4 .5 6.1 6.7 white;b -1 .7 .4 .5 6.1 6.7 white;b 2.5 .7 .4 .5 6.1 6.7 white;b -2.7 -.7 1.2 .3 6.2 6.7 blue;b .8 -.7 1.2 .3 6.2 6.7 blue
+tollbooth|Toll booth|o||b 0 0 13 1.5 0 .22 conc;b -5.9 0 1 1.3 .22 .9 yellow;b 0 0 2.4 1.2 .22 1.1 white;b 0 0 2.4 1.2 1.1 2.4 glass;b 0 0 2.6 1.4 2.4 2.6 blue;b 2.6 0 .5 .5 .22 5.3 conc;b 0 0 9 5 5.3 5.9 white;b -4.52 0 .04 5 5.4 5.8 blue;b -4.55 1.9 .04 .5 5.42 5.78 green;b 4.2 .5 .3 .3 .22 1.15 yellow;l 4.2 1 .5 4.2 1.05 3.4 .1 red
++|tag lane|b 0 0 13 1.5 0 .22 conc;b -5.9 0 1 1.3 .22 .9 yellow;b 0 0 .8 .6 .22 1.9 white;b 0 0 .82 .62 1.3 1.6 blue;b 2.6 0 .5 .5 .22 5.3 conc;b 0 0 9 5 5.3 5.9 white;b -4.52 0 .04 5 5.4 5.8 blue;b -4.55 1.9 .04 .5 5.42 5.78 #7a4fc0;b 4.2 .5 .3 .3 .22 1.15 yellow;l 4.2 1 .5 4.2 3.9 1.2 .1 red
+tollhut|Toll keeper's hut|o|paint|b 0 0 2 1.6 0 1 A;b 0 0 1.95 1.55 1 2 glass;b 0 0 2.5 2.1 2 2.15 A;b 0 .82 .7 .04 1.1 1.4 white
+boomgate|Barrier arm|o||b -1.9 0 .35 .35 0 1.1 yellow;l -1.9 1 0 1.9 1 0 .1 red;b -.8 0 .4 .11 .94 1.06 white;b .2 0 .4 .11 .94 1.06 white;b 1.2 0 .4 .11 .94 1.06 white
++|raised|b -1.9 0 .35 .35 0 1.1 yellow;l -1.9 1 0 -1.1 4.6 0 .1 red;l -1.7 1.9 0 -1.6 2.35 0 .11 white;l -1.45 3 0 -1.35 3.45 0 .11 white
+rampgate|Pole across the road|o||c -2 0 .1 0 1.1 dwood;c 2 0 .1 0 1.1 dwood;l -2.6 1.05 0 2.2 1.05 0 .12 wood;s -2.7 1 0 .28 stone;b 0 0 .4 .14 .98 1.12 red
+sandbagpost|Sandbag guard post|o||b 0 .9 2.8 .5 0 1 sand;b -1.2 0 .5 1.8 0 1 sand;b 1.2 0 .5 1.8 0 1 sand;b 0 .9 2.9 .52 .3 .34 mud;b 0 .9 2.9 .52 .64 .68 mud;c -1.2 -.8 .05 0 2.4 dwood;c 1.2 -.8 .05 0 2.4 dwood;c -1.2 .9 .05 1 2.4 dwood;c 1.2 .9 .05 1 2.4 dwood;b 0 0 3 2.3 2.4 2.5 #6b7350
+spikestrip|Spike strip|o||b 0 0 3 .35 0 .05 black;b 0 0 2.8 .06 .05 .1 steel
+oilbarrel|Striped oil drum|o||c 0 0 .29 0 .88 red;c 0 0 .295 .28 .58 white
+armytruck|Army truck|o||b -1 0 4.6 2.4 1 1.7 #5b6344;b -1 0 4.5 2.35 1.7 3 #6f7753;b 2.4 0 1.7 2.4 .7 2.5 #5b6344;b 3.05 0 .35 2.1 1.7 2.35 glass;b 0 0 6.6 1 .6 1 iron;w -2.4 .55 1 .55 .35 tyre;w -2.4 .55 -1 .55 .35 tyre;w -1.2 .55 1 .55 .35 tyre;w -1.2 .55 -1 .55 .35 tyre;w 2.4 .55 1 .55 .35 tyre;w 2.4 .55 -1 .55 .35 tyre
+radartripod|Speed radar on a tripod|o||l 0 1.1 0 -.3 0 .3 .03 iron;l 0 1.1 0 .3 0 .3 .03 iron;l 0 1.1 0 0 0 -.35 .03 iron;b 0 0 .3 .35 1.1 1.4 black;b 0 .18 .2 .02 1.15 1.35 glass
+weighpads|Axle scales|o||b -1.1 0 .9 .8 0 .06 steel;b 1.1 0 .9 .8 0 .06 steel;l -1.1 .03 .4 2.4 .03 .9 .04 black;b 2.5 .9 .4 .3 0 .5 yellow
+officer|Police officer|o|cloth skin|b -.1 0 .16 .2 0 .85 #26304a;b .1 0 .16 .2 0 .85 #26304a;b 0 0 .42 .25 .85 1.45 #2c3a5c;b 0 0 .43 .26 1.05 1.2 #d8e04a;s 0 1.63 0 .13 B .16;c 0 0 .15 1.72 1.82 A .14;l -.26 1.4 0 -.29 .85 .05 .1 #2c3a5c;l .26 1.4 0 .3 .85 .05 .1 #2c3a5c
++|stopping traffic|b -.1 0 .16 .2 0 .85 #26304a;b .1 0 .16 .2 0 .85 #26304a;b 0 0 .42 .25 .85 1.45 #2c3a5c;b 0 0 .43 .26 1.05 1.2 #d8e04a;s 0 1.63 0 .13 B .16;c 0 0 .15 1.72 1.82 A .14;l -.26 1.4 0 -.29 .85 .05 .1 #2c3a5c;l .26 1.4 0 .4 1.75 .3 .1 #2c3a5c;b .42 .35 .1 .04 1.75 1.95 white
+soldier|Soldier|o|skin|b -.1 0 .16 .2 0 .85 #5f6648;b .1 0 .16 .2 0 .85 #5f6648;b 0 0 .44 .27 .85 1.45 #6b7350;s 0 1.63 0 .13 A .16;s 0 1.73 0 .16 #55603f .12;l -.26 1.4 0 -.1 1.1 .22 .1 #6b7350;l .26 1.4 0 .1 1.15 .22 .1 #6b7350
+stretcher|Stretcher|o||b 0 0 1.9 .6 .7 .8 orange;b -.75 0 .3 .5 .8 .88 white;l -.8 .1 -.25 .8 .7 -.25 .04 steel;l .8 .1 -.25 -.8 .7 -.25 .04 steel;l -.8 .1 .25 .8 .7 .25 .04 steel;l .8 .1 .25 -.8 .7 .25 .04 steel;w -.8 .08 0 .08 .5 black;w .8 .08 0 .08 .5 black
+personrun|Runner|o|paint cloth skin|l -.1 .85 0 -.14 .45 .28 .15 C;l -.14 .45 .28 -.14 .1 -.05 .12 C;l .1 .85 0 .12 .5 -.12 .15 C;l .12 .5 -.12 .12 .35 -.5 .12 C;b 0 .04 .4 .24 .85 1.42 A;b 0 .17 .22 .01 1.1 1.3 white;b 0 0 .4 .24 .72 .88 B;s 0 1.62 .08 .13 C .16;s 0 1.72 .05 .13 #3b2a20 .09;l -.25 1.38 0 -.28 1.1 .25 .09 C;l .25 1.38 0 .28 1.1 -.2 .09 C
+cyclistrace|Racing cyclist|o|paint skin|w -.52 .34 0 .34 .04 black;w .52 .34 0 .34 .04 black;l -.52 .34 0 -.15 .8 0 .04 A;l -.15 .8 0 .4 .8 0 .04 A;l .52 .34 0 .38 .95 0 .04 A;l 0 .34 0 .4 .8 0 .04 A;l -.15 .95 .08 .1 .4 .1 .13 B;l -.15 .95 -.08 .05 .6 -.1 .13 B;l -.18 1 0 .3 1.35 0 .3 A;l .3 1.3 .12 .42 .97 .15 .08 B;l .3 1.3 -.12 .42 .97 -.15 .08 B;s .42 1.5 0 .14 white .14
+racearch|Finish arch|o|paint|b -4.2 0 .9 .9 0 4.2 A;b 4.2 0 .9 .9 0 4.2 A;b 0 0 9.3 .9 4.2 5.4 A;b 0 .46 6 .02 4.5 5.1 white
+banner|People with a banner|o|paint cloth|b -1.2 0 .16 .2 0 .85 B;b -1 0 .16 .2 0 .85 B;b -1.1 0 .42 .24 .85 1.45 A;s -1.1 1.63 0 .13 #b57a50 .16;b 1 0 .16 .2 0 .85 B;b 1.2 0 .16 .2 0 .85 B;b 1.1 0 .42 .24 .85 1.45 A;s 1.1 1.63 0 .13 #8d5a3a .16;b 0 .2 2.9 .03 .75 1.35 white;b 0 .22 2.4 .01 .98 1.12 red
+placard|Person with a placard|o|paint cloth skin|b -.1 0 .16 .2 0 .85 B;b .1 0 .16 .2 0 .85 B;b 0 0 .42 .24 .85 1.45 A;s 0 1.63 0 .13 C .16;s 0 1.73 -.03 .13 #3b2a20 .09;l .26 1.4 0 .2 1.5 .25 .1 A;l -.26 1.4 0 -.29 .85 .05 .1 A;l .2 1.1 .28 .2 2.2 .28 .04 wood;b .2 .3 .75 .02 1.95 2.45 white;b .2 .315 .5 .01 2.15 2.25 red
+tyrefire|Burning tyres|o||c 0 0 .33 0 .22 tyre;c .1 .05 .33 .23 .45 tyre;c .75 .1 .33 0 .22 tyre;c -.7 -.1 .33 0 .22 tyre;c 0 0 .3 .4 1.3 orange 0;c .3 .1 .2 .4 1 yellow 0;c -.5 0 .2 .2 .9 orange 0;s .3 2.2 0 .7 #3b3b3d .6;s .7 3.4 0 1 #4a4a4c .8
+paradefloat|Carnival float|o|paint flower|b -.6 0 5.6 2.6 .3 .9 A;b -.6 0 5.8 2.8 .85 .95 white;b -.6 1.32 5.4 .1 .4 .8 B;b -.6 -1.32 5.4 .1 .4 .8 B;c -1.6 0 .9 .95 2.2 B .3;s -1.6 2.6 0 .7 A;c .8 0 .5 .95 1.9 white;s .8 2.2 0 .4 B;b 3.4 0 2 1.6 .3 1.2 A;b 3 0 .8 1.4 1.2 1.7 glass;w 3.8 .33 .75 .33 .22 tyre;w 3.8 .33 -.75 .33 .22 tyre;w -2 .3 1.1 .3 .2 tyre;w -2 .3 -1.1 .3 .2 tyre
+wideload|Extra-wide load|o||b 5.2 0 1.9 2.5 .6 3 blue;b 5.95 0 .35 2.2 1.8 2.8 glass;b -.9 0 11 2.6 .6 .9 iron;b -1.4 0 8.6 4.4 .9 4.3 white;g -1.4 0 8.8 4.7 4.3 5.4 terra;b -1.4 2.21 1 .02 2 3.1 glass;b .8 2.21 1 .02 2 3.1 glass;b -5.72 0 .02 3 1 1.4 yellow;w -4.6 .45 1 .45 .3 tyre;w -4.6 .45 -1 .45 .3 tyre;w -3.4 .45 1 .45 .3 tyre;w -3.4 .45 -1 .45 .3 tyre;w 4.6 .5 1 .5 .3 tyre;w 4.6 .5 -1 .5 .3 tyre
++|transformer|b 5.2 0 1.9 2.5 .6 3 red;b 5.95 0 .35 2.2 1.8 2.8 glass;b -.9 0 11 2.8 .6 1 iron;b -1.4 0 6 3.6 1 3.9 #7e8a86;b -1.4 1.9 5 .3 1.3 3.5 #6d7875;b -1.4 -1.9 5 .3 1.3 3.5 #6d7875;c -2.6 0 .3 3.9 4.9 terra .15;c -1.4 0 .3 3.9 4.9 terra .15;c -.2 0 .3 3.9 4.9 terra .15;w -4.6 .45 1 .45 .3 tyre;w -4.6 .45 -1 .45 .3 tyre;w -3.4 .45 1 .45 .3 tyre;w -3.4 .45 -1 .45 .3 tyre;w 4.6 .5 1 .5 .3 tyre;w 4.6 .5 -1 .5 .3 tyre
+escortcar|Escort car|o||b 0 0 4.4 1.8 .28 .9 white;b -.6 0 2.9 1.6 .9 1.5 glass;b -.65 0 2.8 1.55 1.5 1.55 white;b 0 0 4.2 1.82 .5 .65 orange;b -.3 0 .3 1.2 1.55 1.72 orange;b -.9 0 .1 1.5 1.6 2 yellow;w -1.4 .33 .8 .33 .22 tyre;w -1.4 .33 -.8 .33 .22 tyre;w 1.4 .33 .8 .33 .22 tyre;w 1.4 .33 -.8 .33 .22 tyre
+${CONTROL_PROPS}
 `;
 
 // ---------------------------------------------------------------- the table, read

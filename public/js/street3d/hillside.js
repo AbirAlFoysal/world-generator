@@ -15,7 +15,7 @@ export function createHillside(t) {
   // The base of a plot area on a slope. Its top is one level per plot and row: garden, house, back yard. The front garden is no
   // terrace: it runs from the pavement to the foot of the house as the ground does. Levels are never below the ground, and where
   // the street is the higher side the house starts at the street's level.
-  function terraces(c, b, map, unmap, rect, streetH) {
+  function terraces(c, b, map, unmap, rect, streetH, shelves = []) {
     const [u0, v0, u1, v1] = rect, list = world.buildings(c, b), p = [0, 0];
     const need = (u, v) => { map(u, v, p); return Math.max(groundH(p[0], p[1]) + 0.06, streetH ? streetH(u, v) + 0.15 : -1e9); };
     const by = [...list].filter(B => B[2] - B[0] > 1 && B[3] - B[1] > 1).sort((a, d) => a[0] - d[0]);
@@ -30,7 +30,10 @@ export function createHillside(t) {
       if (front) cv.push(a); if (v1 - z > 1.2) { cv.push(...split([z, v1], fv).slice(0, -1)); }
     }
     cu.push(u1); cv.push(v1); if (!row) { cu = split(cu, fu); cv = split(cv, fv); }
-    const nu = cu.length - 1, nv = cv.length - 1, Z = [];
+    // shelves for cars: their edges are walls too
+    const insert = (L, x) => { if (x > L[0] + 0.05 && x < L[L.length - 1] - 0.05 && !L.some(y => Math.abs(y - x) < 0.05)) { L.push(x); L.sort((p1, p2) => p1 - p2); } };
+    for (const { r } of shelves) { insert(cu, r[0]); insert(cu, r[2]); insert(cv, r[1]); insert(cv, r[3]); }
+    const nu = cu.length - 1, nv = cv.length - 1, Z = [], shelf = k => { const u = (cu[k % nu] + cu[k % nu + 1]) / 2, v = (cv[(k / nu) | 0] + cv[((k / nu) | 0) + 1]) / 2; return shelves.find(({ r }) => u > r[0] && u < r[2] && v > r[1] && v < r[3]); };
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
       let h = -1e9; const a = Math.max(1, Math.ceil((cu[i + 1] - cu[i]) / 2)), d = Math.max(1, Math.ceil((cv[j + 1] - cv[j]) / 2));
       for (let y = 0; y <= d; y++) for (let x = 0; x <= a; x++) h = Math.max(h, need(cu[i] + (cu[i + 1] - cu[i]) * x / a, cv[j] + (cv[j + 1] - cv[j]) * y / d));
@@ -39,8 +42,9 @@ export function createHillside(t) {
     // neighbours share a level where the ground allows it
     const lo = Math.min(...Z); for (let k = 0; k < Z.length; k++) Z[k] = lo + Math.ceil((Z[k] - lo) / 0.35 - 1e-6) * 0.35;
     // every building stands on one level
-    if (!row) for (let pass = 0; pass < 3; pass++) for (const B of by) {
-      const on = []; for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) if (cu[i] < B[2] && cu[i + 1] > B[0] && cv[j] < B[3] && cv[j + 1] > B[1]) on.push(j * nu + i);
+    if (!row || shelves.length) for (let pass = 0; pass < 3; pass++) for (const B of by) {
+      const on = []; for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) if (cu[i] < B[2] && cu[i + 1] > B[0] && cv[j] < B[3] && cv[j + 1] > B[1]) if (!shelf(j * nu + i)) on.push(j * nu + i);
+      if (!on.length) continue;
       const m = Math.max(...on.map(k => Z[k])); for (const k of on) Z[k] = m;
     }
     // every line between two terraces is a pair of lines, the wall between them
@@ -52,7 +56,19 @@ export function createHillside(t) {
       for (let i = 0; i + 1 < U.length; i++) for (const j of [0, 1]) { const a = j * U.length + i, w = U[i + 1] - U[i]; if (w < 0.1) continue; let up = 0; for (let x = 1; x < 6; x++) up = Math.max(up, need(U[i] + w * x / 6, cv[j]) - H[a] - (H[a + 1] - H[a]) * x / 6); H[a] += up; H[a + 1] += up; }
       for (let i = 0; i < U.length; i++) { const k = 2 * U.length + i, m = Math.max(H[U.length + i], H[U.length + (i % 2 ? i - 1 : Math.min(i + 1, U.length - 1))]); if (H[k] < m) { const col = i >> 1; for (const q of [col * 2, col * 2 + 1]) if (q < U.length) for (const j of [2, 3]) if (j < V.length) H[j * U.length + q] = Math.max(H[j * U.length + q], m); } }
     }
-    return { ...finish(map, unmap, rect, streetH, U, V, H), steps: true };
+    for (let k = 0; k < Z.length; k++) { const s = shelf(k); if (s) for (const j of [0, 1]) for (const i of [0, 1]) { const a = (k % nu) * 2 + i, d = ((k / nu) | 0) * 2 + j; if (a < U.length && d < V.length) H[d * U.length + a] = Math.max(s.z(U[a], V[d]), need(U[a], V[d]) - 0.1); } }
+    const q = [0, 0]; return { ...finish(map, unmap, rect, streetH, U, V, H), steps: true, around: (x, y) => { unmap(x, y, q); return streetH ? streetH(clamp(q[0], u0 - 6, u1 + 6), clamp(q[1], v0 - 6, v1 + 6)) : groundH(x, y); } };
+  }
+
+  // The level of a car area (world.carAreas) at (u, v): it meets the street at the kerb and may then climb or fall a little towards
+  // the land behind; a car park lies as high as the end of its lane. h(u, v) = the street surface.
+  function shelf(a, h) {
+    const { side, r, kind } = a, hor = side === 0 || side === 2, s0 = hor ? r[0] : r[1], s1 = hor ? r[2] : r[3], D = hor ? r[3] - r[1] : r[2] - r[0], M = [], n = Math.max(1, Math.ceil((s1 - s0) / 2));
+    if (a.via && a.via.z) { const v = a.via.r, z = a.via.z(side === 1 ? v[0] : side === 3 ? v[2] : (v[0] + v[2]) / 2, side === 0 ? v[3] : side === 2 ? v[1] : (v[1] + v[3]) / 2); return () => z; }
+    const edge = s => hor ? h(s, side ? r[3] : r[1]) : h(side === 1 ? r[2] : r[0], s), back = s => hor ? h(s, side ? r[1] : r[3]) : h(side === 1 ? r[0] : r[2], s);
+    for (let k = 0; k <= n; k++) M.push(edge(s0 + (s1 - s0) * k / n) + 0.15);
+    const mid = (s0 + s1) / 2, most = { drive: 0.15, yard: 0.08, lane: 0.12, bays: 0.03, auto: 0.03, lot: 0.04 }[kind], g = clamp((back(mid) - edge(mid)) / D, -most, most);
+    return (u, v) => { const s = clamp(((hor ? u : v) - s0) / (s1 - s0), 0, 1) * n, k = Math.min(n - 1, Math.floor(s)), d = side === 0 ? v - r[1] : side === 1 ? r[2] - u : side === 2 ? r[3] - v : u - r[0]; return M[k] + (M[k + 1] - M[k]) * (s - k) + g * Math.max(0, d); };
   }
 
   // ---------------------------------------------------------------- steps
@@ -90,7 +106,7 @@ export function createHillside(t) {
   // how many storeys show below the entrance floor on the downhill side
   function lower(base, f, p, ha, hc, floor, fh) {
     const vx = -f.uy, vy = f.ux; let low = floor;
-    for (const [a, d] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = p[0] + f.ux * a * (ha + 0.9) + vx * d * (hc + 0.9), y = p[1] + f.uy * a * (ha + 0.9) + vy * d * (hc + 0.9); low = Math.min(low, base.covers && !base.covers(x, y) ? groundH(x, y) : base.top(x, y)); }
+    for (const [a, d] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = p[0] + f.ux * a * (ha + 0.9) + vx * d * (hc + 0.9), y = p[1] + f.uy * a * (ha + 0.9) + vy * d * (hc + 0.9); low = Math.min(low, base.covers && !base.covers(x, y) ? base.around ? base.around(x, y) : groundH(x, y) : base.top(x, y)); }
     return Math.max(0, Math.floor((floor - low + 0.4) / fh));
   }
 
@@ -114,5 +130,5 @@ export function createHillside(t) {
       if (Math.abs(Z[m] - Z[0]) > 0.8) for (const d of half > 2 ? [0.1, half, 2 * half - 0.1] : [0.1, 2 * half - 0.1]) { const u = at(s0 + l * k, d), v = at(s0 + l * (k + 1), d); rail(out, X0, Y0, u[0], u[1], v[0], v[1], a, b, 0, dx, dy); }
     }
   }
-  return { terraces, toDoor, lower, stairway };
+  return { terraces, shelf, toDoor, lower, stairway };
 }

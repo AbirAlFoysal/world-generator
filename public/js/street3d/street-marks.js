@@ -2,6 +2,7 @@
 // zebra crossings, stop lines and arrows. Where they go comes from world.streetRuns (../world/parts/road-sections.js).
 // Everything is cut along the triangles of the street surface, so it lies on it exactly, whatever the slope.
 
+import { CONTROLS } from '../world/index.js';
 import { hex } from './config.js';
 import { ASPHALT, KIND } from './palette.js';
 
@@ -37,6 +38,7 @@ export function createStreetMarks(t) {
   }
 
   function city(out, X0, Y0, c, cl, sg) {
+    const rule = world.trafficControl(c, cl).ends;
     const F = out.flat, O = out.obj, { runs, edges } = world.streetRuns(c, cl), H = (x, y) => { world.toLocal(c, x, y, q); return sg.heightAt(q[0], q[1]); };
     const paint = (K, col, m0, m1, mw, lift = LIFT, kind = KIND.STREET) => lay(sg, c, K, lift, (R, n) => {
       for (let k = 1; k + 1 < R.length; k++) for (const v of [R[0], R[k], R[k + 1]]) F.v(v[0] - X0, v[1], v[2] - Y0, n[0], n[1], n[2], col, m0, m1, kind, mw, v[3], v[4]);
@@ -96,8 +98,9 @@ export function createStreetMarks(t) {
       if (lanes) {
         const e = first + lanes * side.find(b => b.t === 'lane').w, line = sec.centre === 'dash' ? (g.first ? 5 : 4) : sec.centre === 'double' ? 6 : sec.centre === 'median' ? 7 : 4;
         if (lanes > 1 || line !== 4) ribbon(first, e, null, null, ASPH, lanes, line + yellow);
-        const w = (e - first) / lanes, stop = fwd ? g.x1 : g.x0, zebra = g.main && stop, end = dd => fwd ? hi(dd) : lo(dd), sg2 = fwd ? 1 : -1, from0 = side.some(b => b.t === 'bus') ? first - side.find(b => b.t === 'bus').w : first;
-        if (stop && L > 12 && !wetAt(end(first))) paint([[...at(end(from0), from0), 0, 0], [...at(end(from0) - sg2 * 0.4, from0), 0, 0], [...at(end(e) - sg2 * 0.4, e - 0.1), 0, 0], [...at(end(e), e - 0.1), 0, 0]], WHITE, 0, 0, 9, LIFT + 0.015);
+        const w = (e - first) / lanes, ctl = (rule.get(g) || [])[fwd ? 1 : 0], stop = (fwd ? g.x1 : g.x0) || ctl === 'signals' || ctl === 'stop', zebra = g.main && (fwd ? g.x1 : g.x0), painted = ctl === undefined ? 'line' : ctl === 'go' ? '' : CONTROLS[ctl].paint, end = dd => fwd ? hi(dd) : lo(dd), sg2 = fwd ? 1 : -1, from0 = side.some(b => b.t === 'bus') ? first - side.find(b => b.t === 'bus').w : first;
+        const bar = (a, b) => paint([[...at(end(a), a), 0, 0], [...at(end(a) - sg2 * 0.4, a), 0, 0], [...at(end(b) - sg2 * 0.4, b), 0, 0], [...at(end(b), b), 0, 0]], WHITE, 0, 0, 9, LIFT + 0.015);
+        if (stop && painted && L > 12 && !wetAt(end(first))) { if (painted === 'line') bar(from0, e - 0.1); else for (let a = from0 + 0.15; a + 0.5 < e; a += 0.8) bar(a, a + 0.5); }      // a stop line, or the dashes of a give-way line
         // arrows: which lane goes where, before a crossing of main roads; the way through a one-way street
         const arrow = (s, dd, kinds) => { for (const K of kinds.flatMap(k => k === 'on' ? [SHAFT, HEAD] : k === 'left' ? [SHAFT, ...turn(-1)] : turn(1))) paint(K.map(([u, v]) => [...at(s + sg2 * u, dd - v), 0, 0]), WHITE, 0, 0, 9, LIFT + 0.015); };
         if (zebra && lanes > 1 && L > 60) for (let k = 0; k < lanes; k++) { const dd = first + (k + 0.5) * w, s = end(dd) - sg2 * 9; if (!wetAt(s)) arrow(s, dd, k === lanes - 1 ? ['left'] : k === 0 && from0 === first ? ['on', 'right'] : ['on']); }

@@ -52,7 +52,7 @@ export function open(opts) {
   };
   const freeMesh = m => { if (m) { gl.deleteBuffer(m.b); buffers.delete(m.b); } };
 
-  const { meshH, buildChunk, cityList, box } = createChunkBuilder(world, R2D);
+  const { meshH, landH, buildChunk, cityList, box } = createChunkBuilder(world, R2D);
 
   const things = createPropTiles({ upload, free: freeMesh });      // benches, bins, garden sheds, parked cars...
 
@@ -112,15 +112,15 @@ export function open(opts) {
   // the walkable / drivable surface: terrain, sea level, road decks and bridges (a point with a negative radius counts at any height)
   function surfaceH(x, y) {
     let h = meshH(x, y, 8);
-    const bi = Math.floor(x / 32), bj = Math.floor(y / 32), g = h;
+    const bi = Math.floor(x / 32), bj = Math.floor(y / 32), g = landH(x, y), low = g - h; let laid = false;      // under steep towns the terrain is lowered
     for (const ch of nearChunks(x, y, 14)) {
       const S = ch.surf;
       for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
         const a = ch.sb.get((bi + di) * 1e6 + bj + dj); if (!a) continue;
-        for (const k of a) { const dx = S[k] - x, dy = S[k + 1] - y, r = S[k + 2]; if (dx * dx + dy * dy < r * r && S[k + 3] > g - 0.2 && (r < 0 || S[k + 3] < Math.max(g, 0) + 8)) h = Math.max(h, S[k + 3]); }
+        for (const k of a) { const dx = S[k] - x, dy = S[k + 1] - y, r = S[k + 2]; if (dx * dx + dy * dy < r * r && S[k + 3] > g - 0.2 - low && (r < 0 || S[k + 3] < Math.max(g, 0) + 8)) { h = Math.max(h, S[k + 3]); laid = true; } }
       }
     }
-    return h;
+    return laid || low < 1 ? h : g;      // the street there is not built yet
   }
   const inBld = (b, x, y, m) => { const dx = x - b.x, dy = y - b.y, u = dx * b.ux + dy * b.uy, v = -dx * b.uy + dy * b.ux; return Math.abs(u) < b.ha + m && Math.abs(v) < b.hc + m; };
   function blocked(x, y, h, m) { for (const ch of nearChunks(x, y, 60)) for (const b of ch.blds) if (h < b.y1 && h > b.y0 - 3 && inBld(b, x, y, m)) return b; return bump(x, y, h, m); }

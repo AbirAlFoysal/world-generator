@@ -88,6 +88,26 @@ No road for cars is narrower than 5.5 m (`MIN_CAR`), so two cars can always pass
 
 `parts/road-sections.js` gives every road its cross-section (`roadSection(road)`, `mainSection`, `sideSection`) and lays out the lines of a street cell (`streetRuns(city, cell)`). The map, the 3D view, parked cars, lamps, level crossings and information cards all ask there, so they always agree. `street3d/street-marks.js` paints the lanes, bays, zebras and arrows and builds the dividers; `render/layers/street-marks.js` draws the same on the map from zoom 15.5. `test/roads.test.mjs` checks every cross-section.
 
+### What happens on the roads
+
+`catalog/road-events.js` lists 56 kinds of events in 107 variants, in nine-column text rows: road works, dug-up streets, bridge repairs, police and army checks, weigh stations, toll plazas and toll bars, crashes, breakdowns, fallen trees, landslides, floods, snowdrifts, potholes, animals, markets, races, weddings, extra-wide loads, speed cameras and more. Each kind has a rate per 1,000 km for each class of road (motorway, highway, country road, unpaved road, main street, side street) and the conditions it needs (climate, slope, a river, forest, a town nearby, a rich or strict country).
+
+- **Rarity.** Long-lasting things (works, cameras, speed bumps) are as common as published figures suggest. Things that last minutes (breakdowns, crashes) are shown about ten times as often as at one moment in life, or nobody would ever meet one. Sinkholes, film sets and elephants stay a real find. The info card says how rare a thing is.
+- **Layout.** `layEvent` closes a lane, half the road or all of it, puts out the taper of cones (its length follows the speed), signs, vehicles and people, and works out how much room is left for traffic.
+- **Placement.** `parts/road-events.js` cuts every country road into pieces of 1 km and takes every street of a town as one piece. A piece has at most one event, drawn from its own hash. Events keep away from junctions, tunnels, railways and settlements, and parked cars keep out of events. No road changes, so the network cache stays valid.
+- **Drawing.** `render/layers/road-events.js` (map, from zoom 15), icons and names in `app/labels.js` (from zoom 12.2 between towns, 14 in towns), and the 3D view, where vehicles and flat things lean with the road. Motorway toll plazas have their widened apron, booths, barriers and queues.
+
+### Lights, police and signs at crossings
+
+`catalog/traffic-control.js` holds the rules, `parts/traffic-control.js` works out each crossing. A crossing of two main roads has one of: working lights, lights with an officer beside them, lights that are dark or flash amber, an officer at dark lights, an officer alone, an all-way stop, stop or give-way signs on the smaller road, or nothing.
+
+- **Who gets lights** depends on the traffic of both roads (their lanes), the number of arms, the size of the town and whether it is an unplanned old one. Small towns have none; most crossings of wide roads in big cities have them.
+- **Whether they work** depends on how much money the country has for its roads (`roadCare`). Poor countries have more dark lights and more traffic police, standing in the middle, some on a stand or under a parasol.
+- **How they look** follows the country's road standard: on arms over the far side (North America), on the near side (Central Europe), lying on arms (Japan, East Asia), on posts at both sides (Britain), on striped posts (South Asia).
+- **Everything agrees:** up to four street cells share a crossing and find the same answer; crossing roads never show green together; people on foot have green where cars have red. Stop lines are painted only where drivers must stop, dashes where they give way.
+- **Side streets** get a stop or give-way sign, or nothing, by the habits of the country; a few busy ones in big cities have lights.
+- **Where to see it:** props and marks in 3D, icons on the map from zoom 15.6 (click any crossing for its card). The lights are still: each crossing shows one moment.
+
 ### Towns on slopes
 
 A street cell whose ground rises more than 9 % is laid out the way real hill towns are (`world/parts/hillside.js`, the `terraces` engine in `world/streets/engines.js`, `street3d/hillside.js`):
@@ -96,6 +116,8 @@ A street cell whose ground rises more than 9 % is laid out the way real hill tow
 - **Streets** follow the contours and are nearly level. **Public stairways** with handrails join them, straight up the slope.
 - **Plots** are level terraces behind retaining walls. A floor is never below the ground, steps lead up to the front door, and the lower storeys show on the downhill side.
 - **Too steep:** blocks steeper than 62 % stay green, and there are no street cells above 38 % outside the middle of a town. Car parks, stadiums and works are not put on steep blocks unless they are planned there.
+
+**Level streets and ways for cars.** In the 3D view a street has one height from side to side, that of the ground under its middle line (`street3d/street-levels.js`): it is cut into the slope on its upper side and stands on a fill on its lower side. The terrain under steep street cells is sunk out of sight, except beside shores, rivers, railways and country roads. A car cannot climb a terrace, so `world/parts/parking.js` works out the ground cars need. Marked bays and fuel stations lie on a shelf at street level, driveways climb gently from their gate, and a car park keeps a lane to the street or is left out. No way for cars leads to a stairway, and fuel stations, showrooms and charging stations are only built where the ground is gentle enough.
 
 ### Scenic roads
 
@@ -189,7 +211,7 @@ Each belongs to a chain, and its canopy, pumps, chargers and boards wear the col
 
 Everything small that stands around: benches, bins, sheds, barbecues, playgrounds, parked cars, street trees, market stalls, pallets, graves, tractors, boulders. The 2D map does not draw them, only the 3D view does.
 
-- **`catalog/props.js`** is the list: 628 items in 23 categories, people and animals included. Each is one line of text with a name, how it stands (in the open, against an edge, against a wall, growing wild, or afloat), up to three palettes, and its parts. Parts are boxes, cylinders, cones, blobs, gables, wheels and bars in real metres, so any engine can build them. A `+|name|parts` line below an item gives it another shape. Items times shapes and colours make about 9,650 variations.
+- **`catalog/props.js`** is the list: 726 items in 26 categories, people and animals included. Each is one line of text with a name, how it stands (in the open, against an edge, against a wall, growing wild, or afloat), up to three palettes, and its parts. Parts are boxes, cylinders, cones, blobs, gables, wheels and bars in real metres, so any engine can build them. A `+|name|parts` line below an item gives it another shape. Items times shapes and colours make about 9,650 variations.
 - **`catalog/scenes.js`** says what belongs together. A scene is a short list of items with chances: a cottage front, a vegetable garden, a scrapyard, a skate corner, a churchyard. Tables link scenes to block types, special buildings (`EXTRAS`), streets, settlements and land cover, and `CLIMATE` limits what grows where.
 - **`catalog/formations.js`** says how each kind of thing stands: hedges and barriers end to end along a real edge, bollards and street trees in an even line, benches in a row facing the open ground with a bin at the end, café tables, pallets and graves in rows and files, seats in a ring round a fire, a pair of urns at the front door, the letterbox at the gate, a fountain in the middle, shrubs in drifts. It also says what comes in one look: a row, a household or a firm has one variant of a thing, while cars, bicycles, people and animals are all different. `test/formations.test.mjs` checks it for every scene.
 - **`catalog/gatherings.js`** holds 92 small scenes with a plan, for the country outside the cities: a camp round its fire, a beach party, a wedding, a picnic stop, a dig, a herd at a water hole. A line gives the ground it wants (shore, river, road or a land cover), the climate, and a place for every item: in the middle, in a ring, scattered, or at an exact spot.
