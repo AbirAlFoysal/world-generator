@@ -14,8 +14,10 @@ const SOLID = PROP_LIST.map(it => it.shapes.map(s => s.parts.map(partBox).filter
 export const variantOf = p => propVariant(PROP_LIST[p[0]], p[6]);
 
 // one prop [id, x, y, ux, uy, scale, hash, floor, lowest ground under it] into a mesh whose origin is (X0, Y0)
-export function drawProp(O, X0, Y0, p) {
-  const it = PROP_LIST[p[0]], X = p[1] - X0, Z = p[2] - Y0, ux = p[3], uy = p[4], s = p[5], g = p[7], drop = Math.min(0, p[8] - g) - 0.15, look = propVariant(it, p[6]), cols = look.cols;
+export function drawProp(M, X0, Y0, p) {
+  const it = PROP_LIST[p[0]], X = p[1] - X0, Z = p[2] - Y0, ux = p[3], uy = p[4], s = p[5], g = p[7], drop = Math.min(0, p[8] - g) - 0.15, look = propVariant(it, p[6]), cols = look.cols, gx = p[9] || 0, gz = p[10] || 0;
+  // on a sloping road: leaning with it (gx, gz: metres up per metre east and south)
+  const lean = v => [v[0], v[1] + gx * (v[0] - X) + gz * (v[2] - Z), v[2]], O = gx || gz ? { triC: (a, b, c, ...q) => M.triC(lean(a), lean(b), lean(c), ...q) } : M;
   const W = (x, y, z) => [X + (x * ux - z * uy) * s, y, Z + (x * uy + z * ux) * s], H = y => g + (y <= 0 ? drop : y * s);
   // a ring of n points round (x, z), and the skin between two rings
   const ring = (x, z, r, y, n, sq = 1) => Array.from({ length: n }, (_, k) => W(x + Math.cos((k + 0.5) / n * TAU) * r, y, z + Math.sin((k + 0.5) / n * TAU) * r * sq));
@@ -57,23 +59,33 @@ export function drawProp(O, X0, Y0, p) {
 export function createProps(t) {
   const { world, meshH, drape, lamps } = t;
   // no two things in one place: lamp posts were set before; what a landmark built stays free
-  function add(out, p, floor, blds) {
+  function add(out, p, floor, blds, lies) {
     const it = PROP_LIST[p[0]]; if (/^bay/.test(it.key)) return;      // painted on the ground: see paths.js
     const x = p[1], y = p[2], r = Math.max(it.rx, it.rz) * p[5];
-    for (const q of out.lampAt || []) { const dx = q[0] - x, dy = q[1] - y; if (Math.abs(dx) < r + 0.3 && Math.abs(dy) < r + 0.3 && Math.abs(dx * p[3] + dy * p[4]) < it.rx + 0.25 && Math.abs(-dx * p[4] + dy * p[3]) < it.rz + 0.25 && it.h < 30) return; }
+    if (!/^(signal|trafficlight)/.test(it.key)) for (const q of out.lampAt || []) { const dx = q[0] - x, dy = q[1] - y; if (Math.abs(dx) < r + 0.3 && Math.abs(dy) < r + 0.3 && Math.abs(dx * p[3] + dy * p[4]) < it.rx + 0.25 && Math.abs(-dx * p[4] + dy * p[3]) < it.rz + 0.25 && it.h < 30) return; }
     if (blds) for (const b of blds) { const dx = x - b.x, dy = y - b.y; if (Math.abs(dx * b.ux + dy * b.uy) < b.ha + r * 0.8 && Math.abs(-dx * b.uy + dy * b.ux) < b.hc + r * 0.8) return; }
+    if (lies && it.h < 5.5 && (it.h < 0.2 || (it.rx > 1.6 && it.rz > 0.6))) {      // vehicles and what lies on the road lean with it
+      const a = Math.min(it.rx, 4) * 0.8, b = Math.max(0.3, it.rz * 0.8), u = (floor(x + p[3] * a, y + p[4] * a) - floor(x - p[3] * a, y - p[4] * a)) / (2 * a), v = (floor(x - p[4] * b, y + p[3] * b) - floor(x + p[4] * b, y - p[3] * b)) / (2 * b);
+      if (Math.abs(u) < 0.4 && Math.abs(v) < 0.4) { let h = -1e9; for (const s of [-0.9, -0.45, 0, 0.45, 0.9]) h = Math.max(h, floor(x + p[3] * it.rx * s, y + p[4] * it.rx * s) - u * it.rx * s); const o = [...p, h, h, u * p[3] - v * p[4], u * p[4] + v * p[3]]; out.props.push(o); if (it.h < 0.2) drawProp(out.flat, out.X0, out.Y0, o); return; }
+    }
     let g = it.where === 'f' ? 0 : floor(x, y), low = g;      // afloat: on the water
     if (r > 0.6 && it.where !== 'f') for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const h = floor(x + (p[3] * it.rx * a - p[4] * it.rz * b) * p[5] * 0.9, y + (p[4] * it.rx * a + p[3] * it.rz * b) * p[5] * 0.9); low = Math.min(low, h); if (it.h < 0.6) g = Math.max(g, h); }
     out.props.push([...p, g, low]);
   }
-  function* city(out, c, cl, sg, blocks, bases) {
+  function* city(out, c, cl, sg, blocks, bases, gridOf) {
     const q = [0, 0], street = lift => (x, y) => { world.toLocal(c, x, y, q); return sg.heightAt(q[0], q[1]) + lift; };
     let n = 0;
     for (let k = 0; k < blocks.length; k++) { const top = (x, y) => bases[k].top(x, y); for (const p of world.blockProps(c, blocks[k])) add(out, p, top); if ((n += 1) % 12 === 0) yield; }
     yield;
     const S = world.streetProps(c, cl), pave = lamps.floorOf(c, cl, sg, bases), road = street(0.02), ground = street(0.11);
+    // an event may reach over the edge of its cell: there the street of the next cell counts
+    const nextGrid = new Map(), across = (x, y) => {
+      world.toLocal(c, x, y, q); const i = Math.floor(q[0] / c.S), j = Math.floor(q[1] / c.S); if (i === cl.i && j === cl.j) return sg.heightAt(q[0], q[1]) + 0.02;
+      const k = i + ',' + j; let g = nextGrid.get(k); if (g === undefined) { const n = world.cell(c, i, j); if (n) world.blocks(c, n); nextGrid.set(k, g = n ? gridOf(c, n) : null); } return (g || sg).heightAt(q[0], q[1]) + 0.02;
+    };
     for (const p of S.pave) add(out, p, pave);
     for (const p of S.road) add(out, p, road);
+    for (const p of S.event) add(out, p[0], p[1] ? pave : across, null, true);
     for (const p of S.verge) add(out, p, ground);
   }
   function farm(out, fm, floor) { for (const p of world.farmProps(fm)) add(out, p, floor); }
@@ -83,6 +95,9 @@ export function createProps(t) {
     for (const p of marks.places) { for (const q of world.placeProps(p)) if (mine(q)) add(out, q, paved, blds); yield; }
     const T = out.trails || [], onTrail = (x, y) => T.some(([a, b, d, e]) => { const dx = d - a, dy = e - b, f = clamp(((x - a) * dx + (y - b) * dy) / (dx * dx + dy * dy || 1), 0, 1); return Math.hypot(x - a - dx * f, y - b - dy * f) < 1.6; });
     for (const q of world.countryProps(X0 / CS, Y0 / CS)) if (!onTrail(q[1], q[2])) add(out, q, wild, blds);
+    // what happens on the roads stands on their surface
+    const D = out.decks || [], onRoad = (x, y) => { let best = -1e9; for (const [ax, ay, ah, bx, by, bh, w] of D) { const dx = bx - ax, dy = by - ay, f = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1), d = Math.hypot(x - ax - dx * f, y - ay - dy * f); if (d < w + 1.6) best = Math.max(best, ah + (bh - ah) * f - (d > w ? 0.11 * (d - w) : 0)); } return best > -1e8 ? Math.max(best, wild(x, y)) : wild(x, y); };
+    for (const q of world.eventPropsInRect(X0, Y0, X0 + CS, Y0 + CS)) add(out, q, onRoad, null, true);
     yield;
   }
   return { city, farm, country };

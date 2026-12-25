@@ -23,6 +23,9 @@ import { PortsMixin } from './parts/ports.js';
 import { PropsMixin } from './parts/props.js';
 import { RailwaysMixin } from './parts/railways.js';
 import { RiversMixin } from './parts/rivers.js';
+import { ParkingMixin } from './parts/parking.js';
+import { RoadEventsMixin } from './parts/road-events.js';
+import { TrafficControlMixin } from './parts/traffic-control.js';
 import { RoadGuardMixin } from './parts/road-guard.js';
 import { RoadSectionsMixin } from './parts/road-sections.js';
 import { RoadsMixin } from './parts/roads.js';
@@ -83,7 +86,7 @@ export class World {
 World.NETV = 'net-11';      // bump whenever road / rail generation changes, so stale caches are ignored
 
 // copy every feature's methods onto World.prototype (a method defined twice is a bug)
-for (const M of [TerrainMixin, CountriesMixin, RiversMixin, CitiesMixin, FarmlandMixin, SitesMixin, RoadsMixin, RoadSectionsMixin, RoadGuardMixin, ScenicRoadsMixin, LevelCrossingsMixin, HinterlandMixin, CountrysideMixin,
+for (const M of [TerrainMixin, CountriesMixin, RiversMixin, CitiesMixin, FarmlandMixin, SitesMixin, RoadsMixin, RoadSectionsMixin, RoadEventsMixin, TrafficControlMixin, ParkingMixin, RoadGuardMixin, ScenicRoadsMixin, LevelCrossingsMixin, HinterlandMixin, CountrysideMixin,
   RailwaysMixin, DirectionsMixin, TransitMixin, PortsMixin, DiscoverMixin, NatureMixin, CityGridMixin, HillsideMixin, CityQuartersMixin, CityStreetsMixin, CityBlocksMixin, CityBuildingsMixin, StadiumsMixin, InteriorsMixin, CityPeopleMixin, BoundariesMixin, PropsMixin]) {
   for (const k of Object.getOwnPropertyNames(M.prototype)) {
     if (k === 'constructor') continue;

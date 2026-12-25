@@ -51,8 +51,12 @@ export function createPaths(t) {
     // where the block's own ground ends short of the street: on over the lawn to the pavement, from (x, y) along (dx, dy)
     const K = cl.net && b.own ? (cl.net.polys.find(q => inside(q.K, b.frame.ox - city.x, b.frame.oy - city.y)) || {}).K : null, c0 = { out, X0, Y0 }, street = () => 0;
     if (K) street.base = sg.base || (sg.base = { U: Array.from({ length: sg.nx + 1 }, (_, i) => sg.G[i][4]), V: Array.from({ length: sg.ny + 1 }, (_, j) => sg.G[j * (sg.nx + 1)][5]), N: Array.from({ length: sg.ny + 1 }, (_, j) => Array.from({ length: sg.nx + 1 }, (_, i) => { const g = sg.G[j * (sg.nx + 1) + i]; return [g[0], g[2], g[1]]; })), unmap: (x, y, q) => world.toLocal(city, x, y, q) });      // the drawn street surface, as a base to lay things on
-    const onward = (x, y, dx, dy, w, col) => {
+    const onward = (x, y, dx, dy, w, col, car = false) => {
       if (!K) return;
+      if (car) {      // a way for cars crosses the pavement too, over a dropped kerb
+        const k = world.kerbAhead(city, cl, x, y, dx, dy); if (!k || k.run.sec.steps || k.d < 0.3) return;
+        const a = [-dy * w / 2, dx * w / 2], e = [x + dx * k.d, y + dy * k.d]; patchPoly(c0, [[x + a[0], y + a[1]], [e[0] + a[0], e[1] + a[1]], [e[0] - a[0], e[1] - a[1]], [x - a[0], y - a[1]]], col, street, 0.19); return;
+      }
       let L = 0; while (L < 90 && inside(K, x + dx * L - city.x, y + dy * L - city.y)) L += 1;
       if (L < 1 || L >= 90) return;
       const n = [-dy * w / 2, dx * w / 2], ex = x + dx * L, ey = y + dy * L;
@@ -69,20 +73,24 @@ export function createPaths(t) {
     const floor = (x, y) => base.top(x, y), f = world.frame(city, b), [x0, y0, x1, y1] = b.B, q = [0, 0], c0 = { out, X0, Y0, s: 8, all: true }; floor.base = base.flat ? null : base;
     for (const P of world.blockProps(city, b)) {
       if (!isBay[P[0]]) continue; paintBay(c0, P, floor, 0.1);
-      const dx = P[4], dy = -P[3], mx = P[1] + dx * 2.7, my = P[2] + dy * 2.7; world.unrigid(f, mx, my, q);      // the open end of the bay
-      if (Math.min(q[0] - x0, x1 - q[0], q[1] - y0, y1 - q[1]) < 1.4) onward(mx, my, dx, dy, 2.8, hex('#6d7076'));
+      const dx = -P[4], dy = P[3], mx = P[1] + dx * 2.7, my = P[2] + dy * 2.7; world.unrigid(f, mx, my, q);      // the open end of the bay
+      const e = Math.min(q[0] - x0, x1 - q[0], q[1] - y0, y1 - q[1]) + 0.4; if (e > 2.6) continue;      // over the last strip of the plot, then over the pavement
+      if (e > 0.05) patchPoly(c0, [[mx - dy * 1.4, my + dx * 1.4], [mx - dy * 1.4 + dx * e, my + dx * 1.4 + dy * e], [mx + dy * 1.4 + dx * e, my - dx * 1.4 + dy * e], [mx + dy * 1.4, my - dx * 1.4]], hex('#6d7076'), floor, 0.1);
+      onward(mx + dx * e, my + dy * e, dx, dy, 2.8, hex('#6d7076'), true);
     }
   }
   function ways(out, X0, Y0, city, b, base, onward) {
     const f = world.frame(city, b), o = world.rigid(f, 0, 0, [0, 0]), p = { x: o[0], y: o[1], ca: f.ux, sa: f.uy }, c = { out, X0, Y0, s: 8, all: true };
     const floor = (x, y) => base.top(x, y); floor.base = base.flat ? null : base;
     const W = (u, v) => [p.x + u * p.ca - v * p.sa, p.y + u * p.sa + v * p.ca], lay = (a, col) => { if (a[2] - a[0] > 0.3 && a[3] - a[1] > 0.3) patch(c, p, a, col, floor, 0.07); };
+    const lot = world.carLot(city, b);      // the lane out of a car park
+    if (lot && lot.lane) { const a = lot.lane, e = lot.side, d = [[0, -1], [1, 0], [0, 1], [-1, 0]][e], q = W(e === 1 ? a[2] : e === 3 ? a[0] : (a[0] + a[2]) / 2, e === 0 ? a[1] : e === 2 ? a[3] : (a[1] + a[3]) / 2); lay(a, hex('#54575c')); onward(q[0], q[1], d[0] * p.ca - d[1] * p.sa, d[0] * p.sa + d[1] * p.ca, 5, hex('#54575c'), true); }
     const auto = (world.buildings(city, b), b.extra && b.extra.auto);
     if (auto) {      // a station or showroom: its ways in and out, over the pavement to the street
       const [du, dv] = auto.dir, dx = du * p.ca - dv * p.sa, dy = du * p.sa + dv * p.ca, [x0, y0, x1, y1] = b.B;
       for (const [u, v, w] of auto.ways) {
         const e = du ? (du > 0 ? x1 - u : u - x0) : dv > 0 ? y1 - v : v - y0, h = w / 2, a = [u + du * e, v + dv * e]; lay(du ? [Math.min(u, a[0]), v - h, Math.max(u, a[0]), v + h] : [u - h, Math.min(v, a[1]), u + h, Math.max(v, a[1])], hex('#54575c'));
-        const q = W(...a); onward(q[0], q[1], dx, dy, w, hex('#54575c'));
+        const q = W(...a); onward(q[0], q[1], dx, dy, w, hex('#54575c'), true);
       }
       return null;
     }
@@ -108,7 +116,7 @@ export function createPaths(t) {
       const mid = hor ? (D[0] + D[2]) / 2 : (D[1] + D[3]) / 2, a0 = hor ? D[0] : D[1], a1 = hor ? D[2] : D[3], house = D[6] <= 3 && a1 - a0 < 22;
       const clear = a => !list.some((q, k) => k !== i && q[0] < a[2] && a[0] < q[2] && q[1] < a[3] && a[1] < q[3]);
       const R = (s0, s1, d0, d1) => { const e0 = lo ? edge + d0 : edge - d1, e1 = lo ? edge + d1 : edge - d0; return hor ? [s0, e0, s1, e1] : [e0, s0, e1, s1]; };      // s along the street, d in from it
-      const door = (s, w, col) => { const q = hor ? W(s, edge) : W(edge, s), d = [[0, -1], [1, 0], [0, 1], [-1, 0]][fr]; onward(q[0], q[1], d[0] * p.ca - d[1] * p.sa, d[0] * p.sa + d[1] * p.ca, w, col); };
+      const door = (s, w, col) => { const q = hor ? W(s, edge) : W(edge, s), d = [[0, -1], [1, 0], [0, 1], [-1, 0]][fr]; onward(q[0], q[1], d[0] * p.ca - d[1] * p.sa, d[0] * p.sa + d[1] * p.ca, w, col, col === DRIVE); };
       // steps up to the door where the floor lies above the garden; s = the door's place along the wall
       const climb = s => { const n = [[0, -1], [1, 0], [0, 1], [-1, 0]][fr], q = hor ? W(s, wall) : W(wall, s), dx = n[0] * p.ca - n[1] * p.sa, dy = n[0] * p.sa + n[1] * p.ca, l = fr === 0 || fr === 1 ? s - a0 : a1 - s, z = a1 - a0 - l; if (base.floors && base.floors[i] !== undefined) hill.toDoor(out, X0, Y0, q[0], q[1], dx, dy, gap, l, z, base.floors[i], floor); };
       const G = (gates.get(i) || []).filter(g => g.side === fr); let foot = false;

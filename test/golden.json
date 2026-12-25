@@ -2,7 +2,7 @@
   "_note": "Recorded from the original single-file code (commit 9abc5ea). Update only for intentional generation changes: npm run golden:update",
   "worlds": {
     "atlas": {
-      "api": "9c905ff2028bde4c",
+      "api": "322cf69d860598c0",
       "constants": "99f4eddd46f90a6f",
       "helpers": "b2043ecd3387ca71",
       "world": "6afeef340907c433",
@@ -10,15 +10,15 @@
       "netRoundtrip": "089bef69c34400b2",
       "terrain": "4e744bac26864825",
       "rects": "edca2272cd371a6f",
-      "cities": "312d280a4674e5d4",
-      "countryside": "112aac643d402836",
-      "route": "78047a684b50e277",
+      "cities": "d6ccbd49c5d1d1cb",
+      "countryside": "908988b283446b87",
+      "route": "f264cc63bc896b95",
       "showcase": "0a1ed17d82660860",
       "boundaries": "7267555670e71f84",
-      "props": "975484b6be7d5775"
+      "props": "aecf933ea0ffa695"
     },
     "gondwana-7": {
-      "api": "9c905ff2028bde4c",
+      "api": "322cf69d860598c0",
       "constants": "99f4eddd46f90a6f",
       "helpers": "b2043ecd3387ca71",
       "world": "bdebff592277c77b",
@@ -26,18 +26,18 @@
       "netRoundtrip": "63c530155b52da78",
       "terrain": "20e2e93686699116",
       "rects": "fb34496eb42b08f0",
-      "cities": "81ac1b181f139349",
+      "cities": "f1a6a3b2c1f1492a",
       "countryside": "a4888ff351f3de61",
-      "route": "601835c879251e4b",
+      "route": "da56899cae233989",
       "showcase": "109d3c5026555195",
       "boundaries": "4b6758833ce2179d",
-      "props": "741deea82501a1cf"
+      "props": "54ee65cff593fcd2"
     }
   },
   "plans": {
     "atlas": {
       "count": 14040,
-      "hash": "6b9a6f39ada2355d"
+      "hash": "889e707d2f10a73b"
     }
   }
 }

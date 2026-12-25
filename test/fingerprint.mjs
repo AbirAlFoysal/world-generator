@@ -87,7 +87,8 @@ export function fingerprint(SW, seed) {
   out.boundaries = H(bnd);
   // the small things: on plots, along the streets, in settlements, on farms and in the open country
   const props = [];
-  for (const c of pick) for (const [i, j] of [[0, 0], [1, 0], [0, -1]]) { const cl = w.cell(c, i, j); if (cl) props.push(w.blocks(c, cl).slice(0, 25).map(b => w.blockProps(c, b)), w.streetProps(c, cl)); }
+  for (const c of pick) for (const [i, j] of [[0, 0], [1, 0], [0, -1]]) { const cl = w.cell(c, i, j); if (cl) props.push(w.blocks(c, cl).slice(0, 25).map(b => w.blockProps(c, b)), w.streetProps(c, cl), w.streetEvents(c, cl).map(e => [e.key, e.variant, e.x, e.y, e.s1])); }
+  props.push(w.roads.filter(r => r.cls < 4).slice(0, 60).map(r => Array.from({ length: w.roadSlots(r) }, (_, k) => { const e = w.roadEvent(r, k); return e && [k, e.key, e.variant, e.x, e.y]; })), w.places.filter(p => p.type === 'toll').slice(0, 5).map(p => w.plazaEvent(p) && w.plazaEvent(p).props));
   props.push(w.places.slice(0, 12).map(p => w.placeProps(p)), w.farmsteads(300, 500).map(f => w.farmProps(f)), pick.map(c => w.countryProps(Math.floor((c.x + c.R * 2) / 512), Math.floor(c.y / 512))));
   out.props = H(props);
   return out;

@@ -219,6 +219,10 @@ export function drawLabels(left, top, mpp) {
       } else text(label, x, y, font, col[n.cls] || '#557');
     }
   }
+  // what happens on the roads
+  state.eventList = []; state.crossList = [];
+  const events = (L, zf) => { for (const e of L) { if (e.group === 'fixed' && z < zf) continue; state.eventList.push(e); const [x, y] = S(e.x, e.y), G = SeedWorld.EVENT_GROUPS[e.group]; if (x > -20 && y > -20 && x < cw + 20 && y < ch + 20) icon(x, y, G[1], G[2], z >= 14.5 ? e.name : '', e.group === 'fixed' ? 6 : 7.5); } };
+  if (z >= 12.2) events(world.roadEventsInRect(left, top, left + cw * mpp, top + ch * mpp), 14.5);
   // districts, places, streets, buildings
   state.hoverList = []; state.stopList = [];
   if (z >= 11.8) {
@@ -236,6 +240,10 @@ export function drawLabels(left, top, mpp) {
             for (const b of world.blocks(c, cl)) vblocks.push([c, b]);
           }
       }
+    }
+    if (z >= 14) for (const [c, cl] of vcells) events(world.streetEvents(c, cl), 16);
+    if (z >= 15.6) for (const [c, cl] of vcells) for (const X of world.trafficControl(c, cl).crossings) {      // who goes first where main roads cross
+      state.crossList.push(X); const K = SeedWorld.CONTROLS[X.kind], [x, y] = S(X.x, X.y); if (K.icon && x > -20 && y > -20 && x < cw + 20 && y < ch + 20) icon(x, y, K.icon, /police|assisted/.test(X.kind) ? '✋' : '⋮', z >= 17 ? K.label : '', 6.5);
     }
     // buildings on screen (hover targets, floors, shop names)
     if (z >= 14 && vblocks.length) {

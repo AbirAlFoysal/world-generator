@@ -223,6 +223,8 @@ export class CityStreetsMixin {
       const pl = planned.get(b);
       let type = pl ? pl.t : b.green ? 'park' : this.blockType(c, cell, q, dens, b.a > 6000, b.rr);
       let form = this.blockForm(c, type, q, lx, ly, dens), A = pl ? pl.A : null;
+      // cars drive in from the street over a level forecourt: not on ground that falls more than 5 m across it
+      if (hill && /^(fuel|cardealer|evhub)$/.test(type) && Math.hypot(...hill.grad(m[0], m[1])) > 0.13) { type = dens > 0.5 ? 'res' : 'suburb'; form = this.blockForm(c, type, q, lx, ly, dens); A = null; }
       const extra = pl ? { planned: true, central: pl.first && i === 0 && j === 0 } : null;
       // offices among old streets stand wall to wall along them, not in a park of their own
       const inRow = type === 'offices' && form !== 'tower' && (mode === 'lanes' || mode === 'boulevards' || hill);

@@ -105,12 +105,12 @@ S.view = (x, y, { dist = 160, yaw = 0.5, pitch = -0.6, r = 200, w = 520, h = 340
   }
   const blds = []; for (const k of own) { const [i, j] = k.split(',').map(Number); blds.push(...chunk(i, j, 8).blds); }
   // look down more steeply, or from another side, until no hillside or house stands between the camera and what it looks at
-  const g = Math.max(0, S.b.meshH(x, y, 8)) + up, inside = (b, X, Y, m) => { const dx = X - b.x, dy = Y - b.y; return Math.abs(dx * b.ux + dy * b.uy) < b.ha + m && Math.abs(-dx * b.uy + dy * b.ux) < b.hc + m; }, tall = blds.filter(b => b.y1 > g + 3 && !inside(b, x, y, 1) && Math.hypot(b.x - x, b.y - y) < dist * 1.2 + 80);
-  const blocked = (a, p) => { let n = 0; for (let f = 0.14; f <= 1.05; f += 0.06) { const d = f * dist, X = x - Math.sin(a) * Math.cos(p) * d, Y = y + Math.cos(a) * Math.cos(p) * d, h = g - Math.sin(p) * d; if (Math.max(S.b.meshH(X, Y, 8), S.b.meshH(X, Y, 32)) > h - 2) n += 3; if (tall.some(b => b.y1 > h - 1 && inside(b, X, Y, f * 6))) n += f > 0.5 ? 3 : 1; } return n; };
+  const g = Math.max(0, S.b.landH(x, y)) + up, inside = (b, X, Y, m) => { const dx = X - b.x, dy = Y - b.y; return Math.abs(dx * b.ux + dy * b.uy) < b.ha + m && Math.abs(-dx * b.uy + dy * b.ux) < b.hc + m; }, tall = blds.filter(b => b.y1 > g + 3 && !inside(b, x, y, 1) && Math.hypot(b.x - x, b.y - y) < dist * 1.2 + 80);
+  const blocked = (a, p) => { let n = 0; for (let f = 0.14; f <= 1.05; f += 0.06) { const d = f * dist, X = x - Math.sin(a) * Math.cos(p) * d, Y = y + Math.cos(a) * Math.cos(p) * d, h = g - Math.sin(p) * d; if (Math.max(S.b.landH(X, Y), S.b.meshH(X, Y, 32)) > h - 2) n += 3; if (tall.some(b => b.y1 > h - 1 && inside(b, X, Y, f * 6))) n += f > 0.5 ? 3 : 1; } return n; };
   let best = 1e9, by = yaw, bp = pitch; for (const p of [pitch, pitch - 0.2, pitch - 0.4, pitch - 0.6]) for (const a of [0, Math.PI, Math.PI / 2, -Math.PI / 2]) if (p > -1.4) { const n = blocked(yaw + a, p); if (n < best) { best = n; by = yaw + a; bp = p; } }
   yaw = by; pitch = bp;
   const eye = [x - Math.sin(yaw) * Math.cos(pitch) * dist, g - Math.sin(pitch) * dist, y + Math.cos(yaw) * Math.cos(pitch) * dist];
-  eye[1] = Math.max(eye[1], S.b.meshH(eye[0], eye[2], 8) + 2);
+  eye[1] = Math.max(eye[1], S.b.landH(eye[0], eye[2]) + 2);
   const parts = [], fx = Math.sin(yaw), fz = -Math.cos(yaw), R = Math.max(far * CS + r, own.size ? 700 : 0);
   for (let j = Math.floor((y - R) / CS); j <= Math.floor((y + R) / CS); j++) for (let i = Math.floor((x - R) / CS); i <= Math.floor((x + R) / CS); i++) {
     const cx = (i + 0.5) * CS - eye[0], cz = (j + 0.5) * CS - eye[2]; if (!full(i, j) && cx * fx + cz * fz < -CS * 0.4) continue;

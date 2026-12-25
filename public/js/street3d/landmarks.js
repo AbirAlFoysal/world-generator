@@ -149,7 +149,7 @@ export function createLandmarks(t) {
     slab(c, x, y, ux, uy, 2.1, 0.9, g + 0.25, g + 0.95, col); slab(c, x, y, ux, uy, 1.15, 0.78, g + 0.95, g + 1.5, C.glass, col);
   }
   // a car park: surface, bays along both long sides, some of them taken
-  function carPark(c, p, a, floor = null, lift = 0.16) {
+  function carPark(c, p, a, floor = null, lift = 0.16, lane = null) {      // lane = its way out, kept clear of cars
     if (a[2] - a[0] < 6 || a[3] - a[1] < 6) return;
     if (floor && !floor.laid) patch(c, p, a, C.lot, floor, lift); else if (!floor) pad(c, rect(p, a), C.lot, lift);
     if (c.s > 8) return;
@@ -158,6 +158,7 @@ export function createLandmarks(t) {
     for (let m = 1.65; m < L - 1.5; m += 2.7) for (const d of W > 14 ? [0.6, W - 5.8] : [0.6]) paint(m - 0.05, m + 0.05, d, d + 5.2);      // the lines between the bays
     for (let m = 3; m < L - 3; m += 2.7) for (const d of W > 14 ? [3.2, W - 3.2] : [3.2]) {
       const h = SW.hash3(Math.round(p.x + m * 10), Math.round(p.y + d * 10), 77), q = P(m, d), [x, y] = at(p, q[0], q[1]);
+      if (lane && q[0] > lane[0] - 4 && q[0] < lane[2] + 4 && q[1] > lane[1] - 4 && q[1] < lane[3] + 4) continue;
       if ((h & 255) > 120 || !owns(c, x, y)) continue;
       const g = floor ? floor(x, y) + lift : meshH(x, y, c.s) + lift;
       if (wide) car(c, x, y, -p.sa, p.ca, g, h >>> 8); else car(c, x, y, p.ca, p.sa, g, h >>> 8);
@@ -518,7 +519,7 @@ export function createLandmarks(t) {
     const floor = (x, y) => base.top(x, y); floor.base = base.flat ? null : base;
     const [x0, y0, x1, y1] = b.B, w = x1 - x0, h = y1 - y0, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, lay = (a, col, l, ell, kind) => patch(c, p, a, col, floor, 0.05 + l * 0.04, ell, kind);
     const thing = (a, H, col, roof, lift0 = 0) => { const q = at(p, (a[0] + a[2]) / 2, (a[1] + a[3]) / 2), g = floor(q[0], q[1]); slab(c, q[0], q[1], p.ca, p.sa, (a[2] - a[0]) / 2, (a[3] - a[1]) / 2, g + lift0, g + H, col, roof); return [q[0], q[1], g]; };
-    const lot = a => carPark(c, p, a, floor, 0.09), lineRect = (a, l, on = lay) => { for (const e of [[a[0], a[1], a[2], a[1] + 0.2], [a[0], a[3] - 0.2, a[2], a[3]], [a[0], a[1], a[0] + 0.2, a[3]], [a[2] - 0.2, a[1], a[2], a[3]]]) on(e, C.white, l); };
+    const lot = (a, lane = null) => carPark(c, p, a, floor, 0.09, lane), lineRect = (a, l, on = lay) => { for (const e of [[a[0], a[1], a[2], a[1] + 0.2], [a[0], a[3] - 0.2, a[2], a[3]], [a[0], a[1], a[0] + 0.2, a[3]], [a[2] - 0.2, a[1], a[2], a[3]]]) on(e, C.white, l); };
     const pitch = (a, on = lay) => { const lay = on; lay(a, hex('#5fa945'), 2); const m = (a[0] + a[2]) / 2, n = (a[1] + a[3]) / 2; lineRect([a[0] + 2, a[1] + 2, a[2] - 2, a[3] - 2], 3, lay); if (a[2] - a[0] > a[3] - a[1]) lay([m - 0.1, a[1] + 2, m + 0.1, a[3] - 2], C.white, 3); else lay([a[0] + 2, n - 0.1, a[2] - 2, n + 0.1], C.white, 3); };
     if (b.type === 'stadium') {      // see stadiums.js
       const S = world.stadiumPlan(city, b); if (!S) { if (w > 40 && h > 30) pitch([x0 + 6, y0 + 6, x1 - 6, y1 - 6]); return; }
@@ -561,7 +562,7 @@ export function createLandmarks(t) {
       else { const [H, col, name] = { xfmr: [3.6, hex('#7b8578'), 'Transformer'], bus: [3.1, C.yellow, 'Bus'], shed: [2.3, C.wood, 'Shed'] }[key] || [2.6, BOXES[+key.slice(3) || 0], 'Skip']; thing(a, H, col, key === 'bus' ? C.white : null, key === 'bus' ? 0.4 : 0); S(H, name); }
     }
     if (ex.lines) for (const L of ex.lines) lineRect(L, 4);
-    if (ex.lot) lot(ex.lot);
+    const park = ex.lot && world.carLot(city, b); if (park) lot(park.lot, park.lane);
     if (ex.fence) { const [a, d, e, i] = ex.fence; fence(c, p, ring(a, d, e, i), 2.4, null, C.fence, floor); }
     if (ex.wall) { const [a, d, e, i] = ex.wall; for (const z of [[a, d, e, d + 0.5], [a, i - 0.5, e, i], [a, d, a + 0.5, i], [e - 0.5, d, e, i]]) { const L = z[2] - z[0] > z[3] - z[1], n = Math.ceil((L ? z[2] - z[0] : z[3] - z[1]) / 12); for (let k = 0; k < n; k++) thing(L ? [z[0] + (z[2] - z[0]) * k / n, z[1], z[0] + (z[2] - z[0]) * (k + 1) / n, z[3]] : [z[0], z[1] + (z[3] - z[1]) * k / n, z[2], z[1] + (z[3] - z[1]) * (k + 1) / n], 5.5, C.concrete, null, -1); } }
   }

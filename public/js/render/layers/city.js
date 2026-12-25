@@ -183,6 +183,7 @@ export function cityTop(ctx, world, z, X0, Y0, TW, res, info, entries) {
     }
     P.closePath();
   };
+  const carPark = (c, b, f) => { const P = world.carLot(c, b); if (!P) return; if (P.lane) rectPath(lots, f, ...P.lane); parkingLot(f, ...P.lot); };      // with its lane to the street
   const parkingLot = (f, a0, b0, a1, b1) => {
     if (a1 - a0 < 10 || b1 - b0 < 10) return;
     rectPath(lots, f, a0, b0, a1, b1);
@@ -227,7 +228,7 @@ export function cityTop(ctx, world, z, X0, Y0, TW, res, info, entries) {
       }
       if (ex && z >= 13) {
         if (ex.field) { const [a0, b0, a1, b1] = ex.field; rectPath(featGreen, f, a0, b0, a1, b1); if (z >= 14) rectPath(featLines, f, a0 + 3, b0 + 3, a1 - 3, b1 - 3); }
-        if (ex.lot) parkingLot(f, ...ex.lot);
+        if (ex.lot) carPark(c, b, f);
         if (ex.platforms) {
           const [a0, b0, a1, b1] = ex.platforms, horiz = a1 - a0 > b1 - b0;
           const n = Math.max(2, Math.floor((horiz ? b1 - b0 : a1 - a0) / 16));
@@ -247,7 +248,7 @@ export function cityTop(ctx, world, z, X0, Y0, TW, res, info, entries) {
           if (ex.fence) rectPath(fences, f, ...ex.fence);
           if (ex.wall) rectPath(walls, f, ...ex.wall);
           if (ex.lines) for (const L of ex.lines) rectPath(featLines, f, ...L);
-          if (ex.lot) parkingLot(f, ...ex.lot);
+          if (ex.lot) carPark(c, b, f);
         }
       }
       if (z < 14) continue;

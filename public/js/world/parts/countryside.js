@@ -447,9 +447,9 @@ export class CountrysideMixin {
         X.round.push([40, 18, 7, '#8fc7ea']); X.lots.push([-28, 34, 28, 56]); ext = [-36, -28, 52, 60];
       }
     } else if (p.type === 'toll') {
-      B.push([-30, 26, 10, 44, 2, 'Toll office & control room', 'i'], [16, 26, 40, 40, 1, 'Maintenance garage', 'i']);
-      X.lots.push([-30, 48, 40, 70]);
-      ext = [-40, 20, 46, 74];
+      B.push([-30, 42, 10, 60, 2, 'Toll office & control room', 'i'], [16, 42, 40, 56, 1, 'Maintenance garage', 'i']);      // clear of the plaza's lanes
+      X.lots.push([-30, 64, 40, 86]);
+      ext = [-40, 36, 46, 90];
     } else if (p.type === 'lookout') {
       B.push([-3, -3, 3, 3, 6, 'Fire lookout tower', 't'], [8, -6, 20, 4, 1, 'Ranger cabin', 'h']);
       X.round.push([0, 0, 9, '#e8e2d6']);

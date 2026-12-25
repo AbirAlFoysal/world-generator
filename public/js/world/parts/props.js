@@ -10,7 +10,7 @@ import { CL } from '../catalog/landcover.js';
 import { FAC } from '../catalog/buildings.js';
 import { EACH_ITS_OWN, MANNERS, ORDER } from '../catalog/formations.js';
 import { GATHERINGS } from '../catalog/gatherings.js';
-import { PROPS } from '../catalog/props.js';
+import { PROPS, PROP_LIST } from '../catalog/props.js';
 import { CLIMATE, EXTRAS, GRAVES, GROUP_SCENE, HOUSE_SCENE, KERB_CARS, PLACE_SCENE, SCENES, STREET, STREET_TREES, TYPE_SCENE } from '../catalog/scenes.js';
 import { hash3, rng } from '../util/hash.js';
 import { clamp } from '../util/math.js';
@@ -227,7 +227,8 @@ export class PropsMixin {
     for (const o of list) G.add(o[0] - 0.1, o[1] - 0.1, o[2] + 0.1, o[3] + 0.1, true);
     const ex = b.extra || {};
     for (const s of ex.sh || []) if (!SOFT.test(s[0])) G.add(s[2] - 0.3, s[3] - 0.3, s[4] + 0.3, s[5] + 0.3, true);
-    for (const a of [ex.lot, ex.field, ex.platforms, ...(ex.lines || []), ...(ex.stalls || [])]) if (a) G.add(a[0], a[1], a[2], a[3], true);
+    const park = this.carLot(c, b);
+    for (const a of [ex.lot, park && park.lane, ex.field, ex.platforms, ...(ex.lines || []), ...(ex.stalls || [])]) if (a) G.add(a[0], a[1], a[2], a[3], true);
     if (t === 'parking') G.add(x0 + 2, y0 + 2, x1 - 2, y1 - 2, true);
     const SP = t === 'stadium' && this.stadiumPlan(c, b);
     if (SP) {      // the bowl with its ring road, the roads, car parks and training grounds
@@ -267,11 +268,11 @@ export class PropsMixin {
     // vehicles stand in marked bays: beside the drive, along an open street edge, in the car park
     if (ex.auto) { const A = ex.auto; G.add(...A.site, true); for (const [u, v, w] of A.ways) G.strip(u, v, u + A.dir[0] * 14, v + A.dir[1] * 14, w); const chain = lookIn(A.brand[0]); for (const [k, u, v, rot] of A.props) bed.set(PROPS[k], u, v, rot, CHAIN.test(k) ? chain : undefined); }
     else if (!SP && !/^(park|cemetery|plaza|playground|market)$/.test(t)) {
-      if (t === 'parking') { if (R() < 0.5) lotChargers(bed, [x0 + 2, y0 + 2, x1 - 2, y1 - 2], R); } else if (ex.lot && R() < 0.35) lotChargers(bed, ex.lot, R);
+      if (t === 'parking') { if (R() < 0.5) lotChargers(bed, [x0 + 2, y0 + 2, x1 - 2, y1 - 2], R); } else if (park && R() < 0.35) lotChargers(bed, park.lot, R);
       const own = this.plotLots(b);
       if (t !== 'parking') bd.plots.forEach((pl, k) => {
         const whole = !own || pl.whole, r = pl.rect, m = whole ? 0.6 : 0.4, sides = whole ? [0, 1, 2, 3] : [pl.front], open = [];
-        for (const e of sides) { if (bd.segs.some(s => s.plot === k && s.side === e)) continue; const o = [[r[0], r[1] + m, 1, 0, r[2] - r[0], 0, -1], [r[2] - m, r[1], 0, 1, r[3] - r[1], 1, 0], [r[0], r[3] - m, 1, 0, r[2] - r[0], 0, 1], [r[0] + m, r[1], 0, 1, r[3] - r[1], -1, 0]][e]; if (o[4] > 5) open.push(o); }
+        for (const e of sides) { if (bd.segs.some(s => s.plot === k && s.side === e)) continue; const o = [[r[0], r[1] + m, 1, 0, r[2] - r[0], 0, -1], [r[2] - m, r[1], 0, 1, r[3] - r[1], 1, 0], [r[0], r[3] - m, 1, 0, r[2] - r[0], 0, 1], [r[0] + m, r[1], 0, 1, r[3] - r[1], -1, 0]][e]; if (o[4] > 5 && (!this.onTerraces(b) || this.carSide(c, b, e, o[0] + o[2] * o[4] / 2, o[1] + o[3] * o[4] / 2))) open.push(o); }
         const D = drives.get(k) || [];
         if (pl.cls === 'house') { if (!D.length && open.length && R() < 0.35) { const o = open[0], s = R() < 0.5 ? 0.6 : o[4] - 3.6; if (bed.reach(o[0] + o[2] * (s + 1.4), o[1] + o[3] * (s + 1.4), o[5], o[6]) < 12) putRow(bed, 'hardstand', o[0] + o[2] * s, o[1] + o[3] * s, o[2], o[3], o[5], o[6], 3, r, R); } }
         else plotRows(bed, whole ? t : '', pl.cls === 'vacant' && !whole ? 'none-' : pl.cls, r, D, open, R);
@@ -378,7 +379,7 @@ export class PropsMixin {
   // { props on the pavement, props on the carriageway (gutter drains, parked cars), props on the ground between plots and pavement }
   streetProps(c, cl) {
     const C = this._propS || (this._propS = new WeakMap()); if (C.has(cl)) return C.get(cl);
-    const pave = [], road = [], verge = [], res = { pave, road, verge }, blocks = this.blocks(c, cl); C.set(cl, res);
+    const pave = [], road = [], verge = [], event = [], res = { pave, road, verge, event }, blocks = this.blocks(c, cl); C.set(cl, res);
     if (!blocks.length) return res;
     const { polys } = this.kerbLines(c, cl), R = rng(hash3(cl.i * 7919 + 13, cl.j, c.ns + 0x9a2)), taste = this.propTaste(c.x, c.y, c.country, c.ns), q = [0, 0], S = this.S;
     const f = { ox: c.x, oy: c.y, cx: 0, cy: 0, ux: 1, uy: 0 }, rail = cl.nearRail;
@@ -408,15 +409,21 @@ export class PropsMixin {
     const kinds = { suburb: 'home', res: 'home', industrial: 'works', park: 'green', cemetery: 'green', vacant: 'home', downtown: 'centre', offices: 'centre', plaza: 'centre', market: 'centre', hotel: 'centre' };
     const kindOf = t => { const k = kinds[t] || (FAC[t] && FAC[t].grp === 'Industry' ? 'works' : FAC[t] && FAC[t].grp === 'Utilities' ? 'works' : 'centre'); return (k === 'centre' || k === 'home') && taste.is.warm && hash3(cl.i, cl.j, c.ns + 0x9a4) / 4294967296 < clamp(0.25 * taste.like('bazaar', 3), 0, 0.6) ? 'bazaar' : k; };
     const treesOf = STREET_TREES[taste.is.cold ? 'cold' : taste.is.warm ? 'warm' : 'any'], carful = clamp(0.5 * taste.like('kerbcars', 1.6), 0.18, 0.85), leafy = clamp(0.55 * taste.like('streettrees', 1.8), 0.15, 0.95);
+    // what happens in the streets comes first: nobody parks in it
+    for (const e of this.streetEvents(c, cl)) {
+      const w = e.half * 2 + 3; for (let s = e.s0; s < e.s1; s += 8) { const x = e.x + e.ux * s - c.x, y = e.y + e.uy * s - c.y; if (e.closed) lane.strip(x, y, x + e.ux * 8, y + e.uy * 8, w); }
+      for (const q of e.props) { const it = PROP_LIST[q[0]], r = [Math.abs(q[3]) * it.rx + Math.abs(q[4]) * it.rz, Math.abs(q[4]) * it.rx + Math.abs(q[3]) * it.rz], x = q[1] - c.x, y = q[2] - c.y; lane.add(x - r[0], y - r[1], x + r[0], y + r[1], true); foot.add(x - r[0], y - r[1], x + r[0], y + r[1], true); event.push([q, Math.abs((q[1] - e.x) * -e.uy + (q[2] - e.y) * e.ux - e.mid) > e.half]); }
+    }
+    // then lights, signs and officers at the crossings
+    const T = this.trafficControl(c, cl), room = (q, r) => { const x = q[1] - c.x, y = q[2] - c.y; foot.add(x - r, y - r, x + r, y + r, true); };
+    for (const q of T.props) { room(q, PROP_LIST[q[0]].key === 'policebooth' ? 1 : 0.35); pave.push(q); }
+    for (const q of T.middle) event.push([q, false]);
     for (const l of runs) {
       if (l.sec.steps) continue;      // a stairway stays clear
       if (sea && !l.parts.every(e => dryAt(e.a[0] + e.ox * 4, e.a[1] + e.oy * 4) && dryAt(e.b[0] + e.ox * 4, e.b[1] + e.oy * 4))) continue;      // a quay or a beach, not a street
       const kind = kindOf(l.type), hs = hash3(Math.round((l.a[0] + l.b[0]) / 2), Math.round((l.a[1] + l.b[1]) / 2), S + 0x9a3), hh = k => (hs >>> k & 255) / 255, end = 6, old = cl.net && cl.net.mode === 'lanes';
-      // the corner: the street's name, a sign or lights
-      if (l.L > 14 && l.pave > 1) {
-        if (hh(0) < 0.5) stand(pave, PROPS.streetname, l, 1.6, 0.35, 2);
-        if (l.main && hh(8) < 0.6 && !old) stand(pave, PROPS.trafficlight, l, l.L - 1.8, 0.4, 2); else if (hh(16) < 0.25) stand(pave, PROPS.stopsign, l, l.L - 1.8, 0.35, 2);
-      }
+      // the corner: the street's name
+      if (l.L > 14 && l.pave > 1 && hh(0) < 0.5) stand(pave, PROPS.streetname, l, 1.6, 0.35, 2);
       if (l.L < 12) continue;
       if (l.main && l.pave >= 2.4 && l.L > 45 && hh(4) < 0.45) { const s = l.L * (0.35 + 0.3 * hh(12)); if (stand(pave, PROPS.busshelter, l, s, l.pave - 0.95, 1)) { stand(pave, PROPS.busstop, l, s + 3, 0.4, 2); lane.add(...(P => [P[0] - 5, P[1] - 5, P[0] + 5, P[1] + 5, true])(at(l, s, -3))); } }
       // trees in a row, all of one kind along a street
@@ -449,7 +456,6 @@ export class PropsMixin {
       }
       for (let s = Math.min(l.L / 2, 12 + R() * 20); s < l.L - 6; s += 30 + R() * 14) stand(road, PROPS.drain, l, s, -0.3, 1);
       if (l.half > 3 && hh(10) < 0.4) stand(road, PROPS.manhole, l, l.L * 0.4, -l.half * 0.8, 1);
-      if (hh(14) < 0.012 && l.half > 3.5) stand(road, PROPS.roadworks, l, l.L * 0.6, -1.6, 1);
     }
     bed.G = foot;
     // ground of irregular blocks that belongs to no plot
@@ -633,6 +639,7 @@ export class PropsMixin {
     const free = (x, y) => !spots.some(([p, a, b, d, e]) => { const dx = x - p.x, dy = y - p.y, u = dx * p.ca + dy * p.sa, v = -dx * p.sa + dy * p.ca; return u > a && u < d && v > b && v < e; }) && !(cities.length && this.inCity(x, y, cities));
     const bed = this._propBed({ ox: X0, oy: Y0, cx: 0, cy: 0, ux: 1, uy: 0 }, taste, this.S, 2600, (x, y, r) => free(x, y) && (bed.on === 'kerb' || (bed.on === 'sea' ? this.elev(x, y, 12) < -0.0002 : dry(x, y, r, bed.on === 'shore' ? 0.00002 : undefined)))), rect = [0, 0, PROP_CELL, PROP_CELL];
     const sites = bed.out.sites = this._outings(bed, X0, Y0, cities, dry, free, rect);
+    for (const q of this.eventPropsInRect(X0, Y0, X1, Y1)) { const it = PROP_LIST[q[0]], a = Math.abs(q[3]) * it.rx + Math.abs(q[4]) * it.rz, b = Math.abs(q[4]) * it.rx + Math.abs(q[3]) * it.rz; bed.G.add(q[1] - X0 - a, q[2] - Y0 - b, q[1] - X0 + a, q[2] - Y0 + b, true); }      // room for what happens on them
     // beside the roads, walked from their own start so that rows run on from cell to cell
     for (const rd of this.roadsInRect(X0 - 30, Y0 - 30, X1 + 30, Y1 + 30)) {
       const P = rd.trim || rd.pts, T = rd.trimTun; if (!P || rd.cls > 2) continue;
