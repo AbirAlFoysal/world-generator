@@ -2,42 +2,42 @@
   "_note": "Recorded from the original single-file code (commit 9abc5ea). Update only for intentional generation changes: npm run golden:update",
   "worlds": {
     "atlas": {
-      "api": "322cf69d860598c0",
-      "constants": "99f4eddd46f90a6f",
+      "api": "854a45fdb51d92ad",
+      "constants": "91b7e6cb5e77dbe9",
       "helpers": "b2043ecd3387ca71",
-      "world": "6afeef340907c433",
-      "net": "4825546f6648ce2f",
-      "netRoundtrip": "089bef69c34400b2",
-      "terrain": "4e744bac26864825",
-      "rects": "edca2272cd371a6f",
-      "cities": "d6ccbd49c5d1d1cb",
-      "countryside": "908988b283446b87",
-      "route": "f264cc63bc896b95",
-      "showcase": "0a1ed17d82660860",
-      "boundaries": "7267555670e71f84",
-      "props": "aecf933ea0ffa695"
+      "world": "b0cf7e744af7f4b8",
+      "net": "fcdb7dd929633ee4",
+      "netRoundtrip": "f57cb82daa65493b",
+      "terrain": "0ca15451fd332839",
+      "rects": "6b51b28d91cb9e82",
+      "cities": "a6f82698709bf3e1",
+      "countryside": "64da02c9837f00d0",
+      "route": "a962c5be4fb68568",
+      "showcase": "7bd5881660d9e49e",
+      "boundaries": "effe562bf123cc95",
+      "props": "6a0a9560f255e974"
     },
     "gondwana-7": {
-      "api": "322cf69d860598c0",
-      "constants": "99f4eddd46f90a6f",
+      "api": "854a45fdb51d92ad",
+      "constants": "91b7e6cb5e77dbe9",
       "helpers": "b2043ecd3387ca71",
-      "world": "bdebff592277c77b",
-      "net": "841d337f465c0a3d",
-      "netRoundtrip": "63c530155b52da78",
-      "terrain": "20e2e93686699116",
-      "rects": "fb34496eb42b08f0",
-      "cities": "f1a6a3b2c1f1492a",
-      "countryside": "a4888ff351f3de61",
-      "route": "da56899cae233989",
-      "showcase": "109d3c5026555195",
-      "boundaries": "4b6758833ce2179d",
-      "props": "54ee65cff593fcd2"
+      "world": "f8ad8194c00dd86e",
+      "net": "48cd057305b845d6",
+      "netRoundtrip": "58bf36aef3fb776e",
+      "terrain": "47793b8bc62d4743",
+      "rects": "fb8ff1f39cb7044f",
+      "cities": "d918d2ad0c381d2c",
+      "countryside": "f425783dafdc018b",
+      "route": "29ff76ede509ebbb",
+      "showcase": "b807e02ca47b60f5",
+      "boundaries": "ddf56f04feb915a1",
+      "props": "67eb24e34d17ccc8"
     }
   },
   "plans": {
     "atlas": {
-      "count": 14040,
-      "hash": "889e707d2f10a73b"
+      "count": 13830,
+      "hash": "8bff176296e4560c"
     }
   }
 }

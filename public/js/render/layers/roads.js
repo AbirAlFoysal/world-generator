@@ -1,6 +1,7 @@
 // Intercity roads.
 // Every draw* function paints one map tile: (ctx, world, z, X0, Y0, TW, res) = canvas, world, zoom, tile origin (m), tile width (m), pixels.
 
+import { DECK, ISLAND, LOON, OPENING, RAMP, ROUND } from '../../world/index.js';
 import { S } from '../palette.js';
 
 // ------------------------------------------------------------ intercity roads
@@ -111,7 +112,28 @@ function trueRoads(ctx, world, roads, z, X0, Y0, TW, mpp) {
     if (sec.med) for (const sd of [-1, 1]) { const x = sec.hw - sec.sh - a * sec.lane; paint(sd * x, false, amber); paint(sd * (x + a * sec.lane), false); for (let k = 1; k < a; k++) paint(sd * (x + k * sec.lane), true); }
     else { if (sec.sh > 0.3) { paint(-w, false); paint(w, false); } for (let k = 1; k < a + b; k++) paint(-w + k * sec.lane, a === b || k !== b, k === b ? amber : undefined); }
   }
+  ctx.setLineDash([]); drawTurns(ctx, world, z, X0, Y0, TW, mpp);
   ctx.restore();
+}
+
+// gaps in dividers with their widened edges, and the bridges and slip roads of motorway turnarounds
+function drawTurns(ctx, world, z, X0, Y0, TW, mpp) {
+  const sx = x => (x - X0) / mpp, sy = y => (y - Y0) / mpp;
+  for (const t of world.turnsInRect(X0, Y0, X0 + TW, Y0 + TW)) {
+    const st = S.road[t.road.cls], path = (Q, close) => { ctx.beginPath(); Q.forEach(([s, x], k) => { const q = t.at(s, x); ctx[k ? 'lineTo' : 'moveTo'](sx(q[0]), sy(q[1])); }); if (close) ctx.closePath(); };
+    if (t.kind === 'crossover') {
+      const sec = world.roadSection(t.road), m = sec.med / 2 + sec.ish * 0.8; ctx.fillStyle = st.fill;
+      path([[-OPENING, -m], [OPENING, -m], [OPENING, m], [-OPENING, m]], true); ctx.fill();
+      for (const e of [-1, 1]) { const Q = LOON.flatMap(([a, b, w]) => b - a > 15 ? [[a, w], [b, w]] : [[(a + b) / 2, w]]).map(([s, w]) => [-s * e, (t.hw + w) * e]); path([[-LOON[0][0] * e, t.hw * e], ...Q, [-LOON[LOON.length - 1][1] * e, t.hw * e]]); ctx.fill(); ctx.strokeStyle = st.case; ctx.lineWidth = 1; ctx.stroke(); }
+      continue;
+    }
+    const { ramps, deck, X } = t.shape, ring = e => { const q = t.at(0, X * e); ctx.beginPath(); ctx.arc(sx(q[0]), sy(q[1]), (ROUND + ISLAND) / 2 / mpp, 0, 7); };
+    for (const pass of [1, 0]) {
+      ctx.strokeStyle = pass ? st.case : st.fill; const more = pass ? 2 : 0; for (const R of ramps) { path(R); ctx.lineWidth = RAMP * 2 / mpp + more; ctx.stroke(); }
+      for (const e of [-1, 1]) { ring(e); ctx.lineWidth = (ROUND - ISLAND) / mpp + more; ctx.stroke(); }
+      if (pass) ctx.strokeStyle = '#6f6a7a'; path(deck); ctx.lineWidth = DECK * 2 / mpp + more * 1.5; ctx.stroke();
+    }
+  }
 }
 
 // ------------------------------------------------------------ level crossings: the track across the road, signal posts and barriers

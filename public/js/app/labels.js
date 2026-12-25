@@ -223,6 +223,9 @@ export function drawLabels(left, top, mpp) {
   state.eventList = []; state.crossList = [];
   const events = (L, zf) => { for (const e of L) { if (e.group === 'fixed' && z < zf) continue; state.eventList.push(e); const [x, y] = S(e.x, e.y), G = SeedWorld.EVENT_GROUPS[e.group]; if (x > -20 && y > -20 && x < cw + 20 && y < ch + 20) icon(x, y, G[1], G[2], z >= 14.5 ? e.name : '', e.group === 'fixed' ? 6 : 7.5); } };
   if (z >= 12.2) events(world.roadEventsInRect(left, top, left + cw * mpp, top + ch * mpp), 14.5);
+  // places to turn round on divided roads
+  state.turnList = z >= 13 ? world.turnsInRect(left, top, left + cw * mpp, top + ch * mpp) : [];
+  for (const t of state.turnList) { const [x, y] = S(t.x, t.y); if (x > -20 && y > -20 && x < cw + 20 && y < ch + 20) icon(x, y, '#2a7de1', '↶', z >= 14.5 ? t.label : '', 6.5); }
   // districts, places, streets, buildings
   state.hoverList = []; state.stopList = [];
   if (z >= 11.8) {

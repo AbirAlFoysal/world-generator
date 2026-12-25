@@ -268,15 +268,15 @@ export class CitiesMixin {
   }
   // civic buildings every town gets (scaled by size): placed around the centre
   makePlan(c) {
-    const list = ['market'];
+    const list = [this.marketTown(c) ? 'market' : 'plaza'];      // in the middle: a square, in few towns the market
     if (c.rail) list.push('trainstation');
     list.push('cityhall', 'police', 'school');
     if (c.pop >= 15000) list.push('hospital');
     if (c.pop >= 8000) list.push('fire');
     if (c.pop >= 20000) list.push('busstation');
     list.push('worship', 'park');
-    if (c.pop >= 60000) list.push('school', 'police', 'parking', 'worship');
-    if (c.pop >= 250000) list.push('hospital', 'fire', 'market', 'school');
+    if (c.pop >= 60000) list.push('school', 'police', 'worship');
+    if (c.pop >= 250000) list.push('hospital', 'fire', 'school');
     const P = c.pop, n = (min, per, cap) => P < min ? 0 : Math.min(cap, 1 + Math.floor((P - min) / per));
     const rep = (t, k) => { for (let q = 0; q < k; q++) list.push(t); };
     // centre: government, culture, big shops
@@ -294,7 +294,7 @@ export class CitiesMixin {
     };
     for (const t of list) {
       // government buildings go to the government quarter, museums to the cultural quarter... when the city has one
-      const q = this.quarterFor(c, t, r);
+      const q = t === 'plaza' ? null : this.quarterFor(c, t, r);
       if (q && q.type !== 'downtown') {
         const qi = Math.floor(q.lx / c.S), qj = Math.floor(q.ly / c.S);
         let done = false;

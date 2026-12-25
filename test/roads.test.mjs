@@ -30,9 +30,9 @@ test('bigger towns have wider main roads', () => {
   for (const s of STD) for (const g of T) for (const rank of ['high', 'mid', 'low']) for (let t = 1; t < 4; t++) if (rank !== 'high' || t > 1) assert.ok(mainStreet(s, rank, t, g).car >= mainStreet(s, rank, t - 1, g).car - 0.01, `${s} ${rank} ${t}`);
 });
 test('country roads: motorways are divided and have shoulders, every road takes two cars', () => {
-  for (const s of STD) for (const h of T) for (const pop of [0, 5e4, 2e5, 1e6, 5e6]) for (const cls of [0, 1, 2, 3]) {
+  for (const s of STD) for (const h of T) for (const pop of [0, 5e4, 2e5, 1e6, 5e6, 2e7]) for (const cls of [0, 1, 2, 3]) {
     const r = countryRoad(s, cls, pop, h), n = r.n[0] + r.n[1], name = `${s} ${cls} ${r.key}`;
-    near(r.med + 2 * r.ish + n * r.lane + 2 * r.sh, r.hw * 2, name); assert.ok(n * r.lane >= MIN_CAR, name); assert.ok(r.hw * 10 <= 255, `${name} fits the vertex format`);
+    near(r.med + 2 * r.ish + n * r.lane + 2 * r.sh, r.hw * 2, name); assert.ok(n * r.lane >= MIN_CAR, name); assert.ok(r.hw * 8 <= 255, `${name} fits the vertex format`);
     if (cls === 0) assert.ok(r.med >= 2 && r.sh >= 2.5 && r.lane >= 3.5 && r.n[0] >= 2, name);
     if (r.n[0] > 1 && r.n[1] > 1) assert.ok(r.med > 0 && r.kind, name);
   }

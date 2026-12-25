@@ -11,6 +11,7 @@ import { createPaths } from './paths.js';
 import { createProps } from './props.js';
 import { createStreetLevels } from './street-levels.js';
 import { createStreetMarks } from './street-marks.js';
+import { createTurnarounds } from './turnarounds.js';
 
 // ------------------------------------------------------------------ chunk geometry: world data -> meshes (no WebGL here)
 export function createChunkBuilder(world, R2D) {
@@ -62,7 +63,7 @@ export function createChunkBuilder(world, R2D) {
 
   function* buildChunk(ci, cj, step) {
     const X0 = ci * CS, Y0 = cj * CS, n = CS / step, bx = Math.floor(X0 / 1024) * 1024, by = Math.floor(Y0 / 1024) * 1024;
-    const out = { terrain: new MB(n * n * 6 + 64), flat: new MB(4096), obj: new MB(4096), blds: [], surf: [], props: [], decks: [], X0, Y0, minH: 1e9, maxH: -1e9 };
+    const out = { terrain: new MB(n * n * 6 + 64), flat: new MB(4096), obj: new MB(4096), blds: [], surf: [], props: [], decks: [], over: [], X0, Y0, minH: 1e9, maxH: -1e9 };
     const cities = cityList(X0, Y0, X0 + CS, Y0 + CS), marks = landmarks.around(X0, Y0);
     // heights
     const N1 = n + 1, H = new Float32Array((n + 3) * (n + 3));
@@ -202,11 +203,11 @@ export function createChunkBuilder(world, R2D) {
         F.quad(L(k, -1, hw), L(k + 1, -1, hw), q1, q0, sideC);
       }
       const u0 = a0 + along[k], u1 = a0 + along[k + 1];
-      const S = o.sec;
-      F.quad(L(k, 1, hw), L(k + 1, 1, hw), L(k + 1, -1, hw), L(k, -1, hw), S ? [S.med * 20, S.sh * 50, o.cls * 100] : c, o.kind, S ? hw * 10 : o.mw || 0, [u0, -hw], [u1, -hw], [u1, hw], [u0, hw]);
-      if (S) for (let v = F.n - 6; v < F.n; v++) { F.u8[v * 32 + 20] = Math.round(S.lane * 50); F.u8[v * 32 + 21] = S.n[0] + S.n[1] * 8 + (S.yellow ? 64 : 0); }
+      const S = o.sec, gap = S && o.turns && o.turns.some(t => Math.hypot((P[k][0] + P[k + 1][0]) / 2 - t.x, (P[k][1] + P[k + 1][1]) / 2 - t.y) < SW.OPENING);      // the divider is open here
+      F.quad(L(k, 1, hw), L(k + 1, 1, hw), L(k + 1, -1, hw), L(k, -1, hw), S ? [S.med * 20, S.sh * 50, o.cls * 100] : c, o.kind, S ? hw * 8 : o.mw || 0, [u0, -hw], [u1, -hw], [u1, hw], [u0, hw]);
+      if (S) for (let v = F.n - 6; v < F.n; v++) { F.u8[v * 32 + 20] = Math.round(S.lane * 50); F.u8[v * 32 + 21] = S.n[0] + S.n[1] * 8 + (S.yellow ? 64 : 0) + (gap ? 128 : 0); }
       // what stands on the divider: a concrete barrier or a hedge, open where another road joins
-      if (o.open && !o.open((P[k][0] + P[k + 1][0]) / 2, (P[k][1] + P[k + 1][1]) / 2)) {
+      if (o.open && !gap && !o.open((P[k][0] + P[k + 1][0]) / 2, (P[k][1] + P[k + 1][1]) / 2)) {
         const hedge = S.kind === 'hedge', w = hedge ? 0.45 : 0.22, h = hedge ? 1.2 : 0.85, col = hex(hedge ? '#4f7d3f' : '#bdbab3'), a = L(k, 1, w), b = L(k + 1, 1, w), d = L(k + 1, -1, w), e = L(k, -1, w), m = L(k, 1, 0), up = q => [q[0], q[1] + h, q[2]];
         o.obj.wall(a[0], a[2], b[0], b[2], Math.min(a[1], b[1]) - 0.1, Math.max(a[1], b[1]) + h, col, 0, 0, 0, m[0], m[2]); o.obj.wall(e[0], e[2], d[0], d[2], Math.min(e[1], d[1]) - 0.1, Math.max(e[1], d[1]) + h, col, 0, 0, 0, m[0], m[2]);
         o.obj.quad(up(a), up(b), up(d), up(e), col);
@@ -291,15 +292,24 @@ export function createChunkBuilder(world, R2D) {
     }
     yield;
     // roads (outside towns: the city street grid takes over inside). Far chunks keep every road that is still visible.
-    const maxCls = s <= 16 ? 4 : s <= 32 ? 3 : 2, stp = Math.max(6, s / 2), near = s <= 16;
+    const maxCls = s <= 16 ? 4 : s <= 32 ? 3 : 2, stp = Math.max(6, s / 2), near = s <= 16, turns = near ? world.turnsInRect(X0, Y0, X0 + CS, Y0 + CS) : [];
     for (const r of world.roadsInRect(X0 - 50, Y0 - 50, X0 + CS + 50, Y0 + CS + 50)) {
       if (r.cls > maxCls) continue;
       const sec = world.roadSection(r), st = { ...ROAD[Math.min(4, r.cls)], hw: sec.hw }, P = r.trim || r.pts;
       if (!P || P.length < 4) continue;
       for (const run of pieces(P, r.trimTun)) {
-        const H = ribbon(F, X0, Y0, s, run.pts, st.hw, { st: stp, lift: r.cls <= 2 ? 0.32 : 0.22, col: st.col, kind: st.mark ? KIND.ROAD : 0, sec: st.mark ? sec : null, cls: r.cls, open: s === 8 && sec.kind && sec.kind !== 'grass' ? gapsIn(r, X0, Y0) : null, side: st.sh, sideW: 1.6, sideDrop: 0.18,
+        const H = ribbon(F, X0, Y0, s, run.pts, st.hw, { st: stp, lift: r.cls <= 2 ? 0.32 : 0.22, col: st.col, kind: st.mark ? KIND.ROAD : 0, sec: st.mark ? sec : null, cls: r.cls, turns: turns.filter(t => t.road === r && t.kind === 'crossover'), open: s === 8 && sec.kind && sec.kind !== 'grass' ? gapsIn(r, X0, Y0) : null, side: st.sh, sideW: 1.6, sideDrop: 0.18,
           bridge: r.cls <= 3, obj: out.obj, surf: near ? out.surf : null, occ: out.occ, decks: s === 8 ? out.decks : null });
         portals(out.obj, X0, Y0, run, st.hw + 1, H);
+      }
+    }
+    // where divided roads let you turn round: the widened edge opposite a gap in the divider, and bridges over motorways
+    for (const t of turns) {
+      if (s === 8) turnarounds.signs(out, X0, Y0, t);
+      if (t.kind === 'turnaround') { turnarounds.build(out, X0, Y0, s, t); continue; }
+      for (const e of [-1, 1]) for (const [a, b, w] of SW.LOON) {
+        const Q = []; for (let k = 0; k <= 2; k++) { const q = t.at((a + (b - a) * k / 2) * -e, (t.hw + w / 2 - 0.25) * e); Q.push(q[0], q[1]); }
+        for (const run of pieces(Q, null)) ribbon(F, X0, Y0, s, run.pts, w / 2 + 0.25, { st: 4, lift: 0.3, col: hex('#5a5e64'), kind: 0, side: hex('#b8b4a8'), sideW: 1.2, sideDrop: 0.18, surf: out.surf, occ: out.occ, decks: s === 8 ? out.decks : null });
       }
     }
     // the wide apron of a motorway toll plaza, narrowing in steps to the road on both sides
@@ -1269,6 +1279,7 @@ export function createChunkBuilder(world, R2D) {
       if (j % 6 === 5) yield;
     }
   }
+  const turnarounds = createTurnarounds({ meshH, drape, box, occMark, ground });
   const lamps = createLamps({ world, meshH, drape, box });
   const landmarks = createLandmarks({ world, meshH, nodeH, drape, box, building, tree, convexParts, lamps });
   const hill = createHillside({ world, box, groundH, finish: finishBase });

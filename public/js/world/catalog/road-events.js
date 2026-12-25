@@ -337,7 +337,7 @@ export function layEvent(E, V, S, W, R, items) {
 
 // ---------------------------------------------------------------- a toll plaza on a motorway: islands with booths across a widened road
 export const TOLL_PITCH = 5.1;      // lane 3.2 + island 1.9 m (IRC:SP:84)
-export const plazaLanes = sec => Math.max(3, Math.min(6, sec.n[0] + 2));
+export const plazaLanes = sec => Math.max(3, Math.min(8, sec.n[0] + 2));
 export const plazaHalf = sec => Math.max(1.5, sec.med / 2) + plazaLanes(sec) * TOLL_PITCH + 1.6;
 export function layPlaza(sec, R, items) {
   const out = [], n = plazaLanes(sec), m = Math.max(1.5, sec.med / 2);

@@ -160,6 +160,10 @@ export function inspect(mx, my) {
   for (const X of state.crossList || []) if (Math.hypot(wx - X.x, wy - X.y) < Math.max(8, 8 * mpp)) {      // lights, officers or signs at a crossing
     state.pick = { k: 'crossing', X, wx, wy, z }; return card(SeedWorld.CONTROLS[X.kind].label, 'Crossing', world.describeCrossing(X).map(q => row(...q)));
   }
+  for (const t of state.turnList || []) if (Math.hypot(wx - t.x, wy - t.y) < Math.max(12, 9 * mpp)) {      // a place to turn round
+    const T = SeedWorld.TURNS[t.kind], near = world.nextTurns(t.road, t.m - 1), on = world.nextTurns(t.road, t.m + 1), km = v => v === null ? 'none before the end of the road' : (v / 1000).toFixed(1) + ' km';
+    return card(t.label, t.road.ref || 'Divided road', [row('How', T.rule), row('Next one', `${km(on[1])} on, ${km(near[0])} back`)]);
+  }
   for (const e of state.eventList || []) {      // what happens on the road there
     const dx = wx - e.x, dy = wy - e.y, s = dx * e.ux + dy * e.uy, d = -dx * e.uy + dy * e.ux; if (Math.hypot(dx, dy) > 9 * mpp && !(s > -6 && s < e.W + 6 && Math.abs(d + e.off) < e.half + 1)) continue;
     state.pick = { k: 'event', e, wx, wy, z };
@@ -239,6 +243,11 @@ export function inspect(mx, my) {
         : world.railBridgeAt(wx, wy, c2, 8) ? 'On a bridge over the railway' : world.crossingNear(wx, wy, 30) ? 'At a level crossing' : world.elev(wx, wy, 10) > 0.3 ? 'Mountain road' : 'At ground level';
       const rows2 = c2 <= 2 ? [row('Here', here), row('Length', Math.round(bestRoad.len / 1000) + ' km'), ...describeRoad(world.roadSection(bestRoad)).map(q => row(...q)), row('Speed limit', ['120 km/h', '90 km/h', bestRoad.alt ? '60 km/h' : '70 km/h'][c2])]
         : [row('Length', (bestRoad.len / 1000).toFixed(1) + ' km'), ...describeRoad(world.roadSection(bestRoad)).map(q => row(...q)), row('Surface', c2 === 3 ? 'gravel / dirt' : 'footpath, marked trail'), row('Suitable for', c2 === 3 ? '4×4, bikes, walkers' : 'walkers only')];
+      if (world.roadTurnCount(bestRoad)) {      // how far it is to the next place to turn round
+        const A = world._roadMetres(bestRoad), T0 = bestRoad.trim || bestRoad.pts; let m = 0, bm = 1e18;
+        for (let i = 0; i + 3 < T0.length; i += 2) { const vx = T0[i + 2] - T0[i], vy = T0[i + 3] - T0[i + 1], L = vx * vx + vy * vy || 1, u = Math.max(0, Math.min(1, ((wx - T0[i]) * vx + (wy - T0[i + 1]) * vy) / L)), d = Math.hypot(wx - T0[i] - vx * u, wy - T0[i + 1] - vy * u); if (d < bm) { bm = d; m = A[i / 2] + Math.sqrt(L) * u; } }
+        const d = world.nextTurns(bestRoad, m).filter(v => v !== null); rows2.push(row('Turning round', d.length ? `nearest place ${(Math.min(...d) / 1000).toFixed(1)} km away` : 'only where the road ends'));
+      }
       if (bestRoad.scenic) {
         const sc = bestRoad.scenic, col = { Easy: '#2f8f3f', Medium: '#2a6fd0', Hard: '#c0392b', Expert: '#222' }[sc.difficulty];
         rows2.splice(1, 1, row('Length', (sc.length / 1000).toFixed(1) + ' km (' + Math.round(sc.length / Math.hypot(bestRoad.a.x - bestRoad.b.x, bestRoad.a.y - bestRoad.b.y) * 100 - 100) + ' % longer than the main way)'));

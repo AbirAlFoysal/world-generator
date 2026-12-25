@@ -54,6 +54,19 @@ export class CityBlocksMixin {
     for (let k = 0; k < F.length; k++) { acc += w[k]; if (x < acc) return F[k]; }
     return F[0];
   }
+  // Marketplaces and car parks that fill a whole block are the exception: most towns have none, a few have one or two quarters with
+  // some. A country may be fond of markets, a sprawling town needs more parking. Returns the share of the quarter's usual number.
+  blockShare(c, q, t) {
+    const C = c._share || (c._share = new Map()), key = t + q.id; let v = C.get(key); if (v !== undefined) return v;
+    const k = t === 'market' ? 1 : 2, home = t === 'market' ? /^(oldtown|commercial)$/.test(q.type) : /^(transport|commercial|healthcare)$/.test(q.type);
+    const town = t === 'market' ? this.marketTown(c) : c.pop >= 50000 && rnd3(k, 1, c.ns + 0x9a4) < (c.sprawl > 1.05 ? 0.3 : 0.12);
+    v = town && rnd3(k, q.id + 2, c.ns + 0x9a4) < (home ? 0.5 : 0.08) ? 0.5 : 0; C.set(key, v); return v;
+  }
+  // does a town have a market of its own? More often where the farms around bring their goods, and in countries that love markets
+  marketTown(c) {
+    const fond = rnd3(c.country, 5, this.S + 0x9a4) < 0.35 ? 0.35 : 0.1;
+    return rnd3(1, 1, c.ns + 0x9a4) < fond * (c.role === 'market' || c.role === 'agricultural' ? 1.3 : 0.7);
+  }
   // what an ordinary block becomes: rr is its random number, big = room for a school or a hospital
   blockType(c, cell, q, dens, big, rr) {
     const Q = QUARTERS[q.type];
@@ -67,6 +80,7 @@ export class CityBlocksMixin {
     for (const t in Q.blocks) {
       let pr = Q.blocks[t];
       if ((t === 'school' || t === 'hospital') && !big) pr = 0;
+      if (t === 'market' || t === 'parking') pr *= this.blockShare(c, q, t);
       if (t === 'offices' && c.pop < 15000) pr *= 0.15;      // small towns have a few offices, not office parks
       acc += pr;
       if (rr < acc) { type = t; break; }

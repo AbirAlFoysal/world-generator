@@ -37,7 +37,7 @@ you need to do research on how such city look like and take proper approach so t
 do a research how such city are made, if you think its getting too difficult to make it, you can make whole area ground holder for different parts and connect the city logically too,
 
 
-13. road formation has issues, i have seen market parking area exists every where in all city of the generated world, thats wrong, in most part of the real world such thing doesnt exist, only few part of few city in the world has it
+[done] 13. road formation has issues, i have seen market parking area exists every where in all city of the generated world, thats wrong, in most part of the real world such thing doesnt exist, only few part of few city in the world has it
 also road leangth are not right, long high way from city to city are often 8 12 len wide, your one is always 2 len.  thats wrong. also the 2 len peralally goes all the way without any u turns, but in real there are ofter u turns, your generation of road doesnt follow faciltitys of travelling like its really hard to follow the path ligaly and reach destination. pleane reasearch on road width, lane count, relaiable width of roads for game etc.
 
 

@@ -250,16 +250,16 @@ if (kind > 0.5 && kind < 1.5) {
   }
 }
 if (kind > 2.5 && kind < 3.5) {   // country roads: lanes, dividers and shoulders from the cross-section packed into the vertices
-  float hw = vM.w / 10.0, lw = vM.x / 50.0, bits = floor(vM.y + 0.5), yel = step(63.5, bits), nn = mod(bits, 64.0), nb = floor(nn / 8.0), na = nn - nb * 8.0;
+  float hw = vM.w / 8.0, lw = vM.x / 50.0, bits0 = floor(vM.y + 0.5), open = step(127.5, bits0), bits = bits0 - 128.0 * open, yel = step(63.5, bits), nn = mod(bits, 64.0), nb = floor(nn / 8.0), na = nn - nb * 8.0;
   float med = vC.r * 12.75, sh = vC.g * 5.1, cls = vC.b * 2.55, a = abs(vUV.y), s = vUV.x, e = 0.075 + dist * 0.0006, fade = clamp(1.3 - dist / 500.0, 0.0, 1.0);
   c = cls < 0.5 ? vec3(0.290, 0.302, 0.322) : cls < 1.5 ? vec3(0.329, 0.341, 0.361) : vec3(0.369, 0.380, 0.400);
   vec3 white = vec3(0.93), mid = mix(white, vec3(0.93, 0.74, 0.22), yel);
   float m = 0.0; vec3 mc = white;
   if (med > 0.05) {
     float x0 = hw - sh - na * lw, d = a - x0, k = floor(d / lw + 0.5);
-    if (a < med * 0.5) c = med > 1.9 ? vec3(0.47, 0.64, 0.35) * (0.97 + 0.06 * hash(floor(vUV * 0.7))) : vec3(0.70, 0.69, 0.66);
+    if (a < med * 0.5 && open < 0.5) c = med > 1.9 ? vec3(0.47, 0.64, 0.35) * (0.97 + 0.06 * hash(floor(vUV * 0.7))) : vec3(0.70, 0.69, 0.66);
     else if (d > na * lw + 0.1) c *= 1.1;
-    if (abs(d) < e) { m = 1.0; mc = mid; }
+    if (abs(d) < e) { m = open > 0.5 && fract(s / 3.0) > 0.5 ? 0.0 : 1.0; mc = mid; }
     else if (abs(d - na * lw) < e) m = 1.0;
     else if (k > 0.5 && k < na - 0.5 && abs(d - k * lw) < e && fract(s / 15.0) < 0.36) m = 1.0;
   } else {

@@ -88,7 +88,7 @@ export class RoadEventsMixin {
     const R = rng(seed), sd = R() < 0.5 ? 1 : -1, d = this._layDrawn(E, S, SLOT - 20, R); if (!d) return null;
     const { L } = d, slack = Math.min((SLOT - 20 - (L.s1 - L.s0)) / 2, E.needs.some(q => GROUND.test(q)) ? 60 : 1e9), c = m + (R() * 2 - 1) * slack, z = c - sd * (L.s0 + L.s1) / 2;      // z: where on the road s = 0 lies
     const at = (s, x) => { const q = this._roadPoint(r, z + s * sd), ux = q[2] * sd, uy = q[3] * sd; return [q[0] - uy * x, q[1] + ux * x, ux, uy]; };
-    if (!this._roadFree(r, at, L, S, E)) return null;
+    if (this.roadTurnsBetween(r, c - (L.s1 - L.s0) / 2 - 20, c + (L.s1 - L.s0) / 2 + 20).length || !this._roadFree(r, at, L, S, E)) return null;
     return this._makeEvent(E, d, at, S, seed, false);
   }
   // is that piece of road open country: no town, tunnel, bridge, junction, railway or settlement?
